@@ -1,7 +1,7 @@
 import {
   TICKS_PER_SECOND, FIELD, HERO, HERO_HP, STAGES, ENEMY_CAP, TSUBU_RADIUS, BOSS_RADIUS, BOSS_SPEED_RATIO,
   BOSS_KNOCKBACK_RATIO, SPEED_JITTER, BITE_INTERVAL_TICKS, KNOCKBACK_DECAY, NEXT_GROUP_WHEN_ALIVE_AT_MOST,
-  RUSH_START_TICKS, RUSH_DOUBLE_TICKS,
+  RUSH_START_TICKS, RUSH_DOUBLE_TICKS, KNOCKBACK_POWER_RATIO, TSUBU_KNOCKBACK_CAP,
 } from './data.js';
 import { bladeStats } from './meta.js';
 import { createRng } from './rng.js';
@@ -20,6 +20,7 @@ export function createRun(stageIndex, levels, seed) {
     blade: bladeStats(levels),
     swingWait: 0,
     queued: 0,
+    groups: 0,
     unspawned: stage.enemies,
     nextGroupTick: 0,
     aliveCount: 0,
@@ -40,7 +41,8 @@ export function step(run, input) {
 
   const groupDue = run.tick >= run.nextGroupTick || run.aliveCount <= NEXT_GROUP_WHEN_ALIVE_AT_MOST;
   if (run.queued === 0 && groupDue && run.unspawned > 0) {
-    run.queued = Math.min(stage.groupSize, run.unspawned);
+    run.queued = Math.min(Math.floor(stage.groupSize + stage.groupGrowth * run.groups), run.unspawned);
+    run.groups += 1;
     run.unspawned -= run.queued;
     run.nextGroupTick = run.tick + stage.groupIntervalTicks;
   }
@@ -64,11 +66,14 @@ export function step(run, input) {
     const dy = hero.y - enemy.y;
     const distance = Math.hypot(dx, dy);
     const gap = distance - enemy.r - HERO.r;
+    const reach = enemy.speed * rush;
     if (gap > 0) {
-      const move = Math.min(gap, enemy.speed * rush);
+      const move = Math.min(gap, reach);
       enemy.x += (dx / distance) * move;
       enemy.y += (dy / distance) * move;
-    } else if (enemy.biteWait === 0) {
+    }
+    // 毎 tick 押し戻される敵も噛めるように、進んだ先で触れるかで判定する
+    if (gap <= reach && enemy.biteWait === 0) {
       enemy.biteWait = BITE_INTERVAL_TICKS;
       hero.hp = Math.max(0, hero.hp - (enemy.kind === 'boss' ? stage.bossBite : stage.bite));
       hurt = true;
@@ -77,7 +82,7 @@ export function step(run, input) {
   if (hurt) events.push({ type: 'hurt' });
 
   if (run.swingWait > 0) run.swingWait -= 1;
-  if (hero.hp > 0 && input.pressed && run.swingWait === 0) swing(run, input);
+  if (hero.hp > 0 && input.pressed && run.swingWait === 0) swing(run, input, rush);
 
   run.tick += 1;
   if (hero.hp === 0 || run.won) {
@@ -138,7 +143,7 @@ function spawn(run, kind) {
   return true;
 }
 
-function swing(run, input) {
+function swing(run, input, rush) {
   const { events, stage, hero, blade } = run;
   const angle = Math.atan2(input.y - hero.y, input.x - hero.x);
   run.swingWait = blade.interval;
@@ -165,7 +170,9 @@ function swing(run, input) {
       run.shards += shardsFor(stage, enemy.kind);
       if (boss) run.won = true;
     } else {
-      const push = blade.knockback * (boss ? BOSS_KNOCKBACK_RATIO : 1) * (1 - KNOCKBACK_DECAY);
+      const cap = boss ? BOSS_KNOCKBACK_RATIO : TSUBU_KNOCKBACK_CAP;
+      const weight = Math.min(cap, (KNOCKBACK_POWER_RATIO * blade.power) / enemy.maxHp);
+      const push = (blade.knockback * weight * (1 - KNOCKBACK_DECAY)) / rush;
       enemy.vx = dx * push;
       enemy.vy = dy * push;
     }

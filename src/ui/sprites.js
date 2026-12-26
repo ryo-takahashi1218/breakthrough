@@ -15,37 +15,41 @@ const sheet = document.createElement('canvas');
 sheet.width = SHEET_SIZE;
 sheet.height = SHEET_SIZE;
 const sheetCtx = sheet.getContext('2d');
-const pending = [];
+const sheetSprites = [];
 
 function makeSprite(w, h, paint) {
-  const sprite = { image: sheet, x: 0, y: 0, sw: Math.ceil(w * SPRITE_SCALE), sh: Math.ceil(h * SPRITE_SCALE), w, h };
-  pending.push({ sprite, paint });
+  const sprite = { image: sheet, x: 0, y: 0, sw: Math.ceil(w * SPRITE_SCALE), sh: Math.ceil(h * SPRITE_SCALE), w, h, paint };
+  sheetSprites.push(sprite);
   return sprite;
 }
 
 // 作った順に詰めると 1024 に収まらないので、背の高い絵から並べる
-function paintSheet() {
+function layoutSheet() {
   const cursor = { x: 0, y: 0, rowHeight: 0 };
-  for (const { sprite, paint } of pending.sort((a, b) => b.sprite.sh - a.sprite.sh)) {
+  for (const sprite of [...sheetSprites].sort((a, b) => b.sh - a.sh)) {
     const { sw, sh } = sprite;
     if (cursor.x + sw > SHEET_SIZE) {
       cursor.x = 0;
       cursor.y += cursor.rowHeight + SHEET_GAP;
       cursor.rowHeight = 0;
     }
-    const { x, y } = cursor;
-    Object.assign(sprite, { x, y });
+    if (sw > SHEET_SIZE || cursor.y + sh > SHEET_SIZE) throw new Error('絵が 1 枚のシートに収まりません');
+    Object.assign(sprite, { x: cursor.x, y: cursor.y });
     cursor.x += sw + SHEET_GAP;
     cursor.rowHeight = Math.max(cursor.rowHeight, sh);
-    sheetCtx.save();
-    sheetCtx.beginPath();
-    sheetCtx.rect(x, y, sw, sh);
-    sheetCtx.clip();
-    sheetCtx.translate(x + sw / 2, y + sh / 2);
-    sheetCtx.scale(SPRITE_SCALE, SPRITE_SCALE);
-    paint(sheetCtx);
-    sheetCtx.restore();
   }
+}
+
+function paintSprite({ x, y, sw, sh, paint }) {
+  sheetCtx.save();
+  sheetCtx.beginPath();
+  sheetCtx.rect(x, y, sw, sh);
+  sheetCtx.clip();
+  sheetCtx.clearRect(x, y, sw, sh);
+  sheetCtx.translate(x + sw / 2, y + sh / 2);
+  sheetCtx.scale(SPRITE_SCALE, SPRITE_SCALE);
+  paint(sheetCtx);
+  sheetCtx.restore();
 }
 
 function glow(ctx, radius, stops) {
@@ -55,9 +59,10 @@ function glow(ctx, radius, stops) {
   ctx.fillRect(-radius, -radius, radius * 2, radius * 2);
 }
 
-const glowDot = (color) => makeSprite(13, 13, (ctx) => {
+const paintDot = (ctx, color) => {
   glow(ctx, 6.5, [[0, '#ffffff'], [0.27, color], [0.55, withAlpha(color, 0.4)], [1, withAlpha(color, 0)]]);
-});
+};
+const glowDot = (color) => makeSprite(13, 13, (ctx) => paintDot(ctx, color));
 
 const spark = (color) => makeSprite(32, 8, (ctx) => {
   ctx.scale(4, 1);
@@ -72,9 +77,10 @@ const spark = (color) => makeSprite(32, 8, (ctx) => {
   ctx.fill();
 });
 
-function blob(radius, halo, rim, body) {
+function blob(radius, halo, rimOf, body) {
   const size = radius * halo * 2;
   return makeSprite(size, size, (ctx) => {
+    const rim = rimOf();
     glow(ctx, radius * halo, [[0, withAlpha(rim, 0.55)], [1 / halo, withAlpha(rim, 0.5)], [1.25 / halo, withAlpha(rim, 0.2)], [1, withAlpha(rim, 0)]]);
     ctx.fillStyle = rim;
     ctx.beginPath();
@@ -89,9 +95,10 @@ function blob(radius, halo, rim, body) {
   });
 }
 
-function spikedBlob(rim, body) {
+function spikedBlob(rimOf, body) {
   const size = BOSS_RADIUS * BOSS_HALO * 2;
   return makeSprite(size, size, (ctx) => {
+    const rim = rimOf();
     ctx.fillStyle = body;
     ctx.strokeStyle = rim;
     ctx.lineWidth = 4;
@@ -112,7 +119,8 @@ function spikedBlob(rim, body) {
   });
 }
 
-const eyes = (radius, color, core = EYE_LIGHT) => makeSprite(radius * 2, radius * 1.4, (ctx) => {
+const eyes = (radius, colorOf, core = EYE_LIGHT) => makeSprite(radius * 2, radius * 1.4, (ctx) => {
+  const color = colorOf();
   for (const side of [-1, 1]) {
     ctx.save();
     ctx.translate(side * radius * 0.38, 0);
@@ -129,8 +137,9 @@ const eyes = (radius, color, core = EYE_LIGHT) => makeSprite(radius * 2, radius 
   }
 });
 
-const tsubuHitEyes = eyes(TSUBU_RADIUS, INK, INK);
-const bossHitEyes = eyes(BOSS_RADIUS, INK, INK);
+const ink = () => INK;
+const tsubuHitEyes = eyes(TSUBU_RADIUS, ink, INK);
+const bossHitEyes = eyes(BOSS_RADIUS, ink, INK);
 
 export const sprites = {
   sparkCyan: spark(BLADE_CYAN),
@@ -173,20 +182,38 @@ export const sprites = {
     ctx.lineTo(0, -1);
     ctx.fill();
   }),
-  stages: STAGE_RIMS.map((rim) => ({
-    rim,
-    dot: glowDot(rim),
-    tsubu: blob(TSUBU_RADIUS, TSUBU_HALO, rim, TSUBU_BODY),
-    tsubuHit: blob(TSUBU_RADIUS, TSUBU_HALO, rim, HIT_BODY),
-    tsubuEyes: eyes(TSUBU_RADIUS, rim),
-    tsubuHitEyes,
-    boss: spikedBlob(rim, TSUBU_BODY),
-    bossHit: spikedBlob(rim, HIT_BODY),
-    bossEyes: eyes(BOSS_RADIUS, rim),
-    bossHitEyes,
-    bossAura: makeSprite(150, 150, (ctx) => {
-      glow(ctx, 75, [[0, withAlpha(rim, 0.6)], [0.35, withAlpha(rim, 0.5)], [0.55, withAlpha(rim, 0.16)], [1, withAlpha(rim, 0)]]);
-    }),
-  })),
 };
-paintSheet();
+
+// ステージごとの絵は全部を並べるとシートに収まらないので、1 ステージ分の場所を描き直して使う
+let stageRim = STAGE_RIMS[0];
+const rimNow = () => stageRim;
+const commonCount = sheetSprites.length;
+const stageArt = {
+  rim: stageRim,
+  dot: makeSprite(13, 13, (ctx) => paintDot(ctx, stageRim)),
+  tsubu: blob(TSUBU_RADIUS, TSUBU_HALO, rimNow, TSUBU_BODY),
+  tsubuHit: blob(TSUBU_RADIUS, TSUBU_HALO, rimNow, HIT_BODY),
+  tsubuEyes: eyes(TSUBU_RADIUS, rimNow),
+  tsubuHitEyes,
+  boss: spikedBlob(rimNow, TSUBU_BODY),
+  bossHit: spikedBlob(rimNow, HIT_BODY),
+  bossEyes: eyes(BOSS_RADIUS, rimNow),
+  bossHitEyes,
+  bossAura: makeSprite(150, 150, (ctx) => {
+    glow(ctx, 75, [[0, withAlpha(stageRim, 0.6)], [0.35, withAlpha(stageRim, 0.5)], [0.55, withAlpha(stageRim, 0.16)], [1, withAlpha(stageRim, 0)]]);
+  }),
+};
+layoutSheet();
+sheetSprites.slice(0, commonCount).forEach(paintSprite);
+let paintedStage = null;
+
+// 返す絵は使い回すので、別のステージを求めると中身が入れ替わる
+export function stageSprites(index) {
+  if (index !== paintedStage) {
+    paintedStage = index;
+    stageRim = STAGE_RIMS[index];
+    stageArt.rim = stageRim;
+    sheetSprites.slice(commonCount).forEach(paintSprite);
+  }
+  return stageArt;
+}

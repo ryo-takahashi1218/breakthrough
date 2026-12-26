@@ -1,6 +1,6 @@
 import { ENEMY_CAP, FIELD, HERO, TICKS_PER_SECOND } from '../sim/data.js';
 import { createRng } from '../sim/rng.js';
-import { sprites } from './sprites.js';
+import { sprites, stageSprites } from './sprites.js';
 
 export const TRAIL_TICKS = 8;
 export const HURT_TICKS = 6;
@@ -18,9 +18,9 @@ export const CRACKS = 11;
 export const CRACK_POINTS = 6;
 export const FINALE_CENTER = { x: FIELD.w / 2, y: 250 };
 
-const PARTICLE_CAP = 420;
+const PARTICLE_CAP = 1200;
 const CORPSE_CAP = 64;
-const SHARD_CAP = 110;
+const SHARD_CAP = 260;
 const SWING_CAP = 10;
 
 const MAX_SHAKE = 8;
@@ -37,6 +37,8 @@ const HURT_GLOW_GAP_TICKS = TICKS_PER_SECOND / 2;
 const SPARKS_PER_SWING = 160;
 const FLASHES_PER_SWING = 20;
 const SPARK_SPREAD = 0.9;
+// 閃光がこれより大きいと、重なって群れが見えなくなる
+const FLASH_MAX_SIZE = 0.75;
 const CORPSE_DRAG = 0.9;
 const CORPSE_SPEED_PER_KNOCKBACK = 0.17;
 const CORPSE_MIN_SPEED = 3;
@@ -137,7 +139,7 @@ function burst(fx, x, y, rimDot, count, speed) {
 
 export function playEvents(fx, run, events) {
   const { visual, knockback } = run.blade;
-  const rimDot = sprites.stages[run.stageIndex].dot;
+  const rimDot = stageSprites(run.stageIndex).dot;
   let hits = 0;
   let kills = 0;
   for (const event of events) if (event.type === 'hit') hits += 1;
@@ -162,7 +164,7 @@ export function playEvents(fx, run, events) {
         emit(fx, sprite, x, y, bladeWay + (fx.rng() - 0.5) * SPARK_SPREAD, 3 + fx.rng() * (4 + visual.particles * 0.35),
           9 + fx.rng() * 9, 0.55 + visual.particles * 0.03, true);
       }
-      if (flashes < FLASHES_PER_SWING) emit(fx, sprites.flash, x, y, 0, 0, 5, 0.36 + visual.particles * 0.035);
+      if (flashes < FLASHES_PER_SWING) emit(fx, sprites.flash, x, y, 0, 0, 5, Math.min(FLASH_MAX_SIZE, 0.36 + visual.particles * 0.035));
       flashes += 1;
       if (!event.killed) continue;
       kills += 1;
@@ -229,7 +231,7 @@ export function shockwaveRadius(finale, index) {
 // pace は物の動く速さ（ヒットストップは 0、撃破の直後は 0.3）。揺れと文字は、いつも元の速さで進む
 export function updateEffects(fx, run, pace) {
   const { finale, hero, rng } = fx;
-  const rimDot = sprites.stages[run.stageIndex].dot;
+  const rimDot = stageSprites(run.stageIndex).dot;
   fx.wallTicks += 1;
   fx.clock += pace;
   fx.shake = fx.shake < 0.1 ? 0 : fx.shake * SHAKE_DECAY;

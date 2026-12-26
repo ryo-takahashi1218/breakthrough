@@ -11,9 +11,19 @@ const RING_MIN_ARC = Math.PI * 2 - 0.01;
 const RING_START = 0.12;
 const SWIRL_RADIUS = 104;
 const SWIRL_SPAN = 4.2;
+const SWIRL_ALPHA = 0.5;
 const WIND_LINES = [[0.84, 0.75], [0.68, 0.5], [0.5, 0.32]];
 const SEGMENTS = 96;
 const CLOTH_GOLD_POWER = 0.5;
+// 威力が高いと帯が画面を白くつぶすので、この太さから先は伸びを抑えて薄くする
+const WIDE_FROM = 28;
+const WIDE_GROWTH = 0.45;
+const SWIRL_MAX_WIDTH = SWIRL_RADIUS * 0.25;
+// 速さが高いと残像が重なって明るくなりすぎるので、この本数を超えた分は 1 本を薄くする
+const ECHOES_AT_FULL = 4;
+
+const drawnWidth = (width) => Math.min(width, WIDE_FROM + (width - WIDE_FROM) * WIDE_GROWTH);
+const thinning = (width) => Math.min(1, Math.sqrt(WIDE_FROM / width));
 
 // 縁からの深さと不透明度。深いほど薄い層を重ねて、段の見えない帯にする
 const layers = (count, deepest, faint, strong) => Array.from({ length: count }, (_, i) => {
@@ -77,11 +87,12 @@ function fillBand(ctx, radius, outside, inside, color, alpha) {
 }
 
 // 外側の縁をそろえて太さの違う帯を重ね、グラデーションを作らずに、縁が明るく内側へ薄い帯にする
-function drawCrescent(ctx, radius, width, look, alpha) {
+function drawCrescent(ctx, radius, width, look, strong) {
+  const alpha = strong * thinning(width);
   for (const [outside, strength] of HALO_LAYERS) fillBand(ctx, radius, width * outside, 0, look.halo, alpha * strength * look.haloAlpha);
   for (const [inside, strength] of INNER_LAYERS) fillBand(ctx, radius, 0, width * inside, inside > 2 ? look.haze : look.body, alpha * strength * 1.5);
   fillBand(ctx, radius, 0, width * 0.55, look.core, alpha * 0.55);
-  fillBand(ctx, radius, 0, width * 0.32, look.edge, alpha);
+  fillBand(ctx, radius, 0, width * 0.32, look.edge, strong);
 }
 
 function drawEcho(ctx, radius, width, look, alpha) {
@@ -89,18 +100,18 @@ function drawEcho(ctx, radius, width, look, alpha) {
 }
 
 function drawRingSwing(ctx, blade, look, swing) {
-  const { trailWidth } = blade.visual;
+  const trailWidth = drawnWidth(blade.visual.trailWidth);
   const t = Math.min(1, (swing.age + 1) / TRAIL_TICKS);
   const head = swing.angle + swing.side * (swing.age * 0.5);
   const fade = 1 - (swing.age / TRAIL_TICKS) ** 2;
   shapeBand(head - Math.PI, Math.PI * 2, true);
   drawCrescent(ctx, blade.reach * (RING_START + (1 - RING_START) * t), trailWidth * (0.6 + 0.6 * t), look, fade);
   shapeBand(head - swing.side * SWIRL_SPAN, swing.side * SWIRL_SPAN, false);
-  drawCrescent(ctx, Math.min(SWIRL_RADIUS, blade.reach), trailWidth, look, fade * 0.8);
+  drawCrescent(ctx, Math.min(SWIRL_RADIUS, blade.reach), Math.min(SWIRL_MAX_WIDTH, trailWidth), look, fade * SWIRL_ALPHA);
 }
 
 function drawArcSwing(ctx, base, blade, look, swing) {
-  const { trailWidth } = blade.visual;
+  const trailWidth = drawnWidth(blade.visual.trailWidth);
   const from = swing.angle - (swing.side * blade.arc) / 2;
   const span = swing.side * blade.arc;
   const head = headProgress(swing.age);
@@ -139,7 +150,9 @@ function drawArcSwing(ctx, base, blade, look, swing) {
 
 export function drawBlade(ctx, base, fx, run, look) {
   const { blade } = run;
-  const { afterimages, trailWidth } = blade.visual;
+  const { afterimages } = blade.visual;
+  const trailWidth = drawnWidth(blade.visual.trailWidth);
+  const echoStrength = thinning(trailWidth) * Math.min(1, ECHOES_AT_FULL / (afterimages + 1));
   const ring = isRing(blade);
   const count = fx.swings.length;
   placeAt(ctx, base, HERO.x, HERO.y);
@@ -149,7 +162,7 @@ export function drawBlade(ctx, base, fx, run, look) {
       if (ring) drawRingSwing(ctx, blade, look, swing);
       else drawArcSwing(ctx, base, blade, look, swing);
     } else if (swing.age < ECHO_TICKS) {
-      const alpha = ECHO_ALPHA * (1 - back / (afterimages + 2)) * (1 - swing.age / ECHO_TICKS);
+      const alpha = ECHO_ALPHA * echoStrength * (1 - back / (afterimages + 2)) * (1 - swing.age / ECHO_TICKS);
       if (ring) {
         shapeBand(swing.angle + swing.side * swing.age * 0.3 - Math.PI, Math.PI * 2, true);
         drawEcho(ctx, blade.reach * easeOut(swing.age / ECHO_TICKS) * 0.9, trailWidth * 0.8, look, alpha * 1.3);

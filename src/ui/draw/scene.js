@@ -1,4 +1,4 @@
-import { sprites } from '../sprites.js';
+import { sprites, stageSprites } from '../sprites.js';
 import { paintBackground, paintHurtEdge } from './background.js';
 import { placeAt, stamp } from './base.js';
 import { drawBlade } from './blade.js';
@@ -40,13 +40,13 @@ export function createScene(view) {
   let hurtEdge = null;
 
   return {
-    prepare() {
-      background = paintBackground(view);
+    prepare(stageIndex) {
+      background = paintBackground(view, stageIndex);
       hurtEdge = paintHurtEdge(view);
     },
     // calm のときは、揺れと全画面の光を出さない
     draw(fx, run, look, calm) {
-      const art = sprites.stages[run.stageIndex];
+      const art = stageSprites(run.stageIndex);
       const shake = calm ? 0 : fx.shake * view.k;
       const shakeX = Math.sin(fx.wallTicks * 2.3) * shake;
       const shakeY = Math.cos(fx.wallTicks * 3.1) * shake;

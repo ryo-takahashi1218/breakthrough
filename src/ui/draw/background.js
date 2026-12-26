@@ -1,6 +1,6 @@
 import { HERO } from '../../sim/data.js';
 import { createRng } from '../../sim/rng.js';
-import { HURT, SKY_BOTTOM, SKY_TOP, withAlpha } from '../palette.js';
+import { HURT, STAGE_SKIES, withAlpha } from '../palette.js';
 
 const STARS = 42;
 const GRASS = 90;
@@ -10,7 +10,7 @@ const SHAKE_MARGIN = 10;
 const LINE = '#8fa4ff';
 
 // 揺れで端が見えないように、上下左右に SHAKE_MARGIN だけ広く描いておく
-export function paintBackground(view) {
+export function paintBackground(view, stageIndex) {
   const margin = Math.ceil(SHAKE_MARGIN * view.k);
   const image = document.createElement('canvas');
   image.width = view.canvas.width + margin * 2;
@@ -19,8 +19,9 @@ export function paintBackground(view) {
   const rng = createRng(SCENERY_SEED);
 
   const sky = ctx.createLinearGradient(0, 0, 0, image.height);
-  sky.addColorStop(0, SKY_TOP);
-  sky.addColorStop(1, SKY_BOTTOM);
+  const [skyTop, skyBottom] = STAGE_SKIES[stageIndex];
+  sky.addColorStop(0, skyTop);
+  sky.addColorStop(1, skyBottom);
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, image.width, image.height);
 

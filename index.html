@@ -15,6 +15,18 @@
     <p>敵の方を押しつづけて、光の刀でなぎ払おう。</p>
     <button type="button" id="start-button" data-testid="start">はじめる</button>
     <button type="button" id="continue-button" data-testid="continue" hidden>つづきから</button>
+    <details id="settings" data-testid="settings">
+      <summary>遊び方と設定</summary>
+      <ul>
+        <li>敵の方を押しつづけると、刀を振りつづける</li>
+        <li>やられても、かけらは持ち帰れる</li>
+        <li>強化して、もう一度挑戦しよう</li>
+      </ul>
+      <div id="settings-controls">
+        <label><input type="checkbox" id="calm-input">揺れを弱める</label>
+        <button type="button" id="erase-button" hidden>進行を消す</button>
+      </div>
+    </details>
   </section>
 
   <section id="run-screen" data-testid="run" class="screen" hidden>
@@ -55,6 +67,14 @@
     </div>
     <canvas id="preview" data-testid="preview" aria-hidden="true"></canvas>
     <button type="button" id="retry-button" data-testid="retry">もう一度</button>
+  </section>
+
+  <section id="ending-screen" data-testid="ending" class="screen" hidden>
+    <h2>ぜんぶ突破！</h2>
+    <p id="ending-summary"></p>
+    <canvas id="ending-preview" aria-hidden="true"></canvas>
+    <button type="button" id="rampage-button" data-testid="rampage">最後のステージで暴れる</button>
+    <button type="button" id="restart-button">はじめから遊ぶ</button>
   </section>
 </body>
 </html>

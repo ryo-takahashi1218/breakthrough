@@ -1,8 +1,8 @@
-import { UPGRADES } from './data.js';
+import { STAGES, UPGRADES } from './data.js';
 import { newSave, upgradeCost, buyUpgrade, applyResult } from './meta.js';
 import { createRun, step, resultOf } from './run.js';
 
-const MAX_ATTEMPTS = 40;
+const MAX_ATTEMPTS = STAGES.length * 6;
 const SEEDS_PER_GAME = 1000;
 
 export function botInput(run) {

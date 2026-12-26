@@ -31,7 +31,7 @@ export function createPreview(canvas) {
     view.originY = height * HERO_HEIGHT_RATIO - run.hero.y * SCALE;
     canvas.width = Math.round(width * view.pixelRatio);
     canvas.height = Math.round(height * view.pixelRatio);
-    scene.prepare();
+    scene.prepare(run.stageIndex);
   }
 
   function draw(calm) {
@@ -55,6 +55,13 @@ export function createPreview(canvas) {
       swingWait = 0;
       celebrate(effects, run.hero.x, run.hero.y);
       draw(calm);
+    },
+    // 位置は canvas に対する割合
+    burst(atX, atY) {
+      if (!ready) return;
+      const x = ((canvas.width / view.pixelRatio) * atX - view.originX) / SCALE;
+      const y = ((canvas.height / view.pixelRatio) * atY - view.originY) / SCALE;
+      celebrate(effects, x, y);
     },
     advance(ticks, calm) {
       for (let i = 0; i < ticks; i += 1) {

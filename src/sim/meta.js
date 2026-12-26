@@ -1,4 +1,4 @@
-import { STAGES, UPGRADES, COST_BASE, COST_GROWTH, BLADE } from './data.js';
+import { STAGES, UPGRADES, COST_BASE, BLADE } from './data.js';
 
 export function newSave() {
   return { version: 1, shards: 0, levels: { reach: 0, arc: 0, power: 0, speed: 0 }, stage: 0, cleared: false, attempts: 0 };
@@ -22,10 +22,17 @@ export function isValidSave(value) {
   );
 }
 
+// ステージが少なかった版でクリア済みの保存データは、増えたステージから続ける
+export function upgradeOldSave(save) {
+  if (!save.cleared || save.stage >= STAGES.length - 1) return save;
+  return { ...save, stage: save.stage + 1, cleared: false };
+}
+
 export function upgradeCost(save, id) {
   const level = save.levels[id];
-  if (level >= UPGRADES.find((u) => u.id === id).maxLevel) return null;
-  return Math.round(COST_BASE * COST_GROWTH ** level);
+  const { maxLevel, costGrowth } = UPGRADES.find((u) => u.id === id);
+  if (level >= maxLevel) return null;
+  return Math.round(COST_BASE * costGrowth ** level);
 }
 
 export function buyUpgrade(save, id) {
@@ -36,12 +43,20 @@ export function buyUpgrade(save, id) {
   return true;
 }
 
+// 実際に増えたかけらの数を返す
 export function applyResult(save, result) {
+  const before = save.shards;
   save.shards += result.shards;
   save.attempts += 1;
-  if (!result.won || result.stage !== save.stage) return;
+  // 初めての負けで何も買えないと、強くなる遊びに入れない
+  if (!result.won && Object.values(save.levels).every((level) => level === 0)) {
+    save.shards = Math.max(save.shards, COST_BASE);
+  }
+  const earned = save.shards - before;
+  if (!result.won || result.stage !== save.stage) return earned;
   if (save.stage === STAGES.length - 1) save.cleared = true;
   else save.stage += 1;
+  return earned;
 }
 
 export function bladeStats({ reach, arc, power, speed }) {

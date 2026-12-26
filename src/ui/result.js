@@ -64,5 +64,5 @@ export function fillResult(result, save) {
   byId('result-earned').textContent = result.shards;
   byId('result-guide').hidden = !isFirstShopping(save);
   showUpgrades(save);
-  byId('retry-button').textContent = `もう一度（${STAGES[save.stage].name}）`;
+  byId('retry-button').textContent = `${result.won ? '次へ' : 'もう一度'}（${STAGES[save.stage].name}）`;
 }

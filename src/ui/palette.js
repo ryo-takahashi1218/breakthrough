@@ -1,6 +1,4 @@
 export const INK = '#0a0a18';
-export const SKY_TOP = '#0b0e22';
-export const SKY_BOTTOM = '#1a1f4a';
 export const BLADE_LIGHT = '#e8fbff';
 export const BLADE_CYAN = '#5ad1ff';
 export const BLADE_DEEP = '#2f6dff';
@@ -9,7 +7,12 @@ export const GOLD_DEEP = '#ff9f3a';
 export const TSUBU_BODY = '#15122b';
 export const TSUBU_CHUNK = '#4a3f86';
 export const HURT = '#ff2f4a';
-export const STAGE_RIMS = ['#ff6b6b', '#b06bff'];
+export const STAGE_RIMS = ['#ff6b6b', '#b06bff', '#3fe0a0', '#ff8a3c', '#ff5fc4', '#a8ff5a', '#ff3b3b', '#dfe6ff'];
+// ステージごとの空の色（上・下）
+export const STAGE_SKIES = [
+  ['#0b0e22', '#1a1f4a'], ['#120b26', '#2a1a52'], ['#07181c', '#0f3a40'], ['#1c0e14', '#4a2030'],
+  ['#150a24', '#3c1850'], ['#0a1612', '#1b3f2c'], ['#1a0810', '#4c1020'], ['#05050c', '#1c1c38'],
+];
 
 const channels = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
 

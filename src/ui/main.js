@@ -1,24 +1,27 @@
-import { applyResult, buyUpgrade } from '../sim/meta.js';
+import { applyResult, buyUpgrade, newSave } from '../sim/meta.js';
 import { resultOf } from '../sim/run.js';
 import { createAttempt } from './attempt.js';
 import { bladeLook } from './draw/blade.js';
 import { createScene } from './draw/scene.js';
+import { createEnding } from './ending.js';
 import { createGuide } from './guide.js';
 import { createHud } from './hud.js';
 import { startLoop } from './loop.js';
 import { trackPointer } from './pointer.js';
 import { createPreview } from './preview.js';
 import { fillResult, flashBought, showUpgrades, upgradeButtons } from './result.js';
-import { loadSave, storeSave } from './storage.js';
+import { createSettings } from './settings.js';
+import { eraseSave, loadSave, storeSave } from './storage.js';
 import { createView } from './view.js';
 
 const MAX_SEED = 2 ** 32;
 const params = new URLSearchParams(location.search);
 const fixedSeed = params.has('seed') ? Number(params.get('seed')) : null;
 const speed = Math.max(1, Math.floor(Number(params.get('speed'))) || 1);
+const ERASE_QUESTION = '進行を消して、最初からにしますか？';
 
 const byId = (id) => document.getElementById(id);
-const screens = { title: byId('title-screen'), run: byId('run-screen'), result: byId('result-screen') };
+const screens = { title: byId('title-screen'), run: byId('run-screen'), result: byId('result-screen'), ending: byId('ending-screen') };
 const hudRoot = byId('hud');
 const hud = createHud(hudRoot);
 const view = createView({ canvas: byId('field'), screen: screens.run, area: byId('field-area') });
@@ -27,7 +30,9 @@ const guide = createGuide(byId('guide'), view);
 const previewCanvas = byId('preview');
 const preview = createPreview(previewCanvas);
 const readPointer = trackPointer(screens.run, hudRoot, view.toField);
-const calmPreference = matchMedia('(prefers-reduced-motion: reduce)');
+const settings = createSettings(byId('settings'));
+const endingCanvas = byId('ending-preview');
+const ending = createEnding(screens.ending);
 const shardTarget = { x: 0, y: 0 };
 
 let paused = false;
@@ -35,6 +40,7 @@ let attempt = null;
 let look = null;
 let shardsBefore = 0;
 let settled = false;
+let earned = 0;
 let waiting = false;
 
 const game = {
@@ -59,13 +65,13 @@ function showScreen(name) {
 }
 
 function draw() {
-  scene.draw(attempt.effects, attempt.run, look, calmPreference.matches);
+  scene.draw(attempt.effects, attempt.run, look, settings.isCalm());
   hud.show(attempt.run, attempt.effects, shardsBefore);
 }
 
 function fitScreen() {
   if (game.screen !== 'run' || !view.fit()) return;
-  scene.prepare();
+  scene.prepare(attempt.run.stageIndex);
   const gem = hud.gem.getBoundingClientRect();
   view.toField(gem.left + gem.width / 2, gem.top + gem.height / 2, shardTarget);
   draw();
@@ -98,15 +104,25 @@ function startAttempt() {
 function settleAttempt() {
   if (settled) return;
   settled = true;
-  applyResult(game.save, resultOf(attempt.run));
+  earned = applyResult(game.save, resultOf(attempt.run));
   storeSave(game.save);
+}
+
+function showEnding() {
+  showScreen('ending');
+  ending.show(game.save, settings.isCalm());
 }
 
 function finishAttempt() {
   settleAttempt();
-  fillResult(resultOf(attempt.run), game.save);
+  const result = resultOf(attempt.run);
+  if (result.won && game.save.cleared) {
+    showEnding();
+    return;
+  }
+  fillResult({ ...result, shards: earned }, game.save);
   showScreen('result');
-  preview.show(game.save.stage, game.save.levels, calmPreference.matches);
+  preview.show(game.save.stage, game.save.levels, settings.isCalm());
 }
 
 function buy(button) {
@@ -115,13 +131,33 @@ function buy(button) {
   storeSave(game.save);
   showUpgrades(game.save);
   flashBought(button, game.save.levels[id]);
-  preview.upgrade(game.save.levels, calmPreference.matches);
+  preview.upgrade(game.save.levels, settings.isCalm());
 }
 
-const hasProgress = game.save.attempts > 0;
-byId('start-button').hidden = hasProgress;
-byId('continue-button').hidden = !hasProgress;
-for (const id of ['start-button', 'continue-button', 'retry-button']) byId(id).addEventListener('click', startAttempt);
+function showTitle() {
+  const hasProgress = game.save.attempts > 0;
+  byId('start-button').hidden = hasProgress;
+  byId('continue-button').hidden = !hasProgress;
+  byId('erase-button').hidden = !hasProgress;
+  showScreen('title');
+}
+
+function eraseProgress() {
+  if (!window.confirm(ERASE_QUESTION)) return;
+  eraseSave();
+  game.save = newSave();
+  game.run = null;
+  showTitle();
+}
+
+function continueGame() {
+  if (game.save.cleared) showEnding();
+  else startAttempt();
+}
+
+for (const id of ['start-button', 'retry-button', 'rampage-button']) byId(id).addEventListener('click', startAttempt);
+byId('continue-button').addEventListener('click', continueGame);
+for (const id of ['erase-button', 'restart-button']) byId(id).addEventListener('click', eraseProgress);
 for (const button of upgradeButtons) button.addEventListener('click', () => buy(button));
 
 // iOS は viewport の指定を無視して拡大するため、ジェスチャーを打ち消す
@@ -133,12 +169,16 @@ new ResizeObserver(fitScreen).observe(screens.run);
 new ResizeObserver(() => {
   if (game.screen !== 'result') return;
   preview.fit();
-  preview.draw(calmPreference.matches);
+  preview.draw(settings.isCalm());
 }).observe(previewCanvas);
-showScreen('title');
+new ResizeObserver(() => {
+  if (game.screen === 'ending') ending.refit(settings.isCalm());
+}).observe(endingCanvas);
+showTitle();
 startLoop(speed, (ticks) => {
   if (paused || ticks === 0) return;
-  if (game.screen === 'result') preview.advance(ticks, calmPreference.matches);
+  if (game.screen === 'result') preview.advance(ticks, settings.isCalm());
+  if (game.screen === 'ending') ending.advance(ticks, settings.isCalm());
   if (game.screen !== 'run') return;
   const input = readPointer();
   if (waiting) {
