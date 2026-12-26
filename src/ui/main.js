@@ -8,7 +8,7 @@ import { createEnding } from './ending.js';
 import { createHud } from './hud.js';
 import { startLoop } from './loop.js';
 import { createPreview } from './preview.js';
-import { canBuyAny, fillResult, flashBought, showUpgrades, upgradeButtons } from './result.js';
+import { advanceSamples, canBuyAny, fillResult, flashBought, isFirstShopping, showStage, showUpgrades, stageButtons, upgradeButtons } from './result.js';
 import { createSettings } from './settings.js';
 import { eraseSave, loadSave, storeSave } from './storage.js';
 import { createView } from './view.js';
@@ -45,6 +45,10 @@ let earned = 0;
 let guideTicks = 0;
 // 前回の負けの位置。開いている間だけ覚える
 let lastLoss = null;
+// null は一番先のステージ。保存しない
+let chosen = null;
+let opened = false;
+let firstClear = false;
 const loaded = loadSave();
 
 const game = {
@@ -88,11 +92,13 @@ function passGuide(ticks) {
   guide.style.visibility = guideTicks > 0 ? '' : 'hidden';
 }
 
+const stageToPlay = () => chosen ?? game.save.stage;
+
 function startAttempt() {
   const { save } = game;
   const seed = fixedSeed ?? Math.floor(Math.random() * MAX_SEED);
-  attempt = createAttempt({ stageIndex: save.stage, levels: save.levels, seed, shardTarget, calm: settings.isCalm() });
   look = weaponLook(save.levels);
+  attempt = createAttempt({ stageIndex: stageToPlay(), levels: save.levels, seed, shardTarget, calm: settings.isCalm(), look });
   shardsBefore = save.shards;
   settled = false;
   game.run = attempt.run;
@@ -107,7 +113,10 @@ function startAttempt() {
 function settleAttempt() {
   if (settled) return;
   settled = true;
+  const { stage, cleared } = game.save;
   earned = applyResult(game.save, resultOf(attempt.run));
+  opened = game.save.stage > stage;
+  firstClear = game.save.cleared && !cleared;
   storeSave(game.save);
 }
 
@@ -120,7 +129,7 @@ function finishAttempt() {
   settleAttempt();
   const result = resultOf(attempt.run);
   if (result.won) lastLoss = null;
-  if (result.won && game.save.cleared) {
+  if (firstClear) {
     showEnding();
     return;
   }
@@ -128,7 +137,7 @@ function finishAttempt() {
   const loss = result.won ? null : { stage: result.stage, progress: result.progress, foe };
   const last = lastLoss?.stage === result.stage ? lastLoss : null;
   if (loss) lastLoss = loss;
-  showResult({ ...result, shards: earned, foe, last });
+  showResult({ ...result, shards: earned, foe, last, opened });
 }
 
 // ボスに当てる前で、かべにも止められていなければ null（道のりを出す）
@@ -140,9 +149,15 @@ function stoppedBy({ boss, enemies, hero }) {
 
 function showResult(result) {
   showScreen('result');
-  fillResult(result, game.save, loaded.refunded);
+  fillResult(result, game.save, stageToPlay(), loaded.refunded, settings.isCalm());
   if (result?.foe) drawFoe(byId('result-foe'), { ...result.foe, stage: result.stage });
-  preview.show(game.save.stage, game.save.levels, settings.isCalm());
+  preview.show(stageToPlay(), game.save.levels, settings.isCalm());
+}
+
+function chooseStage(stage) {
+  chosen = stage === game.save.stage ? null : stage;
+  showStage(game.save, stage);
+  preview.show(stage, game.save.levels, settings.isCalm());
 }
 
 function buy(button) {
@@ -168,18 +183,24 @@ function eraseProgress() {
   game.save = newSave();
   game.run = null;
   lastLoss = null;
+  chosen = null;
   showTitle();
 }
 
 function continueGame() {
   const { save } = game;
-  const choosing = save.attempts > 0 && Object.values(save.levels).every((level) => level === 0) && canBuyAny(save);
-  if (save.cleared) showEnding();
-  else if (choosing) showResult(null);
+  const choosing = save.attempts > 0 && isFirstShopping(save) && canBuyAny(save);
+  if (save.cleared || choosing) showResult(null);
   else startAttempt();
 }
 
-for (const id of ['start-button', 'retry-button', 'rampage-button']) byId(id).addEventListener('click', startAttempt);
+for (const id of ['start-button', 'retry-button']) byId(id).addEventListener('click', startAttempt);
+byId('rampage-button').addEventListener('click', () => {
+  chosen = null;
+  startAttempt();
+});
+byId('choose-stage-button').addEventListener('click', () => showResult(null));
+for (const button of stageButtons) button.addEventListener('click', () => chooseStage(Number(button.dataset.stage)));
 byId('continue-button').addEventListener('click', continueGame);
 for (const id of ['erase-button', 'restart-button']) byId(id).addEventListener('click', eraseProgress);
 for (const button of upgradeButtons) button.addEventListener('click', () => buy(button));
@@ -201,7 +222,10 @@ new ResizeObserver(() => {
 showTitle();
 startLoop(speed, (ticks) => {
   if (paused || ticks === 0) return;
-  if (game.screen === 'result') preview.advance(ticks, settings.isCalm());
+  if (game.screen === 'result') {
+    preview.advance(ticks, settings.isCalm());
+    advanceSamples(ticks, settings.isCalm());
+  }
   if (game.screen === 'ending') ending.advance(ticks, settings.isCalm());
   if (game.screen !== 'run') return;
   passGuide(ticks);

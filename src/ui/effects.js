@@ -1,5 +1,6 @@
 import { ENEMY_CAP, FIELD, HERO, TICKS_PER_SECOND } from '../sim/data.js';
 import { createRng } from '../sim/rng.js';
+import { addSkill, createSkillState, updateSkills } from './skill-effects.js';
 import { sprites, stageSprites } from './sprites.js';
 
 export const HURT_TICKS = 6;
@@ -35,6 +36,7 @@ const COUNT_EASE = 0.12;
 const MAX_SHAKE = 8;
 const SHAKE_DECAY = 0.86;
 const BITE_SHAKE = 2;
+const CHARGE_STOP_TICKS = 5;
 // 揺れは威力の段の割合で伸ばし、威力が最大の頃に上限へ届かせる
 const BALL_SHAKE = [1.5, 4.5];
 const SWEEP_SHAKE = [2.4, MAX_SHAKE];
@@ -90,6 +92,7 @@ export function createEffects(seed, shardTarget, { calm = false, powerRatio = 0 
     tierReached: 0,
     tierGlow: SWEEP_TIERS.map(() => 0),
     tierBurst: { tier: 0, age: -1 },
+    skills: createSkillState(),
     bossCracks: 0,
     rng: createRng(seed ^ 0x5bd1e995),
     clock: 0,
@@ -230,7 +233,7 @@ function crackBoss(fx, run, art) {
   stop(fx, CRACK_STOP_TICKS);
 }
 
-export function playEvents(fx, run, events) {
+export function playEvents(fx, run, events, look) {
   const { visual } = run.weapon;
   const art = stageSprites[run.stageIndex];
   let hits = 0;
@@ -282,6 +285,8 @@ export function playEvents(fx, run, events) {
       shatter(fx, event.x, event.y, art, 90, 9, 0, -0.4, event.r * 2);
       emit(fx, sprites.flash, event.x, event.y, 0, 0, 12, 2.4);
       emitShards(fx, event.x, event.y, WALL_SHARD_PIECES, 8);
+    } else if (event.type in fx.skills.lists) {
+      addSkill(fx.skills, event, event.type === 'chargeBlow' ? look : undefined);
     } else if (event.type === 'heal') {
       healGlow(fx);
     } else if (event.type === 'boss') {
@@ -374,6 +379,10 @@ export function updateEffects(fx, run, pace) {
   const scroll = run.walked - fx.walked;
   fx.walked = run.walked;
   fx.breakY += scroll;
+  if (updateSkills(fx.skills, run, pace, scroll)) {
+    fx.shake = MAX_SHAKE;
+    stop(fx, CHARGE_STOP_TICKS);
+  }
   if (pace === 0) return;
 
   fx.recentKills *= 1 - (1 - KILL_MEMORY) * pace;

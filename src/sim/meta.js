@@ -1,12 +1,31 @@
 import {
-  STAGES, UPGRADES, ALL_UPGRADES, WEAPON, OLD_UPGRADES, OLD_COST_BASE, OLD_COST_GROWTH, HERO_HP, TICKS_PER_SECOND,
+  STAGES, UPGRADES, UNLOCKS, WEAPON, OLD_UPGRADES, OLD_COST_BASE, OLD_COST_GROWTH, HERO_HP, TICKS_PER_SECOND,
   V2_MAX,
 } from './data.js';
 
-const noLevels = () => Object.fromEntries(ALL_UPGRADES.map(({ id }) => [id, 0]));
+const noLevels = () => Object.fromEntries(UPGRADES.map(({ id }) => [id, 0]));
 
 export function newSave() {
   return { version: 3, shards: 0, levels: noLevels(), stage: 0, cleared: false, attempts: 0 };
+}
+
+const featuredUpTo = (stage) => UNLOCKS.filter((u) => u.stage <= stage).flatMap((u) => u.featured);
+
+// 目玉は開いた時点で 1 段目を持っている
+function grantFeatured(levels, stage) {
+  for (const id of featuredUpTo(stage)) levels[id] = Math.max(1, levels[id] ?? 0);
+}
+
+const isUnlocked = (save, id) =>
+  save.levels[id] > 0 || UNLOCKS.some((u) => u.stage <= save.stage && [...u.featured, ...u.others].includes(id));
+
+export const visibleUpgrades = (save) => UPGRADES.filter(({ id }) => isUnlocked(save, id));
+
+export const nextUnlock = (save) => UNLOCKS.find((u) => u.stage > save.stage) ?? null;
+
+export function newlyUnlocked(stageBefore, stageAfter) {
+  const opened = UNLOCKS.filter((u) => u.stage > stageBefore && u.stage <= stageAfter);
+  return [...opened.flatMap((u) => u.featured), ...opened.flatMap((u) => u.others)];
 }
 
 const isCount = (value) => Number.isInteger(value) && value >= 0;
@@ -16,7 +35,7 @@ const FIRST_IDS = new Set([
   'reach', 'width', 'spin', 'blades', 'power', 'critChance', 'critPower', 'knockback', 'hp', 'heal', 'shards', 'bossShards',
 ]);
 
-const MAX_LEVELS = { 1: OLD_UPGRADES, 2: V2_MAX, 3: Object.fromEntries(ALL_UPGRADES.map((u) => [u.id, u.maxLevel])) };
+const MAX_LEVELS = { 1: OLD_UPGRADES, 2: V2_MAX, 3: Object.fromEntries(UPGRADES.map((u) => [u.id, u.maxLevel])) };
 
 // version 3 は、技を足しても読めるように、足りない id と知らない id を許す
 export function isValidSave(value) {
@@ -60,15 +79,16 @@ export function upgradeOldSave(save) {
   } else if (save.version === 2) levels = halve(levels);
   const next = { ...save, version: 3, shards, levels: { ...noLevels(), ...levels } };
   // ステージが少なかった版でクリア済みの保存データは、増えたステージから続ける
-  if (!next.cleared || next.stage >= STAGES.length - 1) return next;
-  return { ...next, stage: next.stage + 1, cleared: false };
+  if (next.cleared && next.stage < STAGES.length - 1) Object.assign(next, { stage: next.stage + 1, cleared: false });
+  grantFeatured(next.levels, next.stage);
+  return next;
 }
 
-// 最大の段か、requires の強化を持っていなければ null
+// 最大の段か、まだ開いていなければ null
 export function upgradeCost(save, id) {
   const level = save.levels[id];
-  const { maxLevel, costBase, costGrowth, requires } = ALL_UPGRADES.find((u) => u.id === id);
-  if (level >= maxLevel || (requires && save.levels[requires] === 0)) return null;
+  const { maxLevel, costBase, costGrowth } = UPGRADES.find((u) => u.id === id);
+  if (level >= maxLevel || !isUnlocked(save, id)) return null;
   return Math.round(costBase * costGrowth ** level);
 }
 
@@ -87,12 +107,15 @@ export function applyResult(save, result) {
   save.attempts += 1;
   // 初めての負けで何も買えないと、強くなる遊びに入れない
   if (!result.won && Object.values(save.levels).every((level) => level === 0)) {
-    save.shards = Math.max(save.shards, Math.min(...UPGRADES.map((u) => u.costBase)));
+    save.shards = Math.max(save.shards, Math.min(...visibleUpgrades(save).map((u) => u.costBase)));
   }
   const earned = save.shards - before;
   if (!result.won || result.stage !== save.stage) return earned;
   if (save.stage === STAGES.length - 1) save.cleared = true;
-  else save.stage += 1;
+  else {
+    save.stage += 1;
+    grantFeatured(save.levels, save.stage);
+  }
   return earned;
 }
 
@@ -103,10 +126,11 @@ const effective = (levels) => Object.fromEntries(Object.entries(V2_MAX).map(([id
 }));
 
 export function weaponStats(levels) {
-  const {
-    reach, width, spin, blades, power, critChance, critPower, knockback, hp, heal, shards, bossShards, wave, doubleHit,
-    bossPower, finisher, bump, burst, burstSize, armor, lastStand, goldChance, goldValue, combo,
-  } = effective(levels);
+  const { reach, width, spin, blades, power, critChance, critPower, knockback, hp, heal, shards, bossShards } =
+    effective(levels);
+  const { wave = 0, chargeBlow = 0, stomp = 0, bump = 0, burst = 0, lastStand = 0, goldChance = 0 } = levels;
+  const lightning = levels.critPower ?? 0;
+  const perLevel = (level, base, step) => (level ? base + step * level : 0);
   return {
     reach: WEAPON.reach * WEAPON.reachGrowth ** reach,
     count: 1 + blades,
@@ -115,25 +139,30 @@ export function weaponStats(levels) {
     power: Math.round(WEAPON.power * WEAPON.powerGrowth ** power * (1 + WEAPON.widthPower * width)),
     knockback: WEAPON.knockback * WEAPON.knockbackGrowth ** knockback * (1 + WEAPON.widthKnockback * width),
     bigDamageRatio: 1 + WEAPON.bigDamagePerKnockback * knockback,
-    critChance: WEAPON.critChance + WEAPON.critChancePerLevel * critChance,
+    critChance: WEAPON.critChance + WEAPON.critChancePerLevel * critChance + (lightning ? WEAPON.lightningUnlockCrit : 0),
     critMultiplier: WEAPON.critMultiplier + WEAPON.critMultiplierPerLevel * critPower,
     maxHp: HERO_HP + WEAPON.hpPerLevel * hp,
     healPerKill: WEAPON.healPerLevel * heal,
     shardRatio: 1 + WEAPON.shardsPerLevel * shards,
     bossShardRatio: 1 + WEAPON.bossShardsPerLevel * bossShards,
-    waveRatio: wave && WEAPON.waveDamage + WEAPON.waveDamagePerLevel * wave,
+    lightningJumps: lightning && lightning + 1,
+    lightningRatio: perLevel(lightning, WEAPON.lightningDamage, WEAPON.lightningDamagePerLevel),
+    waveRatio: perLevel(wave, WEAPON.waveDamage, WEAPON.waveDamagePerLevel),
     waveRange: WEAPON.waveRange + WEAPON.waveRangePerLevel * wave,
-    doubleChance: WEAPON.doubleChancePerLevel * doubleHit,
-    bossDamageRatio: 1 + WEAPON.bossPowerPerLevel * bossPower,
-    finishRatio: WEAPON.finishPerLevel * finisher,
     bumpRatio: WEAPON.bumpPerLevel * bump,
-    burstChance: WEAPON.burstChancePerLevel * burst,
-    burstRadius: WEAPON.burstRadius * (1 + WEAPON.burstSizePerLevel * burstSize),
-    biteRatio: 1 - WEAPON.armorPerLevel * armor,
-    lastStands: lastStand,
+    bumpChain: bump && bump + 1,
+    burstChance: perLevel(burst, WEAPON.burstChance, WEAPON.burstChancePerLevel),
+    burstRadius: WEAPON.burstRadius * (1 + WEAPON.burstSizePerLevel * burst),
+    shardRatioBurst: perLevel(burst, WEAPON.shardDamage, WEAPON.shardDamagePerLevel),
+    burstTargets: burst,
+    chargeKills: perLevel(chargeBlow, WEAPON.chargeKills, -WEAPON.chargeKillsPerLevel),
+    chargeRatio: WEAPON.chargeDamagePerLevel * chargeBlow,
+    stompRatio: WEAPON.stompDamagePerLevel * stomp,
+    stompRadius: WEAPON.stompRadius + WEAPON.stompRadiusPerLevel * stomp,
+    lastStandTicks: perLevel(lastStand, WEAPON.lastStandTicks, WEAPON.lastStandTicksPerLevel),
+    lastStandSpin: perLevel(lastStand, WEAPON.lastStandSpin, WEAPON.lastStandSpinPerLevel),
     goldChance: WEAPON.goldChancePerLevel * goldChance,
-    goldMultiplier: WEAPON.goldMultiplier + WEAPON.goldMultiplierPerLevel * goldValue,
-    comboRatio: WEAPON.comboPerLevel * combo,
+    goldMultiplier: WEAPON.goldMultiplier + WEAPON.goldMultiplierPerLevel * goldChance,
     visual: {
       trailWidth: WEAPON.trailWidth * WEAPON.trailWidthGrowth ** width,
       shake: WEAPON.shake + WEAPON.shakePerPower * power,

@@ -1,6 +1,7 @@
 import { DESPAWN_Y, ENEMY_CAP, HERO, SPAWN_Y } from '../../sim/data.js';
 import { HIT_FLASH_TICKS, crackStage } from '../effects.js';
 import { INK, STAGE_RIMS } from '../palette.js';
+import { drawAirSkills, drawGoldAuras, drawGroundSkills, drawHeroSkills, drawStormTint } from '../skill-effects.js';
 import { sprites } from '../sprites.js';
 import { paintBackground, paintHurtEdge } from './background.js';
 import { placeAt, stamp } from './base.js';
@@ -162,8 +163,11 @@ export function createScene(view) {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       background.draw(ctx, run.walked, shakeX, shakeY);
       if (!calm) drawSweepTint(ctx, canvas, fx, STAGE_RIMS[run.stageIndex]);
+      if (!calm) drawStormTint(ctx, canvas, fx, run);
       drawReach(ctx, base, run);
       drawSweepGround(ctx, base, fx, run);
+      drawGroundSkills(ctx, base, fx);
+      drawGoldAuras(ctx, base, fx, run);
       drawMonsters(ctx, base, fx, run, order);
       drawHero(ctx, base, fx, run, look);
       drawWeapon(ctx, base, fx, run, look);
@@ -172,6 +176,9 @@ export function createScene(view) {
       ctx.globalCompositeOperation = 'lighter';
       drawParticles(ctx, base, fx.particles, true);
       drawShockwaves(ctx, base, fx.finale);
+      ctx.globalCompositeOperation = 'source-over';
+      drawHeroSkills(ctx, base, fx, run);
+      drawAirSkills(ctx, base, fx);
       drawShards(ctx, base, fx.shards);
       drawHeroHp(ctx, base, fx, run);
       drawBreakText(ctx, base, fx);

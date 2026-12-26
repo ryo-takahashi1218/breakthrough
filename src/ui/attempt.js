@@ -8,7 +8,7 @@ const VICTORY_TICKS = Math.round(1.8 * TICKS_PER_SECOND);
 const MAX_POWER = UPGRADES.find(({ id }) => id === 'power').maxLevel;
 
 // 1 回の挑戦。ルールの 1 tick と、決着のあとの演出を進める
-export function createAttempt({ stageIndex, levels, seed, shardTarget, calm }) {
+export function createAttempt({ stageIndex, levels, seed, shardTarget, calm, look }) {
   const run = createRun(stageIndex, levels, seed);
   const effects = createEffects(seed, shardTarget, { calm, powerRatio: levels.power / MAX_POWER });
   let endingTicks = 0;
@@ -16,7 +16,7 @@ export function createAttempt({ stageIndex, levels, seed, shardTarget, calm }) {
   function playTick() {
     const events = step(run);
     updateEffects(effects, run, 1);
-    playEvents(effects, run, events);
+    playEvents(effects, run, events, look);
   }
 
   return {

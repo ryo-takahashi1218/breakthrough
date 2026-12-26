@@ -39,42 +39,42 @@ export const STAGES = [
   {
     name: 'ステージ 1', monster: 'こだま', length: 1500, walls: 3,
     enemies: 110, groupSize: 8, hp: 7, bite: 2.6, shardsPerKill: 1,
-    bossHp: 148, bossBite: 7, bossShards: 58,
+    bossHp: 169, bossBite: 7, bossShards: 100,
   },
   {
     name: 'ステージ 2', monster: 'トゲきのこ', length: 1600, walls: 3,
-    enemies: 150, groupSize: 9, hp: 70, bite: 3, shardsPerKill: 5,
-    bossHp: 371, bossBite: 8, bossShards: 144,
+    enemies: 150, groupSize: 9, hp: 99, bite: 3, shardsPerKill: 22,
+    bossHp: 778, bossBite: 8, bossShards: 538,
   },
   {
     name: 'ステージ 3', monster: 'ランタンムシ', length: 1700, walls: 3,
-    enemies: 182, groupSize: 10, hp: 273, bite: 2.7, shardsPerKill: 12,
-    bossHp: 5323, bossBite: 9, bossShards: 475,
+    enemies: 182, groupSize: 10, hp: 915, bite: 2.7, shardsPerKill: 90,
+    bossHp: 8485, bossBite: 9, bossShards: 1700,
   },
   {
     name: 'ステージ 4', monster: 'いわガニ', length: 1800, walls: 4,
-    enemies: 210, groupSize: 11, hp: 1067, bite: 2.9, shardsPerKill: 30,
-    bossHp: 14519, bossBite: 9, bossShards: 1540,
+    enemies: 210, groupSize: 11, hp: 9918, bite: 2.9, shardsPerKill: 268,
+    bossHp: 17606, bossBite: 9, bossShards: 5269,
   },
   {
     name: 'ステージ 5', monster: 'ツボのぞき', length: 1900, walls: 4,
-    enemies: 240, groupSize: 12, hp: 3267, bite: 3.7, shardsPerKill: 72,
-    bossHp: 31527, bossBite: 10, bossShards: 4340,
+    enemies: 240, groupSize: 12, hp: 22000, bite: 3.7, shardsPerKill: 280,
+    bossHp: 30000, bossBite: 10, bossShards: 5460,
   },
   {
     name: 'ステージ 6', monster: 'はりカブト', length: 2000, walls: 4,
-    enemies: 270, groupSize: 13, hp: 9264, bite: 4, shardsPerKill: 178,
-    bossHp: 83898, bossBite: 10, bossShards: 12466,
+    enemies: 270, groupSize: 13, hp: 44000, bite: 4, shardsPerKill: 530,
+    bossHp: 60000, bossBite: 10, bossShards: 10350,
   },
   {
     name: 'ステージ 7', monster: 'かまどん', length: 2100, walls: 5,
-    enemies: 310, groupSize: 14, hp: 15274, bite: 4, shardsPerKill: 331,
-    bossHp: 141844, bossBite: 11, bossShards: 19889,
+    enemies: 310, groupSize: 14, hp: 60000, bite: 4, shardsPerKill: 330,
+    bossHp: 80000, bossBite: 11, bossShards: 6500,
   },
   {
     name: 'ステージ 8', monster: 'ほしクイ', length: 2200, walls: 5,
-    enemies: 360, groupSize: 15, hp: 30203, bite: 4, shardsPerKill: 945,
-    bossHp: 652668, bossBite: 12, bossShards: 56556,
+    enemies: 360, groupSize: 15, hp: 50000, bite: 4, shardsPerKill: 1669,
+    bossHp: 50000, bossBite: 12, bossShards: 33642,
   },
 ];
 
@@ -85,39 +85,40 @@ export const V2_MAX = {
   shards: 10, bossShards: 8, goldChance: 8, goldValue: 6, combo: 8,
 };
 
-// 画面側は表の順に並べる。強化を足すときは 1 行足し、効き目を meta.js の weaponStats に書く
-export const ALL_UPGRADES = [
-  { id: 'reach', name: '鎖の長さ', group: '鉄球', desc: '遠くの敵まで届く', maxLevel: 6, costBase: 34, costGrowth: 6.15 },
-  { id: 'width', name: '鉄球の大きさ', group: '鉄球', desc: '鉄球が大きく重くなり、威力と吹っ飛びも少し増える', maxLevel: 5, costBase: 36, costGrowth: 8.39 },
-  { id: 'spin', name: '回る速さ', group: '鉄球', desc: '鉄球が速く回る', maxLevel: 5, costBase: 42, costGrowth: 8.39 },
-  { id: 'blades', name: '鉄球の数', group: '鉄球', desc: '鉄球が 1 つ増える', maxLevel: 3, costBase: 79, costGrowth: 15.95 },
-  { id: 'wave', name: '鉄球の衝撃波', group: '鉄球', desc: '回るたびに、鉄球の外まで衝撃波が広がる', maxLevel: 4, costBase: 424, costGrowth: 5.71 },
-  { id: 'power', name: '威力', group: '威力', desc: '1 回のダメージが増える', maxLevel: 10, costBase: 22, costGrowth: 3.74 },
-  { id: 'critChance', name: '会心の出やすさ', group: '威力', desc: '会心が出やすくなる', maxLevel: 5, costBase: 46, costGrowth: 8.39 },
-  { id: 'critPower', name: '会心の威力', group: '威力', desc: '会心のダメージが増える', maxLevel: 5, costBase: 52, costGrowth: 8.39 },
-  { id: 'doubleHit', name: '二度打ち', group: '威力', desc: 'ときどき、もう 1 回当たる', maxLevel: 4, costBase: 283, costGrowth: 5.71 },
-  { id: 'bossPower', name: 'ボスへの威力', group: '威力', desc: 'ボスへのダメージが増える', maxLevel: 4, costBase: 849, costGrowth: 5.71 },
-  { id: 'finisher', name: '弱った敵へのとどめ', group: '威力', desc: '残り体力の少ないモンスターを一撃で倒す', maxLevel: 3, costBase: 1664, costGrowth: 8.91 },
-  { id: 'bump', name: 'ぶつかった敵にもダメージ', group: '威力', desc: '飛んだモンスターが、ほかのモンスターを傷つける', maxLevel: 3, costBase: 3695, costGrowth: 7.22 },
-  { id: 'burst', name: '倒すと弾ける', group: '威力', desc: '倒したモンスターが、ときどき弾ける', maxLevel: 4, costBase: 5658, costGrowth: 5.71 },
-  { id: 'burstSize', name: '弾ける大きさ', group: '威力', desc: '弾ける範囲が広がる', maxLevel: 3, costBase: 14562, costGrowth: 6.2, requires: 'burst' },
-  { id: 'knockback', name: '吹っ飛ばし', group: 'まもり', desc: '敵を遠くへ飛ばす。飛ばない相手にはダメージ', maxLevel: 4, costBase: 25, costGrowth: 5.46 },
-  { id: 'hp', name: '体力', group: 'まもり', desc: '体力の最大が増える', maxLevel: 5, costBase: 29, costGrowth: 8.39 },
-  { id: 'heal', name: '倒すと回復', group: 'まもり', desc: '敵を倒すたびに体力が戻る', maxLevel: 4, costBase: 54, costGrowth: 10.97 },
-  { id: 'armor', name: 'かたさ', group: 'まもり', desc: '噛まれたときのダメージが減る', maxLevel: 4, costBase: 339, costGrowth: 5.71 },
-  { id: 'lastStand', name: 'ピンチの一掃', group: 'まもり', desc: '体力が少なくなると、まわりを吹っ飛ばす', maxLevel: 2, costBase: 4660, costGrowth: 35.4 },
-  { id: 'shards', name: 'かけらの量', group: 'かせぎ', desc: 'モンスターのかけらが増える', maxLevel: 5, costBase: 62, costGrowth: 8.39 },
-  { id: 'bossShards', name: 'かべとボスのお宝', group: 'かせぎ', desc: 'かべとボスのかけらが増える', maxLevel: 4, costBase: 51, costGrowth: 10.97 },
-  { id: 'goldChance', name: '金のモンスターの出やすさ', group: 'かせぎ', desc: 'かけらの多い金のモンスターが出る', maxLevel: 4, costBase: 566, costGrowth: 5.71 },
-  { id: 'goldValue', name: '金のモンスターの価値', group: 'かせぎ', desc: '金のモンスターのかけらが増える', maxLevel: 3, costBase: 2696, costGrowth: 6.7, requires: 'goldChance' },
-  { id: 'combo', name: '連続で倒すボーナス', group: 'かせぎ', desc: '続けて倒すと、かけらが増える', maxLevel: 4, costBase: 1132, costGrowth: 5.71 },
+// 画面側は表の順に並べる。強化を足すときは 1 行足し、UNLOCKS と meta.js の weaponStats に書く
+export const UPGRADES = [
+  { id: 'reach', name: '鎖の長さ', group: '鉄球', desc: '遠くの敵まで届く', maxLevel: 6, costBase: 34, costGrowth: 8.08 },
+  { id: 'width', name: '鉄球の大きさ', group: '鉄球', desc: '鉄球が大きく重くなり、威力と吹っ飛びも少し増える', maxLevel: 5, costBase: 36, costGrowth: 11.54 },
+  { id: 'spin', name: '回る速さ', group: '鉄球', desc: '鉄球が速く回る', maxLevel: 5, costBase: 42, costGrowth: 11.54 },
+  { id: 'blades', name: '鉄球の数', group: '鉄球', desc: '鉄球が 1 つ増える', maxLevel: 3, costBase: 79, costGrowth: 24.16 },
+  { id: 'wave', name: '鉄球の衝撃波', group: '鉄球', desc: '回るたびに、鉄球の外まで衝撃波が広がる', maxLevel: 4, costBase: 65784, costGrowth: 1.21 },
+  { id: 'chargeBlow', name: 'ためた一撃', group: '鉄球', desc: '倒してためて、かべとボスに巨大な鉄球を落とす', maxLevel: 4, costBase: 4607, costGrowth: 3.27 },
+  { id: 'power', name: '威力', group: '威力', desc: '1 回のダメージが増える', maxLevel: 10, costBase: 22, costGrowth: 4.56 },
+  { id: 'critChance', name: '会心の出やすさ', group: '威力', desc: '会心が出やすくなる', maxLevel: 5, costBase: 46, costGrowth: 11.54 },
+  { id: 'critPower', name: '会心の稲妻', group: '威力', desc: '会心が強くなり、稲妻が近くの敵へ飛び移る', maxLevel: 5, costBase: 1170, costGrowth: 3.4 },
+  { id: 'stomp', name: '足ぶみ', group: '威力', desc: '止められている間、足元から輪が広がる', maxLevel: 4, costBase: 4607, costGrowth: 3.27 },
+  { id: 'bump', name: 'ぶつかり連鎖', group: '威力', desc: '飛んだモンスターが当たった相手も飛ぶ', maxLevel: 3, costBase: 20270, costGrowth: 2.61 },
+  { id: 'burst', name: '倒すと弾ける', group: '威力', desc: '倒したモンスターが弾け、破片がかべやボスに刺さる', maxLevel: 4, costBase: 137, costGrowth: 4.64 },
+  { id: 'knockback', name: '吹っ飛ばし', group: 'まもり', desc: '敵を遠くへ飛ばす。飛ばない相手にはダメージ', maxLevel: 4, costBase: 25, costGrowth: 7.04 },
+  { id: 'hp', name: '体力', group: 'まもり', desc: '体力の最大が増える', maxLevel: 5, costBase: 29, costGrowth: 11.54 },
+  { id: 'heal', name: '倒すと回復', group: 'まもり', desc: '敵を倒すたびに体力が戻る', maxLevel: 4, costBase: 54, costGrowth: 15.71 },
+  { id: 'lastStand', name: '最後のひと暴れ', group: 'まもり', desc: '倒れる前に、鉄球が超高速で回る', maxLevel: 2, costBase: 11057, costGrowth: 10.93 },
+  { id: 'shards', name: 'かけらの量', group: 'かせぎ', desc: 'モンスターのかけらが増える', maxLevel: 5, costBase: 62, costGrowth: 11.54 },
+  { id: 'bossShards', name: 'かべとボスのお宝', group: 'かせぎ', desc: 'かべとボスのかけらが増える', maxLevel: 4, costBase: 51, costGrowth: 15.71 },
+  { id: 'goldChance', name: '金のモンスター', group: 'かせぎ', desc: 'かけらの多い金のモンスターが出る', maxLevel: 4, costBase: 11057, costGrowth: 2.35 },
 ];
 
-// 今回の公開で売る強化。外すと 24 種になる
-export const ON_SALE = [
-  'reach', 'width', 'spin', 'blades', 'power', 'critChance', 'critPower', 'knockback', 'hp', 'heal', 'shards', 'bossShards',
+// stage はそのステージに着いたとき（0 始まり）。featured の 1 段目は無料
+export const UNLOCKS = [
+  { stage: 0, featured: [], others: ['reach', 'width', 'spin', 'power', 'hp', 'shards'] },
+  { stage: 1, featured: ['burst'], others: ['heal'] },
+  { stage: 2, featured: ['blades'], others: ['knockback'] },
+  { stage: 3, featured: ['critPower'], others: ['critChance'] },
+  { stage: 4, featured: ['chargeBlow', 'stomp'], others: [] },
+  { stage: 5, featured: ['lastStand'], others: ['goldChance'] },
+  { stage: 6, featured: ['bump'], others: ['bossShards'] },
+  { stage: 7, featured: ['wave'], others: [] },
 ];
-export const UPGRADES = ALL_UPGRADES.filter((u) => ON_SALE.includes(u.id));
 
 // 武器の当たりと伸びの定数。reach は主人公から鉄球の中心まで
 export const WEAPON = {
@@ -136,17 +137,18 @@ export const WEAPON = {
   hpPerLevel: 20,
   shardsPerLevel: 0.1,
   bossShardsPerLevel: 0.391,
-  waveDamage: 0.2, waveDamagePerLevel: 0.1,
-  waveRange: 24, waveRangePerLevel: 4,
-  doubleChancePerLevel: 0.06,
-  bossPowerPerLevel: 0.1,
-  finishPerLevel: 0.05,
-  bumpPerLevel: 0.2,
-  burstChancePerLevel: 0.06, burstDamage: 0.8,
-  burstRadius: 34, burstSizePerLevel: 0.15,
-  armorPerLevel: 0.05,
-  goldChancePerLevel: 0.02, goldMultiplier: 4, goldMultiplierPerLevel: 1,
-  comboPerLevel: 0.07,
+  waveDamage: 0.5, waveDamagePerLevel: 1,
+  waveRange: 24, waveRangePerLevel: 8,
+  bumpPerLevel: 0.4,
+  burstChance: 0.15, burstChancePerLevel: 0.1, burstDamage: 0.8,
+  burstRadius: 34, burstSizePerLevel: 0.2,
+  shardDamage: 2.5, shardDamagePerLevel: 2.5,
+  lightningUnlockCrit: 0.1,
+  lightningDamage: 1.4, lightningDamagePerLevel: 0.5,
+  chargeKills: 45, chargeKillsPerLevel: 5, chargeDamagePerLevel: 180,
+  stompDamagePerLevel: 9, stompRadius: 70, stompRadiusPerLevel: 15,
+  lastStandTicks: 150, lastStandTicksPerLevel: 30, lastStandSpin: 2, lastStandSpinPerLevel: 1,
+  goldChancePerLevel: 0.04, goldMultiplier: 4, goldMultiplierPerLevel: 1,
   trailWidth: 6, trailWidthGrowth: 1.2,
   shake: 1, shakePerPower: 0.5,
   particles: 4, particlesPerPower: 1,
@@ -155,15 +157,20 @@ export const WEAPON = {
 
 // 連鎖で 1 tick が重くならないようにする上限
 export const BURSTS_PER_TICK = 20;
+export const LIGHTNINGS_PER_TICK = 8;
+export const BURST_SHARD_RANGE = 220;
+export const BURST_MONSTER_RANGE = 100;
+export const LIGHTNING_RANGE = 120;
+export const CHARGE_BLOW_IMPACT_TICK = 14;
+export const CHARGE_BLOW_RADIUS = 60;
+export const STOMP_INTERVAL_TICKS = TICKS_PER_SECOND;
 // モンスターとかべの半径の和より大きくする
 export const BUMP_CELL = 50;
 export const BUMP_MIN_SPEED = 0.6;
-export const LAST_STAND_HP_RATIO = 0.3;
-export const LAST_STAND_RADIUS = 160;
-export const LAST_STAND_DISTANCE = 150;
-export const LAST_STAND_COOLDOWN_TICKS = 5 * TICKS_PER_SECOND;
-export const COMBO_WINDOW_TICKS = TICKS_PER_SECOND;
-export const COMBO_MAX = 20;
+// 玉突きで次の敵が飛ぶ速さの割合
+export const BUMP_CARRY = 0.85;
+// かべとボスは飛んでこないと当たらないので、当たったときは大きくする
+export const BUMP_BIG_RATIO = 4;
 
 // version 1 の強化に使った分を返金するための値段
 export const OLD_UPGRADES = { reach: 7, arc: 7, power: 12, speed: 7 };
