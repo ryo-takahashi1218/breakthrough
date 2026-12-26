@@ -16,6 +16,11 @@ export const BREAK_TICKS = Math.round(0.7 * TICKS_PER_SECOND);
 export const CRACKS = 11;
 export const CRACK_POINTS = 6;
 export const FINALE_CENTER = { x: FIELD.w / 2, y: 250 };
+// 一掃の段：直近 1 秒に倒した数がこれ以上で 1・2・3 段目
+export const SWEEP_TIERS = [10, 25, 50];
+export const TIER_BURST_TICKS = 40;
+const BOSS_CRACKS_AT = [0.75, 0.5, 0.25];
+export const crackStage = (rest) => BOSS_CRACKS_AT.filter((at) => rest <= at).length;
 
 const PARTICLE_CAP = 1200;
 const SHARD_CAP = 80;
@@ -30,7 +35,15 @@ const COUNT_EASE = 0.12;
 const MAX_SHAKE = 8;
 const SHAKE_DECAY = 0.86;
 const BITE_SHAKE = 2;
-const BALL_SHAKE = 1.5;
+// 揺れは威力の段の割合で伸ばし、威力が最大の頃に上限へ届かせる
+const BALL_SHAKE = [1.5, 4.5];
+const SWEEP_SHAKE = [2.4, MAX_SHAKE];
+const CRACK_SHAKE = 6;
+const CRACK_STOP_TICKS = 6;
+const CRACK_PIECES = 40;
+const TIER_STOP_TICKS = 3;
+const TIER_FADE_IN = 0.07;
+const TIER_FADE_OUT = 0.025;
 const WALL_HIT_STOP_TICKS = 4;
 const BALL_FX_PER_TICK = 2;
 // 密な群れに当て続けると、閃光が重なって画面の一部が白くつぶれる
@@ -40,7 +53,6 @@ const CHAIN_SPARKS = 3;
 const MAX_SPARKS_PER_HIT = 9;
 // 短い間にまとめて倒したら大きく揺らして一瞬止める
 const BIG_SWEEP_KILLS = 5;
-const BIG_SWEEP_SHAKE = 1.6;
 const KILL_MEMORY = 0.8;
 const HIT_STOP_TICKS = 2;
 // 最大の速さではまとめて倒し続けるので、止まり続けて遅くならないように間をあける
@@ -67,8 +79,18 @@ const BOSS_SHARD_PIECES = 30;
 
 const pool = (length, make) => Array.from({ length }, make);
 
-export function createEffects(seed, shardTarget) {
+export function createEffects(seed, shardTarget, { calm = false, powerRatio = 0 } = {}) {
   return {
+    calm,
+    powerRatio,
+    killRing: new Uint16Array(TICKS_PER_SECOND),
+    killAt: 0,
+    killSum: 0,
+    tier: 0,
+    tierReached: 0,
+    tierGlow: SWEEP_TIERS.map(() => 0),
+    tierBurst: { tier: 0, age: -1 },
+    bossCracks: 0,
     rng: createRng(seed ^ 0x5bd1e995),
     clock: 0,
     wallTicks: 0,
@@ -179,6 +201,35 @@ function healGlow(fx) {
   }
 }
 
+function stop(fx, ticks) {
+  if (!fx.calm) fx.hitStop = Math.max(fx.hitStop, ticks);
+}
+
+function countSweep(fx, kills) {
+  fx.killSum += kills - fx.killRing[fx.killAt];
+  fx.killRing[fx.killAt] = kills;
+  fx.killAt = (fx.killAt + 1) % fx.killRing.length;
+  fx.tier = SWEEP_TIERS.filter((count) => fx.killSum >= count).length;
+  if (fx.tier <= fx.tierReached) return;
+  fx.tierReached = fx.tier;
+  fx.tierBurst.tier = fx.tier;
+  fx.tierBurst.age = 0;
+  fx.shake = Math.max(fx.shake, SWEEP_SHAKE[0] + (SWEEP_SHAKE[1] - SWEEP_SHAKE[0]) * fx.powerRatio);
+  stop(fx, TIER_STOP_TICKS);
+}
+
+function crackBoss(fx, run, art) {
+  const { boss } = run;
+  if (!boss?.alive) return;
+  const stage = crackStage(boss.hp / boss.maxHp);
+  if (stage <= fx.bossCracks) return;
+  fx.bossCracks = stage;
+  shatter(fx, boss.x, boss.y, art, CRACK_PIECES, 7, 0, 0, boss.r * 2);
+  emit(fx, sprites.flash, boss.x, boss.y, 0, 0, 12, 1.6);
+  fx.shake = Math.max(fx.shake, CRACK_SHAKE);
+  stop(fx, CRACK_STOP_TICKS);
+}
+
 export function playEvents(fx, run, events) {
   const { visual } = run.weapon;
   const art = stageSprites[run.stageIndex];
@@ -227,7 +278,7 @@ export function playEvents(fx, run, events) {
       fx.breakAge = 0;
       fx.breakY = event.y;
       fx.shake = MAX_SHAKE;
-      fx.hitStop = WALL_HIT_STOP_TICKS;
+      stop(fx, WALL_HIT_STOP_TICKS);
       shatter(fx, event.x, event.y, art, 90, 9, 0, -0.4, event.r * 2);
       emit(fx, sprites.flash, event.x, event.y, 0, 0, 12, 2.4);
       emitShards(fx, event.x, event.y, WALL_SHARD_PIECES, 8);
@@ -260,13 +311,16 @@ export function playEvents(fx, run, events) {
   fx.recentKills += kills;
   const big = fx.recentKills >= BIG_SWEEP_KILLS;
   if (balls > 0 || (big && kills > 0)) {
-    const size = (visual.shake + BALL_SHAKE) * (big ? BIG_SWEEP_SHAKE : 1);
-    fx.shake = Math.min(MAX_SHAKE, Math.max(fx.shake, size));
+    const [low, high] = big ? SWEEP_SHAKE : BALL_SHAKE;
+    fx.shake = Math.max(fx.shake, low + (high - low) * fx.powerRatio);
   }
   if (big && kills > 0 && fx.wallTicks - fx.lastHitStopAt >= HIT_STOP_GAP_TICKS) {
-    fx.hitStop = Math.max(fx.hitStop, HIT_STOP_TICKS);
+    stop(fx, HIT_STOP_TICKS);
     fx.lastHitStopAt = fx.wallTicks;
   }
+
+  countSweep(fx, kills);
+  crackBoss(fx, run, art);
 }
 
 function startFinale(fx, x, y) {
@@ -308,6 +362,12 @@ export function updateEffects(fx, run, pace) {
   if (fx.breakAge >= 0) fx.breakAge = fx.breakAge + 1 < BREAK_TICKS ? fx.breakAge + 1 : -1;
   if (fx.defeatAge >= 0) fx.defeatAge += 1;
   if (finale.age >= 0) finale.age += 1;
+  for (let i = 0; i < SWEEP_TIERS.length; i += 1) {
+    const on = !run.ended && fx.tier > i;
+    fx.tierGlow[i] = on ? Math.min(1, fx.tierGlow[i] + TIER_FADE_IN) : Math.max(0, fx.tierGlow[i] - TIER_FADE_OUT);
+  }
+  const burst = fx.tierBurst;
+  if (burst.age >= 0) burst.age = burst.age + 1 < TIER_BURST_TICKS ? burst.age + 1 : -1;
   const gap = run.shards - fx.shownShards;
   fx.shownShards += Math.max(gap * COUNT_EASE, Math.min(gap, 0.5));
   // 地面にあるものは、歩いた分だけ下へ流す

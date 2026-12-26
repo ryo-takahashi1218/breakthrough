@@ -1,7 +1,8 @@
 import { UPGRADES, WEAPON } from '../../sim/data.js';
-import { BLADE_CYAN, GOLD, INK } from '../palette.js';
+import { BLADE_CYAN, BLADE_LIGHT, GOLD, INK } from '../palette.js';
 import { sprites } from '../sprites.js';
 import { placeAt, stamp } from './base.js';
+import { burstOf } from './sweep.js';
 
 // 鎖を握る手の位置（主人公の中心から）
 export const GRIP = 15;
@@ -352,14 +353,27 @@ export function drawWeapon(ctx, base, fx, run, look) {
   const { hero, weapon, angle } = run;
   const { count, reach, ballRadius, visual } = weapon;
   const spacing = TURN / count;
-  const span = Math.min(spacing, TRAIL_BASE + TRAIL_PER_AFTERIMAGE * visual.afterimages);
+  // 一掃の 1 段目は、尾が伸びて明るくなる
+  const sweep = fx.tierGlow[0];
+  const burst = burstOf(fx, 1);
+  const span = Math.min(spacing, (TRAIL_BASE + TRAIL_PER_AFTERIMAGE * visual.afterimages) * (1 + sweep * 0.5 + burst * 0.5));
   // 大きい鉄球ほど尾の面積が増えるので薄くする
   const strength = (1 - DIM_PER_BALL * (count - 1)) * Math.min(1, 1 - (ballRadius - WEAPON.ballRadius) * 0.008);
 
   ctx.globalCompositeOperation = 'lighter';
   for (let k = 0; k < count; k += 1) {
     placeAt(ctx, base, hero.x, hero.y, angle + k * spacing);
-    drawTrail(ctx, span, reach, ballRadius, look, strength);
+    drawTrail(ctx, span, reach, ballRadius, look, strength * (1 + sweep * 0.45 + burst * 0.6));
+    if (sweep <= 0) continue;
+    ctx.strokeStyle = BLADE_LIGHT;
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 2 + burst * 4;
+    for (const [part, alpha] of [[1, 0.3], [0.5, 0.55]]) {
+      ctx.globalAlpha = Math.min(1, sweep * alpha * (1 + burst));
+      ctx.beginPath();
+      ctx.arc(0, 0, reach + ballRadius * 0.6, -span * part, 0);
+      ctx.stroke();
+    }
   }
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;

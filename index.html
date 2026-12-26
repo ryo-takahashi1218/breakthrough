@@ -46,8 +46,14 @@
 
   <section id="result-screen" data-testid="result" class="screen" hidden>
     <div id="result-summary">
-      <h2 id="result-title" data-testid="result-title"></h2>
-      <div id="result-progress" data-testid="result-progress" class="meter"><i id="result-progress-bar"></i><b id="result-progress-label"></b></div>
+      <div id="result-head">
+        <canvas id="result-foe" data-testid="result-foe" aria-hidden="true" hidden></canvas>
+        <div>
+          <h2 id="result-title" data-testid="result-title"></h2>
+          <p id="result-gain" data-testid="result-gain" hidden></p>
+        </div>
+      </div>
+      <div id="result-progress" data-testid="result-progress" class="meter"><i id="result-progress-bar"></i><span id="result-progress-mark" data-testid="result-mark" hidden></span><b id="result-progress-label"></b></div>
       <p id="result-counts">
         <span id="result-earned-row">手に入れたかけら <span id="result-earned" data-testid="result-earned"></span></span>
         <span>持っているかけら <span id="result-shards" data-testid="result-shards"></span></span>

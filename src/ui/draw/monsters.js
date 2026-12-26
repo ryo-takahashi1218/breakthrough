@@ -490,10 +490,11 @@ export function createMonsterSprites(species, rim) {
 const CRACKS = [
   'M-6 -10L-2 -4L-7 1L-3 5M-2 -4L4 -2M15 14L11 9L14 5',
   'M4 -2L8 2L6 7L10 11M-3 5L-6 10L-4 15M-7 1L-15 3L-19 0L-24 4M8 2L16 0L20 -4L25 -2M14 5L21 8',
+  'M-6 -10L-9 -17L-5 -23M4 -2L9 -9L7 -15L13 -21M-15 3L-17 11L-22 14M6 7L1 12L3 19M20 -4L19 -12',
 ];
 
 export function createCracks() {
-  return CRACKS.map((_, stage) => sprite(...WALL_BOX, (ctx) => {
+  return CRACKS.slice(0, 2).map((_, stage) => sprite(...WALL_BOX, (ctx) => {
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     const path = svg(CRACKS.slice(0, stage + 1).join(''));
@@ -508,11 +509,25 @@ export function createCracks() {
   }));
 }
 
+// ボスは体の色が濃いものもあるので、割れ目から光が漏れる色にする
+export function createBossCracks() {
+  return CRACKS.map((_, stage) => sprite(58, 58, (ctx) => {
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const path = svg(CRACKS.slice(0, stage + 1).join(''));
+    for (const [color, width] of [['rgba(255,190,80,0.45)', 6], [INK, 3.4], ['#fff1b8', 1.4]]) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.stroke(path);
+    }
+  }));
+}
+
 const NO_OPTIONS = {};
 
 // squash は正で横に広がって縦につぶれる。lean はラジアン、bob は下向きが正の論理 px
 export function drawMonster(ctx, sprites, kind, options = NO_OPTIONS) {
-  const { hit = false, squash = 0, lean = 0, bob = 0, scale = 1 } = options;
+  const { hit = false, squash = 0, lean = 0, bob = 0, scale = 1, crack = null } = options;
   const art = (hit && (kind === 'boss' ? sprites.bossHit : kind === 'monster' && sprites.monsterHit)) || sprites[kind];
   ctx.save();
   ctx.translate(0, bob);
@@ -524,5 +539,6 @@ export function drawMonster(ctx, sprites, kind, options = NO_OPTIONS) {
     ctx.globalAlpha *= 0.6;
     ctx.drawImage(art.image, -art.w / 2, -art.h / 2, art.w, art.h);
   }
+  if (crack) ctx.drawImage(crack.image, -crack.w / 2, -crack.h / 2, crack.w, crack.h);
   ctx.restore();
 }

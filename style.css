@@ -134,10 +134,16 @@ button {
 [data-outcome="choose"] #result-title { color: var(--line); }
 #result-progress { flex: none; height: 22px; border-radius: 11px; --fill: linear-gradient(#7fe7ff, #2f8dff); }
 #result-progress.boss { --fill: linear-gradient(#c79bff, #8250e8); }
+#result-progress.wall { --fill: linear-gradient(#ffc27a, #e06a2a); }
+#result-head { display: flex; justify-content: center; align-items: center; gap: 10px; }
+#result-foe { flex: none; width: 56px; height: 52px; }
+#result-gain { font-size: 12px; font-weight: 900; line-height: 14px; color: #7dffb0; }
+#result-progress-mark { position: absolute; z-index: 1; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: #ffffff; box-shadow: 0 0 0 1px #0a0a18; }
 #result-progress b { font-size: 13px; line-height: 18px; text-align: center; white-space: pre; }
 #result-counts { display: flex; justify-content: space-around; flex-wrap: wrap; align-items: baseline; column-gap: 8px; font-size: 13px; white-space: nowrap; }
 #result-earned, #result-shards { color: #ffd76a; font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
 #preview { display: block; flex: 0 0 clamp(90px, 15vh, 130px); width: min(360px, 100%); min-height: 0; border-radius: 12px; }
+#result-screen:has(#result-foe:not([hidden]), #result-gain:not([hidden])) #preview { flex-basis: calc(clamp(90px, 15vh, 130px) - 16px); }
 #result-guide { width: min(360px, 100%); text-wrap: balance; font-size: 14px; font-weight: 900; text-align: center; color: #ffd76a; }
 #result-guide span { display: inline-block; }
 #buyable { width: min(360px, 100%); font-size: 12px; font-weight: 800; text-align: right; color: #ffd76a; }

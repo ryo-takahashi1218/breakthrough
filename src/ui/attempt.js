@@ -1,15 +1,16 @@
-import { TICKS_PER_SECOND } from '../sim/data.js';
+import { TICKS_PER_SECOND, UPGRADES } from '../sim/data.js';
 import { createRun, step } from '../sim/run.js';
 import { createEffects, updateEffects, playEvents, DEFEAT_TICKS } from './effects.js';
 
 const SLOW_TICKS = Math.round(0.7 * TICKS_PER_SECOND);
 const SLOW_PACE = 0.3;
 const VICTORY_TICKS = Math.round(1.8 * TICKS_PER_SECOND);
+const MAX_POWER = UPGRADES.find(({ id }) => id === 'power').maxLevel;
 
 // 1 回の挑戦。ルールの 1 tick と、決着のあとの演出を進める
-export function createAttempt({ stageIndex, levels, seed, shardTarget }) {
+export function createAttempt({ stageIndex, levels, seed, shardTarget, calm }) {
   const run = createRun(stageIndex, levels, seed);
-  const effects = createEffects(seed, shardTarget);
+  const effects = createEffects(seed, shardTarget, { calm, powerRatio: levels.power / MAX_POWER });
   let endingTicks = 0;
 
   function playTick() {

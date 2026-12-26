@@ -1,9 +1,9 @@
-import { TICKS_PER_SECOND } from '../sim/data.js';
+import { HERO, TICKS_PER_SECOND } from '../sim/data.js';
 import { applyResult, buyUpgrade, newSave } from '../sim/meta.js';
 import { resultOf } from '../sim/run.js';
 import { createAttempt } from './attempt.js';
 import { weaponLook } from './draw/weapon.js';
-import { createScene } from './draw/scene.js';
+import { createScene, drawFoe } from './draw/scene.js';
 import { createEnding } from './ending.js';
 import { createHud } from './hud.js';
 import { startLoop } from './loop.js';
@@ -19,6 +19,7 @@ const PREVIEW_SCALE = 0.48;
 const params = new URLSearchParams(location.search);
 const fixedSeed = params.has('seed') ? Number(params.get('seed')) : null;
 const speed = Math.max(1, Math.floor(Number(params.get('speed'))) || 1);
+const WALL_REACH = 2;
 const ERASE_QUESTION = '進行を消して、最初からにしますか？';
 
 const byId = (id) => document.getElementById(id);
@@ -42,6 +43,8 @@ let shardsBefore = 0;
 let settled = false;
 let earned = 0;
 let guideTicks = 0;
+// 前回の負けの位置。開いている間だけ覚える
+let lastLoss = null;
 const loaded = loadSave();
 
 const game = {
@@ -57,6 +60,7 @@ const game = {
     if (attempt.run.ended) finishAttempt();
   },
   clientPoint: view.clientPoint,
+  get effects() { return attempt?.effects ?? null; },
 };
 window.__game = game;
 
@@ -87,7 +91,7 @@ function passGuide(ticks) {
 function startAttempt() {
   const { save } = game;
   const seed = fixedSeed ?? Math.floor(Math.random() * MAX_SEED);
-  attempt = createAttempt({ stageIndex: save.stage, levels: save.levels, seed, shardTarget });
+  attempt = createAttempt({ stageIndex: save.stage, levels: save.levels, seed, shardTarget, calm: settings.isCalm() });
   look = weaponLook(save.levels);
   shardsBefore = save.shards;
   settled = false;
@@ -115,19 +119,29 @@ function showEnding() {
 function finishAttempt() {
   settleAttempt();
   const result = resultOf(attempt.run);
+  if (result.won) lastLoss = null;
   if (result.won && game.save.cleared) {
     showEnding();
     return;
   }
-  // ボスに当てる前に負けたときは、道のりを出す
-  const { boss } = attempt.run;
-  const fought = !result.won && boss !== null && boss.hp < boss.maxHp;
-  showResult({ ...result, shards: earned, boss: fought ? boss : null });
+  const foe = result.won ? null : stoppedBy(attempt.run);
+  const loss = result.won ? null : { stage: result.stage, progress: result.progress, foe };
+  const last = lastLoss?.stage === result.stage ? lastLoss : null;
+  if (loss) lastLoss = loss;
+  showResult({ ...result, shards: earned, foe, last });
+}
+
+// ボスに当てる前で、かべにも止められていなければ null（道のりを出す）
+function stoppedBy({ boss, enemies, hero }) {
+  const foe = boss !== null && boss.hp < boss.maxHp ? boss : enemies.find((enemy) => enemy.alive && enemy.kind === 'wall'
+    && Math.hypot(enemy.x - hero.x, enemy.y - hero.y) <= enemy.r + HERO.r + WALL_REACH);
+  return foe ? { kind: foe.kind, rest: foe.hp / foe.maxHp } : null;
 }
 
 function showResult(result) {
   showScreen('result');
   fillResult(result, game.save, loaded.refunded);
+  if (result?.foe) drawFoe(byId('result-foe'), { ...result.foe, stage: result.stage });
   preview.show(game.save.stage, game.save.levels, settings.isCalm());
 }
 
@@ -153,6 +167,7 @@ function eraseProgress() {
   eraseSave();
   game.save = newSave();
   game.run = null;
+  lastLoss = null;
   showTitle();
 }
 

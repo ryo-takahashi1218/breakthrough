@@ -1,12 +1,13 @@
 import { DESPAWN_Y, ENEMY_CAP, HERO, SPAWN_Y } from '../../sim/data.js';
-import { HIT_FLASH_TICKS } from '../effects.js';
+import { HIT_FLASH_TICKS, crackStage } from '../effects.js';
 import { INK, STAGE_RIMS } from '../palette.js';
 import { sprites } from '../sprites.js';
 import { paintBackground, paintHurtEdge } from './background.js';
 import { placeAt, stamp } from './base.js';
 import { drawHero, drawHeroHp, drawReach } from './hero.js';
-import { createCracks, createMonsterSprites, drawMonster } from './monsters.js';
+import { createBossCracks, createCracks, createMonsterSprites, drawMonster } from './monsters.js';
 import { drawBanner, drawBreakText, drawFinaleText, drawScreenLight, drawShockwaves } from './overlays.js';
+import { drawSweepGround, drawSweepTint } from './sweep.js';
 import { drawWeapon } from './weapon.js';
 
 const GEM_FADE_TICKS = 3;
@@ -23,6 +24,36 @@ const EDGE_FADE = 40;
 
 const monsterArt = [];
 let cracks = null;
+let bossCracks = null;
+
+function bossCrack(rest) {
+  const stage = crackStage(rest);
+  if (stage === 0) return null;
+  bossCracks ??= createBossCracks();
+  return bossCracks[stage - 1];
+}
+
+function wallCrack(rest) {
+  if (rest >= 0.67) return null;
+  cracks ??= createCracks();
+  return cracks[rest < 0.34 ? 1 : 0];
+}
+
+// 結果の画面に出す、止められた相手の絵
+export function drawFoe(canvas, { kind, stage, rest }) {
+  const ratio = Math.min(2, window.devicePixelRatio || 1);
+  const { width, height } = canvas.getBoundingClientRect();
+  if (width <= 0) return;
+  canvas.width = Math.round(width * ratio);
+  canvas.height = Math.round(height * ratio);
+  const ctx = canvas.getContext('2d');
+  ctx.translate(canvas.width / 2, canvas.height / 2);
+  const scale = (kind === 'boss' ? width / 86 : width / 62) * ratio;
+  ctx.scale(scale, scale);
+  drawMonster(ctx, artOf(stage), kind, { crack: kind === 'boss' ? bossCrack(rest) : null });
+  const crack = kind === 'wall' && wallCrack(rest);
+  if (crack) drawMonster(ctx, { wall: crack }, 'wall');
+}
 
 const artOf = (stage) => (monsterArt[stage] ??= createMonsterSprites(stage, STAGE_RIMS[stage]));
 
@@ -43,10 +74,8 @@ function sortByY(order, enemies) {
 function drawWallState(ctx, base, enemy, rim) {
   const rest = enemy.hp / enemy.maxHp;
   placeAt(ctx, base, enemy.x, enemy.y + WALL_DROP, 0, WALL_SCALE);
-  if (rest < 0.67) {
-    cracks ??= createCracks();
-    drawMonster(ctx, { wall: cracks[rest < 0.34 ? 1 : 0] }, 'wall');
-  }
+  const crack = wallCrack(rest);
+  if (crack) drawMonster(ctx, { wall: crack }, 'wall');
   ctx.fillStyle = INK;
   ctx.fillRect(-WALL_BAR_WIDTH / 2 - 1.5, WALL_BAR_TOP - 1.5, WALL_BAR_WIDTH + 3, 8);
   ctx.fillStyle = rim;
@@ -75,6 +104,7 @@ function drawMonsters(ctx, base, fx, run, order) {
       squash: (seen.flash / HIT_FLASH_TICKS) * SQUASH * size,
       lean: Math.max(-MAX_LEAN, Math.min(MAX_LEAN, (HERO.x - enemy.x) * LEAN_PER_X)) + Math.sin(fx.clock * 0.09 + i * 2.3) * 0.08 * size,
       bob: Math.sin(fx.clock * 0.16 + i * 1.7) * 1.4,
+      crack: kind === 'boss' ? bossCrack(enemy.hp / enemy.maxHp) : null,
     });
     if (kind === 'wall') drawWallState(ctx, base, enemy, STAGE_RIMS[stageIndex]);
   }
@@ -131,7 +161,9 @@ export function createScene(view) {
       ctx.globalAlpha = 1;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       background.draw(ctx, run.walked, shakeX, shakeY);
+      if (!calm) drawSweepTint(ctx, canvas, fx, STAGE_RIMS[run.stageIndex]);
       drawReach(ctx, base, run);
+      drawSweepGround(ctx, base, fx, run);
       drawMonsters(ctx, base, fx, run, order);
       drawHero(ctx, base, fx, run, look);
       drawWeapon(ctx, base, fx, run, look);

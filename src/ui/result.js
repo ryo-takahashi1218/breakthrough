@@ -103,18 +103,38 @@ export function flashBought(button) {
   );
 }
 
-// 切り上げるのは、倒していないボスが 0% にならないようにするため
-const bossPercent = ({ hp, maxHp }) => Math.ceil((hp * 100) / maxHp);
+// 切り上げるのは、倒していない相手が 0% にならないようにするため
+const restPercent = (rest) => Math.ceil(rest * 100);
+const roadPercent = (progress) => Math.floor(progress * 100);
+// 同じかべで止まると歩いた距離も同じになる
+const SAME_PLACE = 0.005;
 
-function showOutcome({ won, stage, progress, boss }) {
+// 前回と同じ相手なら残り HP で、違えば道のりで比べる
+function compare({ progress, foe, last }) {
+  if (!last) return { mark: null, gain: 0 };
+  const same = foe && last.foe?.kind === foe.kind && (foe.kind === 'boss' || Math.abs(last.progress - progress) < SAME_PLACE);
+  if (same) return { mark: last.foe.rest, gain: restPercent(last.foe.rest) - restPercent(foe.rest) };
+  return { mark: foe ? null : last.progress, gain: roadPercent(progress) - roadPercent(last.progress) };
+}
+
+function showOutcome(result) {
+  const { won, stage, progress, foe } = result;
   const { name, monster } = STAGES[stage];
-  const rest = boss ? bossPercent(boss) : null;
+  const boss = foe?.kind === 'boss';
+  const rest = foe ? restPercent(foe.rest) : null;
   byId('result-title').textContent = won ? 'クリア！' : boss && rest <= CLOSE_BOSS_PERCENT ? 'あと少し！' : 'やられた…';
-  byId('result-progress').classList.toggle('boss', boss !== null);
-  byId('result-progress-label').textContent = boss
-    ? `おお${monster}　のこり ${rest}%`
-    : `${name}　道のり ${Math.floor(progress * 100)}%`;
-  byId('result-progress-bar').style.transform = `scaleX(${boss ? boss.hp / boss.maxHp : progress})`;
+  byId('result-progress').classList.toggle('boss', boss);
+  byId('result-progress').classList.toggle('wall', foe?.kind === 'wall');
+  byId('result-progress-label').textContent = foe
+    ? `${boss ? `おお${monster}` : 'かべ'}　のこり ${rest}%`
+    : `${name}　道のり ${roadPercent(progress)}%`;
+  byId('result-progress-bar').style.transform = `scaleX(${foe ? foe.rest : progress})`;
+  const { mark, gain } = won ? { mark: null, gain: 0 } : compare(result);
+  const marker = byId('result-progress-mark');
+  marker.hidden = mark === null;
+  marker.style.left = `${(mark ?? 0) * 100}%`;
+  byId('result-gain').hidden = gain < 1;
+  byId('result-gain').textContent = `前回より ＋${gain}%`;
 }
 
 // result が null なら、挑戦の前に強化を選ぶ画面にする
@@ -124,7 +144,9 @@ export function fillResult(result, save, refunded) {
   byId('result-progress').hidden = result === null;
   byId('result-earned-row').hidden = result === null;
   byId('result-guide').hidden = result !== null && !isFirstShopping(save);
+  byId('result-foe').hidden = !result?.foe;
   if (result === null) {
+    byId('result-gain').hidden = true;
     byId('result-title').textContent = '強化を選ぼう';
     setGuide(refunded ? '強化が新しくなりました。使ったかけらは返してあります' : '光っている強化をタップ');
   } else {
