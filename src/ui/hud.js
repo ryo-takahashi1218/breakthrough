@@ -1,4 +1,5 @@
 import { POP_TICKS } from './effects.js';
+import { formatCount } from './format.js';
 
 const POP_SCALE = 0.3;
 const LOW_HP = 0.35;
@@ -22,7 +23,10 @@ export function createHud(root) {
     hp.classList.toggle('low', value <= LOW_HP);
   };
   const applyFoes = (value) => { foes.style.transform = `scaleX(${value})`; };
-  const applyShards = (value) => { count.textContent = value; };
+  const applyShards = (value) => {
+    count.textContent = formatCount(value);
+    count.setAttribute('aria-label', value);
+  };
   const applyPop = (value) => { wallet.style.transform = value === 0 ? '' : `scale(${1 + POP_SCALE * (value / POP_TICKS)})`; };
 
   return {

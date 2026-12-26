@@ -2,14 +2,18 @@ import { isValidSave, newSave, upgradeOldSave } from '../sim/meta.js';
 
 const SAVE_KEY = 'breakthrough-save-v1';
 
+// refunded は、強化を持っていた version 1 の保存データを変換したとき
 export function loadSave() {
   try {
-    const save = JSON.parse(localStorage.getItem(SAVE_KEY));
-    if (isValidSave(save)) return upgradeOldSave(save);
+    const stored = JSON.parse(localStorage.getItem(SAVE_KEY));
+    if (isValidSave(stored)) {
+      const refunded = stored.version === 1 && Object.values(stored.levels).some((level) => level > 0);
+      return { save: upgradeOldSave(stored), refunded };
+    }
   } catch {
     // 壊れた保存データは最初からにする
   }
-  return newSave();
+  return { save: newSave(), refunded: false };
 }
 
 export function storeSave(save) {

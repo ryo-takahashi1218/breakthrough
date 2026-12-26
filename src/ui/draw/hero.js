@@ -1,9 +1,8 @@
 import { HERO } from '../../sim/data.js';
-import { DEFEAT_TICKS, HURT_TICKS, TRAIL_TICKS } from '../effects.js';
+import { DEFEAT_TICKS, HURT_TICKS } from '../effects.js';
 import { BLADE_CYAN, HURT, INK } from '../palette.js';
 import { sprites } from '../sprites.js';
 import { placeAt, stamp } from './base.js';
-import { headProgress, isRing } from './blade.js';
 
 const WHITE = '#f6faff';
 const SHADE = '#b9c8ec';
@@ -11,7 +10,9 @@ const HP_WIDTH = 40;
 const HP_TOP = 21;
 const REACH_ALPHA = 0.08;
 const TAIL_LENGTH = 30;
-const KATANA_LENGTH = 21;
+// 回るのが速いほど、はちまきが回転の後ろへ大きく流れる
+const TAIL_LAG_PER_SPIN = 4;
+const TAIL_MAX_LAG = 1.2;
 const BACK_TURNED = -0.55;
 const VANISH_TICKS = DEFEAT_TICKS * 0.6;
 
@@ -29,8 +30,7 @@ export function drawReach(ctx, base, run) {
   ctx.globalAlpha = 1;
 }
 
-function drawTail(ctx, fx, knotX, knotY, spread) {
-  const { tail } = fx.hero;
+function drawTail(ctx, fx, tail, knotX, knotY, spread) {
   const wave = Math.sin(fx.clock * 0.17 + spread * 4) * 0.22;
   const angle = tail + spread * 0.3 + wave;
   const midX = knotX + Math.cos(angle - wave * 2.5) * TAIL_LENGTH * 0.5;
@@ -53,21 +53,15 @@ export function drawHero(ctx, base, fx, run, look) {
   const { hero, blade } = run;
   const vanish = fx.defeatAge < 0 ? 0 : Math.min(1, fx.defeatAge / VANISH_TICKS);
   if (vanish === 1) return;
-  const { facing, side } = fx.hero;
-  const swing = fx.swings[fx.newestSwing];
-  const swinging = swing.age < TRAIL_TICKS;
-  const lunge = swinging ? 3 * (1 - swing.age / TRAIL_TICKS) : 0;
-  const swingSpan = isRing(blade) ? Math.PI * 2 : blade.arc;
-  const katana = swinging
-    ? facing + side * swingSpan * (headProgress(swing.age) - 0.5)
-    : facing + side * Math.min(1, blade.arc / 2);
+  const facing = run.angle;
+  const tail = facing + Math.PI - Math.min(TAIL_MAX_LAG, blade.spin * TAIL_LAG_PER_SPIN);
   const awayFromUs = Math.sin(facing) < BACK_TURNED;
   const faceX = Math.cos(facing);
   const faceY = Math.sin(facing);
-  const knotX = awayFromUs ? 0 : -faceX * 7;
+  const knotX = -faceX * 6;
   const knotY = -9;
 
-  placeAt(ctx, base, hero.x + faceX * lunge, hero.y + faceY * lunge + Math.sin(fx.clock * 0.08) * 0.5);
+  placeAt(ctx, base, hero.x, hero.y + Math.sin(fx.clock * 0.08) * 0.5);
   ctx.globalAlpha = 1 - vanish;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
@@ -76,33 +70,11 @@ export function drawHero(ctx, base, fx, run, look) {
 
   const drawTails = () => {
     ctx.fillStyle = look.cloth;
-    drawTail(ctx, fx, knotX, knotY, 1);
-    drawTail(ctx, fx, knotX, knotY, -1);
-  };
-  const drawKatana = () => {
-    const handX = Math.cos(katana) * 9;
-    const handY = 2 + Math.sin(katana) * 7;
-    const tipX = handX + Math.cos(katana) * KATANA_LENGTH;
-    const tipY = handY + Math.sin(katana) * KATANA_LENGTH;
-    for (const [color, width] of [[INK, 6], [look.body, 3.6], ['#ffffff', 1.8]]) {
-      ctx.strokeStyle = color;
-      ctx.lineWidth = width;
-      ctx.beginPath();
-      ctx.moveTo(handX, handY);
-      ctx.lineTo(tipX, tipY);
-      ctx.stroke();
-    }
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2;
-    ctx.fillStyle = WHITE;
-    ctx.beginPath();
-    ctx.arc(handX, handY, 3, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fill();
+    drawTail(ctx, fx, tail, knotX, knotY, 1);
+    drawTail(ctx, fx, tail, knotX, knotY, -1);
   };
 
-  if (awayFromUs) drawKatana();
-  else drawTails();
+  if (!awayFromUs) drawTails();
 
   ctx.fillStyle = WHITE;
   ctx.beginPath();
@@ -145,7 +117,6 @@ export function drawHero(ctx, base, fx, run, look) {
       ctx.ellipse(faceX * 3 + eye, -5.4 + faceY, 1.2, 1.7, 0, 0, Math.PI * 2);
       ctx.fill();
     }
-    drawKatana();
   }
 
   if (vanish > 0) {
@@ -167,6 +138,6 @@ export function drawHeroHp(ctx, base, fx, run) {
   ctx.fillRect(-1.5, -1.5, HP_WIDTH + 3, 7);
   ctx.fillStyle = hurt ? HURT : '#7dffb0';
   ctx.globalAlpha = hurt ? 0.6 + 0.4 * (fx.hurtTicks / HURT_TICKS) : 1;
-  ctx.fillRect(0, 0, HP_WIDTH * (hero.hp / hero.maxHp), 4);
+  ctx.fillRect(0, 0, HP_WIDTH * Math.max(0, Math.min(1, hero.hp / hero.maxHp)), 4);
   ctx.globalAlpha = 1;
 }

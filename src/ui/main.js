@@ -1,20 +1,21 @@
+import { TICKS_PER_SECOND } from '../sim/data.js';
 import { applyResult, buyUpgrade, newSave } from '../sim/meta.js';
 import { resultOf } from '../sim/run.js';
 import { createAttempt } from './attempt.js';
 import { bladeLook } from './draw/blade.js';
 import { createScene } from './draw/scene.js';
 import { createEnding } from './ending.js';
-import { createGuide } from './guide.js';
 import { createHud } from './hud.js';
 import { startLoop } from './loop.js';
-import { trackPointer } from './pointer.js';
 import { createPreview } from './preview.js';
-import { fillResult, flashBought, showUpgrades, upgradeButtons } from './result.js';
+import { canBuyAny, fillResult, flashBought, showUpgrades, upgradeButtons } from './result.js';
 import { createSettings } from './settings.js';
 import { eraseSave, loadSave, storeSave } from './storage.js';
 import { createView } from './view.js';
 
 const MAX_SEED = 2 ** 32;
+const GUIDE_TICKS = 4 * TICKS_PER_SECOND;
+const PREVIEW_SCALE = 0.48;
 const params = new URLSearchParams(location.search);
 const fixedSeed = params.has('seed') ? Number(params.get('seed')) : null;
 const speed = Math.max(1, Math.floor(Number(params.get('speed'))) || 1);
@@ -26,10 +27,9 @@ const hudRoot = byId('hud');
 const hud = createHud(hudRoot);
 const view = createView({ canvas: byId('field'), screen: screens.run, area: byId('field-area') });
 const scene = createScene(view);
-const guide = createGuide(byId('guide'), view);
+const guide = byId('guide');
 const previewCanvas = byId('preview');
-const preview = createPreview(previewCanvas);
-const readPointer = trackPointer(screens.run, hudRoot, view.toField);
+const preview = createPreview(previewCanvas, PREVIEW_SCALE);
 const settings = createSettings(byId('settings'));
 const endingCanvas = byId('ending-preview');
 const ending = createEnding(screens.ending);
@@ -41,17 +41,18 @@ let look = null;
 let shardsBefore = 0;
 let settled = false;
 let earned = 0;
-let waiting = false;
+let guideTicks = 0;
+const loaded = loadSave();
 
 const game = {
   screen: null,
-  save: loadSave(),
+  save: loaded.save,
   run: null,
   setPaused(value) { paused = value; },
-  advance(ticks, input) {
+  advance(ticks) {
     if (game.screen !== 'run') return;
-    stopWaiting();
-    for (let i = 0; i < ticks && !attempt.run.ended; i += 1) attempt.playTick(input);
+    passGuide(ticks);
+    for (let i = 0; i < ticks && !attempt.run.ended; i += 1) attempt.playTick();
     draw();
     if (attempt.run.ended) finishAttempt();
   },
@@ -75,12 +76,12 @@ function fitScreen() {
   const gem = hud.gem.getBoundingClientRect();
   view.toField(gem.left + gem.width / 2, gem.top + gem.height / 2, shardTarget);
   draw();
-  guide.place();
 }
 
-function stopWaiting() {
-  waiting = false;
-  guide.hide();
+// 途中でフィールドの大きさが変わらないように、時間が過ぎても行は残して見えなくするだけにする
+function passGuide(ticks) {
+  guideTicks -= ticks;
+  guide.style.visibility = guideTicks > 0 ? '' : 'hidden';
 }
 
 function startAttempt() {
@@ -91,13 +92,11 @@ function startAttempt() {
   shardsBefore = save.shards;
   settled = false;
   game.run = attempt.run;
-  stopWaiting();
-  const target = save.attempts === 0 ? attempt.playUntilInReach() : null;
+  guideTicks = save.attempts === 0 ? GUIDE_TICKS : 0;
+  guide.hidden = guideTicks === 0;
+  passGuide(0);
   showScreen('run');
   fitScreen();
-  if (!target) return;
-  waiting = true;
-  guide.show(target, attempt.run.blade.reach);
 }
 
 // 演出の途中で閉じられてもかけらを失わないように、決着した tick で保存する
@@ -120,8 +119,12 @@ function finishAttempt() {
     showEnding();
     return;
   }
-  fillResult({ ...result, shards: earned }, game.save);
+  showResult({ ...result, shards: earned });
+}
+
+function showResult(result) {
   showScreen('result');
+  fillResult(result, game.save, loaded.refunded);
   preview.show(game.save.stage, game.save.levels, settings.isCalm());
 }
 
@@ -130,7 +133,7 @@ function buy(button) {
   if (!buyUpgrade(game.save, id)) return;
   storeSave(game.save);
   showUpgrades(game.save);
-  flashBought(button, game.save.levels[id]);
+  flashBought(button);
   preview.upgrade(game.save.levels, settings.isCalm());
 }
 
@@ -151,7 +154,10 @@ function eraseProgress() {
 }
 
 function continueGame() {
-  if (game.save.cleared) showEnding();
+  const { save } = game;
+  const choosing = save.attempts > 0 && Object.values(save.levels).every((level) => level === 0) && canBuyAny(save);
+  if (save.cleared) showEnding();
+  else if (choosing) showResult(null);
   else startAttempt();
 }
 
@@ -180,18 +186,10 @@ startLoop(speed, (ticks) => {
   if (game.screen === 'result') preview.advance(ticks, settings.isCalm());
   if (game.screen === 'ending') ending.advance(ticks, settings.isCalm());
   if (game.screen !== 'run') return;
-  const input = readPointer();
-  if (waiting) {
-    if (!input.pressed) {
-      attempt.idle(ticks);
-      draw();
-      return;
-    }
-    stopWaiting();
-  }
+  passGuide(ticks);
   let over = false;
   for (let i = 0; i < ticks && !over; i += 1) {
-    over = attempt.showTick(input);
+    over = attempt.showTick();
     if (attempt.run.ended) settleAttempt();
   }
   draw();

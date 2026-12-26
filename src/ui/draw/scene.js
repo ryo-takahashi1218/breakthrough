@@ -62,7 +62,6 @@ export function createScene(view) {
       drawEnemies(ctx, base, fx, run, art);
       drawCorpses(ctx, base, fx, art);
       drawHero(ctx, base, fx, run, look);
-      ctx.globalCompositeOperation = 'lighter';
       drawBlade(ctx, base, fx, run, look);
       ctx.globalCompositeOperation = 'source-over';
       drawParticles(ctx, base, fx.particles, false);

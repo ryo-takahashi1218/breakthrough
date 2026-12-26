@@ -147,6 +147,7 @@ export const sprites = {
   dotCyan: glowDot(BLADE_CYAN),
   dotGold: glowDot(GOLD),
   dotWhite: glowDot(BLADE_LIGHT),
+  dotHeal: glowDot('#7dffb0'),
   chunk: makeSprite(8, 8, (ctx) => {
     ctx.fillStyle = TSUBU_CHUNK;
     ctx.strokeStyle = INK;

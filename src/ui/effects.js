@@ -2,7 +2,6 @@ import { ENEMY_CAP, FIELD, HERO, TICKS_PER_SECOND } from '../sim/data.js';
 import { createRng } from '../sim/rng.js';
 import { sprites, stageSprites } from './sprites.js';
 
-export const TRAIL_TICKS = 8;
 export const HURT_TICKS = 6;
 export const HIT_FLASH_TICKS = 3;
 export const CORPSE_TICKS = 20;
@@ -21,24 +20,33 @@ export const FINALE_CENTER = { x: FIELD.w / 2, y: 250 };
 const PARTICLE_CAP = 1200;
 const CORPSE_CAP = 64;
 const SHARD_CAP = 260;
-const SWING_CAP = 10;
 
 const MAX_SHAKE = 8;
 const SHAKE_DECAY = 0.86;
 const BITE_SHAKE = 2;
-const BIG_SWING_KILLS = 5;
-const BIG_SWING_SHAKE = 1.6;
+// 短い間にまとめて倒したら大きく揺らして一瞬止める
+const BIG_SWEEP_KILLS = 5;
+const BIG_SWEEP_SHAKE = 1.6;
+const KILL_MEMORY = 0.8;
 const HIT_STOP_TICKS = 2;
-// 最大の速さでは毎回 5 体以上倒すので、止まり続けて遅くならないように間をあける
+// 最大の速さではまとめて倒し続けるので、止まり続けて遅くならないように間をあける
 const HIT_STOP_GAP_TICKS = 20;
 // 赤い光は 1 秒に 2 回まで。ボスの白い閃光 1 回と合わせて、全画面の光を 1 秒 3 回以内にする
 const HURT_GLOW_GAP_TICKS = TICKS_PER_SECOND / 2;
 
-const SPARKS_PER_SWING = 160;
-const FLASHES_PER_SWING = 20;
+const SPARKS_PER_TICK = 24;
+const FLASHES_PER_TICK = 2;
+const CRIT_FLASHES_PER_TICK = 2;
+const CRIT_SPARKS = 2;
+const CRIT_EXTRA_SPARKS = 5;
+const CRIT_FLASH_SIZE = 1.15;
+// 当たりが続くので、火花がこれより大きいと重なって白くつぶれる
+const SPARK_MAX_SIZE = 0.9;
 const SPARK_SPREAD = 0.9;
 // 閃光がこれより大きいと、重なって群れが見えなくなる
 const FLASH_MAX_SIZE = 0.75;
+const HEAL_GAP_TICKS = 12;
+const HEAL_DOTS = 6;
 const CORPSE_DRAG = 0.9;
 const CORPSE_SPEED_PER_KNOCKBACK = 0.17;
 const CORPSE_MIN_SPEED = 3;
@@ -66,10 +74,10 @@ export function createEffects(seed, shardTarget) {
     shardTarget,
     shardsInFlight: 0,
     popTicks: 0,
-    swings: pool(SWING_CAP, () => ({ angle: 0, side: 1, age: Infinity })),
-    newestSwing: 0,
     enemyViews: pool(ENEMY_CAP, () => ({ alive: false, hp: 0, age: 0, flash: 0, swept: false })),
-    hero: { facing: -Math.PI / 2, side: 1, tail: Math.PI / 2, tailSpeed: 0 },
+    countedShards: 0,
+    recentKills: 0,
+    lastHealAt: -Infinity,
     shake: 0,
     hitStop: 0,
     lastHitStopAt: -Infinity,
@@ -137,45 +145,69 @@ function burst(fx, x, y, rimDot, count, speed) {
   }
 }
 
+function emitHit(fx, event, sparks, visual, flash) {
+  const { x, y, dx, dy, crit } = event;
+  // 剣は角度が増える向きに回る
+  const bladeWay = Math.atan2(dy, dx) + Math.PI / 2 - 0.5;
+  const count = crit ? sparks * CRIT_SPARKS + CRIT_EXTRA_SPARKS : sparks;
+  for (let i = 0; i < count; i += 1) {
+    const gold = crit || (i % 3 === 2 && visual.particles > 6);
+    emit(fx, gold ? sprites.sparkGold : sprites.sparkCyan, x, y, bladeWay + (fx.rng() - 0.5) * SPARK_SPREAD * (crit ? 3 : 1),
+      (3 + fx.rng() * (4 + visual.particles * 0.35)) * (crit ? 1.4 : 1), 9 + fx.rng() * 9,
+      Math.min(SPARK_MAX_SIZE, 0.55 + visual.particles * 0.03) * (crit ? 1.3 : 1), true);
+  }
+  if (!flash) return;
+  const size = crit ? CRIT_FLASH_SIZE : Math.min(FLASH_MAX_SIZE, 0.36 + visual.particles * 0.035);
+  emit(fx, sprites.flash, x, y, 0, 0, crit ? 8 : 5, size);
+}
+
+function healGlow(fx) {
+  if (fx.wallTicks - fx.lastHealAt < HEAL_GAP_TICKS) return;
+  fx.lastHealAt = fx.wallTicks;
+  for (let i = 0; i < HEAL_DOTS; i += 1) {
+    const angle = fx.rng() * Math.PI * 2;
+    emit(fx, sprites.dotHeal, HERO.x + Math.cos(angle) * HERO.r, HERO.y + Math.sin(angle) * HERO.r,
+      -Math.PI / 2, 0.6 + fx.rng(), 18 + fx.rng() * 10, 0.8);
+  }
+}
+
 export function playEvents(fx, run, events) {
   const { visual, knockback } = run.blade;
   const rimDot = stageSprites(run.stageIndex).dot;
   let hits = 0;
   let kills = 0;
-  for (const event of events) if (event.type === 'hit') hits += 1;
   let flashes = 0;
-  const sparks = Math.min(visual.particles, Math.ceil(SPARKS_PER_SWING / Math.max(1, hits)));
+  let critFlashes = 0;
+  for (const event of events) {
+    if (event.type !== 'hit') continue;
+    hits += 1;
+    if (event.killed) kills += 1;
+  }
+  const sparks = Math.min(visual.particles, Math.ceil(SPARKS_PER_TICK / Math.max(1, hits)));
+  // 飛ぶかけらの合計を、ルールが増やした数に合わせる
+  let gained = run.shards - fx.countedShards;
+  fx.countedShards = run.shards;
+  let waiting = kills;
 
   for (const event of events) {
-    if (event.type === 'swing') {
-      fx.newestSwing = (fx.newestSwing + 1) % SWING_CAP;
-      const swing = fx.swings[fx.newestSwing];
-      fx.hero.side = -fx.hero.side;
-      fx.hero.facing = event.angle;
-      fx.hero.tailSpeed -= fx.hero.side * 0.55;
-      swing.angle = event.angle;
-      swing.side = fx.hero.side;
-      swing.age = 0;
-    } else if (event.type === 'hit') {
+    if (event.type === 'hit') {
       const { x, y, dx, dy } = event;
-      const bladeWay = Math.atan2(dy, dx) + fx.hero.side * (Math.PI / 2 - 0.5);
-      for (let i = 0; i < sparks; i += 1) {
-        const sprite = i % 3 === 2 && visual.particles > 6 ? sprites.sparkGold : sprites.sparkCyan;
-        emit(fx, sprite, x, y, bladeWay + (fx.rng() - 0.5) * SPARK_SPREAD, 3 + fx.rng() * (4 + visual.particles * 0.35),
-          9 + fx.rng() * 9, 0.55 + visual.particles * 0.03, true);
-      }
-      if (flashes < FLASHES_PER_SWING) emit(fx, sprites.flash, x, y, 0, 0, 5, Math.min(FLASH_MAX_SIZE, 0.36 + visual.particles * 0.035));
-      flashes += 1;
+      const flash = event.crit ? critFlashes++ < CRIT_FLASHES_PER_TICK : flashes++ < FLASHES_PER_TICK;
+      if (flash || !event.crit) emitHit(fx, event, sparks, visual, flash);
       if (!event.killed) continue;
-      kills += 1;
+      const value = Math.ceil(gained / waiting);
+      gained -= value;
+      waiting -= 1;
       if (event.kind === 'boss') {
         startFinale(fx, x, y);
         burst(fx, x, y, rimDot, 90, 11);
-        emitShards(fx, x, y, BOSS_SHARD_PIECES, run.stage.bossShards, 13);
+        emitShards(fx, x, y, BOSS_SHARD_PIECES, value, 13);
       } else {
         emitCorpse(fx, x, y, dx, dy, CORPSE_MIN_SPEED + knockback * CORPSE_SPEED_PER_KNOCKBACK);
-        emitShards(fx, x, y, 1 + Math.floor(fx.rng() * 3), run.stage.shardsPerKill, 5);
+        emitShards(fx, x, y, 1 + Math.floor(fx.rng() * 3), value, 5);
       }
+    } else if (event.type === 'heal') {
+      healGlow(fx);
     } else if (event.type === 'boss') {
       fx.bannerTicks = BANNER_TICKS;
     } else if (event.type === 'hurt') {
@@ -193,11 +225,13 @@ export function playEvents(fx, run, events) {
     }
   }
 
+  fx.recentKills += kills;
+  const big = fx.recentKills >= BIG_SWEEP_KILLS;
   if (hits > 0) {
-    const size = visual.shake * (1 + Math.min(1, hits / 10) * 0.4) * (kills >= BIG_SWING_KILLS ? BIG_SWING_SHAKE : 1);
+    const size = visual.shake * (1 + Math.min(1, hits / 10) * 0.4) * (big ? BIG_SWEEP_SHAKE : 1);
     fx.shake = Math.min(MAX_SHAKE, Math.max(fx.shake, size));
   }
-  if (kills >= BIG_SWING_KILLS && fx.wallTicks - fx.lastHitStopAt >= HIT_STOP_GAP_TICKS) {
+  if (big && kills > 0 && fx.wallTicks - fx.lastHitStopAt >= HIT_STOP_GAP_TICKS) {
     fx.hitStop = HIT_STOP_TICKS;
     fx.lastHitStopAt = fx.wallTicks;
   }
@@ -230,7 +264,7 @@ export function shockwaveRadius(finale, index) {
 
 // pace は物の動く速さ（ヒットストップは 0、撃破の直後は 0.3）。揺れと文字は、いつも元の速さで進む
 export function updateEffects(fx, run, pace) {
-  const { finale, hero, rng } = fx;
+  const { finale, rng } = fx;
   const rimDot = stageSprites(run.stageIndex).dot;
   fx.wallTicks += 1;
   fx.clock += pace;
@@ -243,12 +277,7 @@ export function updateEffects(fx, run, pace) {
   if (finale.age >= 0) finale.age += 1;
   if (pace === 0) return;
 
-  for (const swing of fx.swings) swing.age += pace;
-
-  const rest = hero.facing + Math.PI;
-  const pull = Math.atan2(Math.sin(rest - hero.tail), Math.cos(rest - hero.tail));
-  hero.tailSpeed = (hero.tailSpeed + pull * 0.05 * pace) * (1 - 0.14 * pace);
-  hero.tail += hero.tailSpeed * pace;
+  fx.recentKills *= 1 - (1 - KILL_MEMORY) * pace;
 
   const sweep = shockwaveRadius(finale, 0);
   for (let i = 0; i < ENEMY_CAP; i += 1) {

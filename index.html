@@ -12,13 +12,13 @@
   <section id="title-screen" data-testid="title" class="screen" hidden>
     <h1>ブレイクスルー</h1>
     <p class="title-en">BREAK THROUGH</p>
-    <p>敵の方を押しつづけて、光の刀でなぎ払おう。</p>
+    <p>回る光の剣で、押し寄せる敵をなぎ払おう。</p>
     <button type="button" id="start-button" data-testid="start">はじめる</button>
     <button type="button" id="continue-button" data-testid="continue" hidden>つづきから</button>
     <details id="settings" data-testid="settings">
       <summary>遊び方と設定</summary>
       <ul>
-        <li>敵の方を押しつづけると、刀を振りつづける</li>
+        <li>剣は勝手に回って、敵をなぎ払う</li>
         <li>やられても、かけらは持ち帰れる</li>
         <li>強化して、もう一度挑戦しよう</li>
       </ul>
@@ -37,16 +37,10 @@
       <div id="hud-shards"><span class="gem"></span><span id="hud-shard-count">0</span></div>
       <div id="hud-foes" class="meter"><i></i><b>敵</b></div>
     </header>
-    <div id="field-area"></div>
     <div id="guide" data-testid="guide" hidden>
-      <p id="guide-text" data-testid="guide-text">敵の方を押しつづけよう</p>
-      <div id="guide-finger">
-        <span class="guide-rings"><i></i><i></i></span>
-        <svg data-testid="guide-hand" viewBox="0 0 48 64" aria-hidden="true">
-          <path d="M9 38V7a5 5 0 0 1 10 0v20a4.5 4.5 0 0 1 9 1a4.5 4.5 0 0 1 9 2a4 4 0 0 1 8 2v12c0 8-4 10-5 18H20c-2-8-8-12-16-22a4.5 4.5 0 0 1 5-6z"/>
-        </svg>
-      </div>
+      <p id="guide-text" data-testid="guide-text">剣は勝手に回る。見ているだけで OK</p>
     </div>
+    <div id="field-area"></div>
   </section>
 
   <section id="result-screen" data-testid="result" class="screen" hidden>
@@ -54,18 +48,14 @@
       <h2 id="result-title" data-testid="result-title"></h2>
       <div id="result-progress" data-testid="result-progress" class="meter"><i id="result-progress-bar"></i><b id="result-progress-label"></b></div>
       <p id="result-counts">
-        <span>手に入れたかけら <span id="result-earned" data-testid="result-earned"></span></span>
+        <span id="result-earned-row">手に入れたかけら <span id="result-earned" data-testid="result-earned"></span></span>
         <span>持っているかけら <span id="result-shards" data-testid="result-shards"></span></span>
       </p>
     </div>
-    <p id="result-guide" data-testid="result-guide" hidden></p>
-    <div id="upgrades">
-      <button type="button" class="upgrade" data-upgrade="reach"></button>
-      <button type="button" class="upgrade" data-upgrade="arc"></button>
-      <button type="button" class="upgrade" data-upgrade="power"></button>
-      <button type="button" class="upgrade" data-upgrade="speed"></button>
-    </div>
     <canvas id="preview" data-testid="preview" aria-hidden="true"></canvas>
+    <p id="result-guide" data-testid="result-guide" hidden></p>
+    <p id="buyable" data-testid="buyable"></p>
+    <div id="upgrades" data-testid="upgrades"></div>
     <button type="button" id="retry-button" data-testid="retry">もう一度</button>
   </section>
 

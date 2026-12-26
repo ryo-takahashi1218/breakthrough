@@ -2,67 +2,126 @@ import { STAGES, UPGRADES } from '../sim/data.js';
 import { upgradeCost } from '../sim/meta.js';
 
 const BOUGHT_FLASH_MS = 450;
-const DOT_POP_MS = 400;
+const BAR_POP_MS = 400;
 
 const byId = (id) => document.getElementById(id);
+const list = byId('upgrades');
+let retryWord = 'もう一度';
 
-export const upgradeButtons = [...document.querySelectorAll('[data-upgrade]')];
-
-for (const button of upgradeButtons) {
-  const { name, maxLevel } = UPGRADES.find(({ id }) => id === button.dataset.upgrade);
-  button.innerHTML = `<span class="upgrade-name">${name}</span>`
-    + `<span class="upgrade-dots">${'<i></i>'.repeat(maxLevel)}</span>`
-    + '<span class="upgrade-price"><span class="gem"></span><span></span></span>';
+export const upgradeButtons = [];
+let group = null;
+for (const upgrade of UPGRADES) {
+  if (upgrade.group !== group) {
+    group = upgrade.group;
+    const title = document.createElement('h3');
+    title.textContent = group;
+    list.append(title);
+  }
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'upgrade';
+  button.dataset.upgrade = upgrade.id;
+  button.innerHTML = `<span class="upgrade-name">${upgrade.name}</span>`
+    + `<span class="upgrade-desc">${upgrade.desc}</span>`
+    + '<span class="upgrade-foot"><span class="upgrade-level"></span>'
+    + '<span class="upgrade-price"><span class="gem"></span><span></span></span></span>'
+    + '<span class="upgrade-bar"><i></i></span>';
+  list.append(button);
+  upgradeButtons.push(button);
 }
 
+// 下に続きがある間だけ、一覧の下端をぼかす
+function markMore() {
+  list.classList.toggle('more', list.scrollTop + list.clientHeight < list.scrollHeight - 1);
+}
+list.addEventListener('scroll', markMore, { passive: true });
+new ResizeObserver(markMore).observe(list);
+
 const isFirstShopping = (save) => Object.values(save.levels).every((level) => level === 0);
+
+export const canBuyAny = (save) => UPGRADES.some(({ id }) => (upgradeCost(save, id) ?? Infinity) <= save.shards);
+
+// 短くすると、足りないのに値段と同じに見えるので、全部の桁を出す
+const fullCount = (value) => value.toLocaleString('en-US');
+
+function setCount(element, value) {
+  element.textContent = fullCount(value);
+  element.setAttribute('aria-label', value);
+}
+
+// 単語の途中で折り返さないように、文ごとのまとまりにする
+function setGuide(text) {
+  byId('result-guide').replaceChildren(...text.match(/[^。！]+[。！]?/g).map((sentence) => {
+    const span = document.createElement('span');
+    span.textContent = sentence;
+    return span;
+  }));
+}
 
 // 案内は、強化を 1 つも買っていない状態で来た画面にだけ出し、買ったら再挑戦の文に変える
 function updateResultGuide(save) {
   const guide = byId('result-guide');
-  const bought = !guide.hidden && !isFirstShopping(save);
+  const choosing = byId('result-screen').dataset.outcome === 'choose';
+  const bought = (choosing || !guide.hidden) && !isFirstShopping(save);
   byId('retry-button').classList.toggle('pulse', bought);
-  if (guide.hidden) return;
-  if (bought) guide.textContent = '強くなった！「もう一度」で再挑戦';
-  else if (upgradeButtons.some((button) => !button.disabled)) guide.textContent = '光っている強化をタップ';
-  else guide.textContent = '「もう一度」で再挑戦';
+  if (choosing || guide.hidden) return;
+  const next = retryWord === '次へ' ? '「次へ」で次に挑戦' : '「もう一度」で再挑戦';
+  if (bought) setGuide(`強くなった！${next}`);
+  else setGuide(canBuyAny(save) ? '光っている強化をタップ' : next);
 }
 
 export function showUpgrades(save) {
-  byId('result-shards').textContent = save.shards;
+  setCount(byId('result-shards'), save.shards);
+  let buyable = 0;
   for (const button of upgradeButtons) {
     const id = button.dataset.upgrade;
     const { name, maxLevel } = UPGRADES.find((upgrade) => upgrade.id === id);
     const level = save.levels[id];
     const cost = upgradeCost(save, id);
     button.disabled = cost === null || save.shards < cost;
-    button.querySelectorAll('.upgrade-dots i').forEach((dot, i) => dot.classList.toggle('lit', i < level));
+    if (!button.disabled) buyable += 1;
+    button.classList.toggle('maxed', cost === null);
+    button.querySelector('.upgrade-level').textContent = `段 ${level} / ${maxLevel}`;
+    button.querySelector('.upgrade-bar i').style.transform = `scaleX(${level / maxLevel})`;
     button.querySelector('.upgrade-price .gem').hidden = cost === null;
-    button.querySelector('.upgrade-price span:last-child').textContent = cost ?? '最大';
+    button.querySelector('.upgrade-price span:last-child').textContent = cost === null ? '最大' : fullCount(cost);
     button.setAttribute('aria-label', `${name} ${maxLevel}段中${level}段 ${cost === null ? '最大' : `かけら${cost}`}`);
   }
+  byId('buyable').textContent = `買える強化 ${buyable} 個`;
   updateResultGuide(save);
 }
 
-export function flashBought(button, level) {
+export function flashBought(button) {
   button.animate(
     [{ background: '#3d7fa6', borderColor: '#ffffff', boxShadow: '0 0 20px #7fe7ff', color: '#ffffff' }, {}],
     { duration: BOUGHT_FLASH_MS, easing: 'ease-out' },
   );
-  button.querySelectorAll('.upgrade-dots i')[level - 1].animate(
-    [{ transform: 'scale(2.4)', background: '#ffffff' }, {}],
-    { duration: DOT_POP_MS, easing: 'ease-out' },
+  button.querySelector('.upgrade-bar').animate(
+    [{ scale: '1 3', filter: 'brightness(2.5)' }, {}],
+    { duration: BAR_POP_MS, easing: 'ease-out' },
   );
 }
 
-export function fillResult(result, save) {
-  const percent = Math.floor((result.killed / result.total) * 100);
-  byId('result-title').textContent = result.won ? 'クリア！' : 'やられた…';
-  byId('result-screen').dataset.outcome = result.won ? 'won' : 'lost';
-  byId('result-progress-label').textContent = `${STAGES[result.stage].name}  ${percent}%`;
-  byId('result-progress-bar').style.transform = `scaleX(${result.killed / result.total})`;
-  byId('result-earned').textContent = result.shards;
-  byId('result-guide').hidden = !isFirstShopping(save);
+// result が null なら、挑戦の前に強化を選ぶ画面にする
+export function fillResult(result, save, refunded) {
+  const screen = byId('result-screen');
+  screen.dataset.outcome = result === null ? 'choose' : result.won ? 'won' : 'lost';
+  byId('result-progress').hidden = result === null;
+  byId('result-earned-row').hidden = result === null;
+  byId('result-guide').hidden = result !== null && !isFirstShopping(save);
+  if (result === null) {
+    byId('result-title').textContent = '強化を選ぼう';
+    setGuide(refunded ? '強化が新しくなりました。使ったかけらは返してあります' : '光っている強化をタップ');
+  } else {
+    const percent = Math.floor((result.killed / result.total) * 100);
+    byId('result-title').textContent = result.won ? 'クリア！' : 'やられた…';
+    byId('result-progress-label').textContent = `${STAGES[result.stage].name}  ${percent}%`;
+    byId('result-progress-bar').style.transform = `scaleX(${result.killed / result.total})`;
+    setCount(byId('result-earned'), result.shards);
+  }
+  retryWord = result === null ? '挑戦する' : result.won ? '次へ' : 'もう一度';
   showUpgrades(save);
-  byId('retry-button').textContent = `${result.won ? '次へ' : 'もう一度'}（${STAGES[save.stage].name}）`;
+  const { name } = STAGES[save.stage];
+  byId('retry-button').textContent = `${retryWord}（${name}）`;
+  list.scrollTop = 0;
 }
