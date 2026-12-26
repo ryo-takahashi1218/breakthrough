@@ -26,6 +26,15 @@
       <div id="hud-foes" class="meter"><i></i><b>敵</b></div>
     </header>
     <div id="field-area"></div>
+    <div id="guide" data-testid="guide" hidden>
+      <p id="guide-text" data-testid="guide-text">敵の方を押しつづけよう</p>
+      <div id="guide-finger">
+        <span class="guide-rings"><i></i><i></i></span>
+        <svg data-testid="guide-hand" viewBox="0 0 48 64" aria-hidden="true">
+          <path d="M9 38V7a5 5 0 0 1 10 0v20a4.5 4.5 0 0 1 9 1a4.5 4.5 0 0 1 9 2a4 4 0 0 1 8 2v12c0 8-4 10-5 18H20c-2-8-8-12-16-22a4.5 4.5 0 0 1 5-6z"/>
+        </svg>
+      </div>
+    </div>
   </section>
 
   <section id="result-screen" data-testid="result" class="screen" hidden>
@@ -37,6 +46,7 @@
         <span>持っているかけら <span id="result-shards" data-testid="result-shards"></span></span>
       </p>
     </div>
+    <p id="result-guide" data-testid="result-guide" hidden></p>
     <div id="upgrades">
       <button type="button" class="upgrade" data-upgrade="reach"></button>
       <button type="button" class="upgrade" data-upgrade="arc"></button>

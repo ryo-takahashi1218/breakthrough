@@ -3,6 +3,7 @@ import { resultOf } from '../sim/run.js';
 import { createAttempt } from './attempt.js';
 import { bladeLook } from './draw/blade.js';
 import { createScene } from './draw/scene.js';
+import { createGuide } from './guide.js';
 import { createHud } from './hud.js';
 import { startLoop } from './loop.js';
 import { trackPointer } from './pointer.js';
@@ -22,6 +23,7 @@ const hudRoot = byId('hud');
 const hud = createHud(hudRoot);
 const view = createView({ canvas: byId('field'), screen: screens.run, area: byId('field-area') });
 const scene = createScene(view);
+const guide = createGuide(byId('guide'), view);
 const previewCanvas = byId('preview');
 const preview = createPreview(previewCanvas);
 const readPointer = trackPointer(screens.run, hudRoot, view.toField);
@@ -33,6 +35,7 @@ let attempt = null;
 let look = null;
 let shardsBefore = 0;
 let settled = false;
+let waiting = false;
 
 const game = {
   screen: null,
@@ -41,6 +44,7 @@ const game = {
   setPaused(value) { paused = value; },
   advance(ticks, input) {
     if (game.screen !== 'run') return;
+    stopWaiting();
     for (let i = 0; i < ticks && !attempt.run.ended; i += 1) attempt.playTick(input);
     draw();
     if (attempt.run.ended) finishAttempt();
@@ -65,6 +69,12 @@ function fitScreen() {
   const gem = hud.gem.getBoundingClientRect();
   view.toField(gem.left + gem.width / 2, gem.top + gem.height / 2, shardTarget);
   draw();
+  guide.place();
+}
+
+function stopWaiting() {
+  waiting = false;
+  guide.hide();
 }
 
 function startAttempt() {
@@ -75,8 +85,13 @@ function startAttempt() {
   shardsBefore = save.shards;
   settled = false;
   game.run = attempt.run;
+  stopWaiting();
+  const target = save.attempts === 0 ? attempt.playUntilInReach() : null;
   showScreen('run');
   fitScreen();
+  if (!target) return;
+  waiting = true;
+  guide.show(target, attempt.run.blade.reach);
 }
 
 // 演出の途中で閉じられてもかけらを失わないように、決着した tick で保存する
@@ -125,9 +140,18 @@ startLoop(speed, (ticks) => {
   if (paused || ticks === 0) return;
   if (game.screen === 'result') preview.advance(ticks, calmPreference.matches);
   if (game.screen !== 'run') return;
+  const input = readPointer();
+  if (waiting) {
+    if (!input.pressed) {
+      attempt.idle(ticks);
+      draw();
+      return;
+    }
+    stopWaiting();
+  }
   let over = false;
   for (let i = 0; i < ticks && !over; i += 1) {
-    over = attempt.showTick(readPointer());
+    over = attempt.showTick(input);
     if (attempt.run.ended) settleAttempt();
   }
   draw();

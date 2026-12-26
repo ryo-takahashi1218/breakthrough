@@ -4,10 +4,13 @@ export function trackPointer(screen, ignored, toField) {
   let activeId = null;
   let clientX = 0;
   let clientY = 0;
+  // 1 フレームより短いタップも、次に読むときに 1 回は押したことにする
+  let tapped = false;
 
   screen.addEventListener('pointerdown', (event) => {
     if (activeId !== null || event.button !== 0 || ignored.contains(event.target)) return;
     activeId = event.pointerId;
+    tapped = true;
     clientX = event.clientX;
     clientY = event.clientY;
   });
@@ -24,7 +27,8 @@ export function trackPointer(screen, ignored, toField) {
   window.addEventListener('blur', () => { activeId = null; });
 
   return () => {
-    input.pressed = activeId !== null;
+    input.pressed = activeId !== null || tapped;
+    tapped = false;
     return toField(clientX, clientY, input);
   };
 }

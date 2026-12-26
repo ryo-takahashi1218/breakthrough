@@ -15,6 +15,19 @@ for (const button of upgradeButtons) {
     + '<span class="upgrade-price"><span class="gem"></span><span></span></span>';
 }
 
+const isFirstShopping = (save) => Object.values(save.levels).every((level) => level === 0);
+
+// 案内は、強化を 1 つも買っていない状態で来た画面にだけ出し、買ったら再挑戦の文に変える
+function updateResultGuide(save) {
+  const guide = byId('result-guide');
+  const bought = !guide.hidden && !isFirstShopping(save);
+  byId('retry-button').classList.toggle('pulse', bought);
+  if (guide.hidden) return;
+  if (bought) guide.textContent = '強くなった！「もう一度」で再挑戦';
+  else if (upgradeButtons.some((button) => !button.disabled)) guide.textContent = '光っている強化をタップ';
+  else guide.textContent = '「もう一度」で再挑戦';
+}
+
 export function showUpgrades(save) {
   byId('result-shards').textContent = save.shards;
   for (const button of upgradeButtons) {
@@ -28,6 +41,7 @@ export function showUpgrades(save) {
     button.querySelector('.upgrade-price span:last-child').textContent = cost ?? '最大';
     button.setAttribute('aria-label', `${name} ${maxLevel}段中${level}段 ${cost === null ? '最大' : `かけら${cost}`}`);
   }
+  updateResultGuide(save);
 }
 
 export function flashBought(button, level) {
@@ -48,6 +62,7 @@ export function fillResult(result, save) {
   byId('result-progress-label').textContent = `${STAGES[result.stage].name}  ${percent}%`;
   byId('result-progress-bar').style.transform = `scaleX(${result.killed / result.total})`;
   byId('result-earned').textContent = result.shards;
+  byId('result-guide').hidden = !isFirstShopping(save);
   showUpgrades(save);
   byId('retry-button').textContent = `もう一度（${STAGES[save.stage].name}）`;
 }

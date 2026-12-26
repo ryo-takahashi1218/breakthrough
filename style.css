@@ -96,6 +96,62 @@ button {
 #field { position: absolute; top: 0; display: block; }
 #field-area { position: relative; flex: 1 1 0; width: 100%; min-height: 0; }
 
+#guide { position: fixed; inset: 0; pointer-events: none; }
+#guide-text {
+  position: absolute;
+  transform: translate(-50%, -100%);
+  padding: 8px 14px;
+  border: 2px solid var(--line);
+  border-radius: 12px;
+  background: rgb(10 10 24 / 92%);
+  font-size: 22px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+#guide-finger { position: absolute; }
+#guide-finger.mirrored { scale: -1 1; }
+/* 指先は viewBox の x=14（幅 48 のうち）にある */
+#guide-finger svg {
+  position: absolute;
+  top: 0;
+  left: calc(var(--hand) * -0.21875);
+  width: calc(var(--hand) * 0.75);
+  height: var(--hand);
+  overflow: visible;
+  fill: #ffffff;
+  stroke: #14162c;
+  stroke-width: 3;
+  stroke-linejoin: round;
+  filter: drop-shadow(0 0 4px rgb(0 0 0 / 70%));
+  transform-origin: 29.167% 0;
+  animation: guide-press 2s ease-in-out infinite;
+}
+.guide-rings { position: absolute; animation: guide-hold 2s linear infinite; }
+.guide-rings i {
+  position: absolute;
+  width: calc(var(--hand) * 0.9);
+  height: calc(var(--hand) * 0.9);
+  translate: -50% -50%;
+  border: 3px solid var(--line);
+  border-radius: 50%;
+  box-shadow: 0 0 8px var(--line);
+  animation: guide-ring 0.6s ease-out infinite;
+}
+.guide-rings i + i { animation-delay: -0.3s; }
+@keyframes guide-press {
+  0%, 100% { transform: translateY(var(--travel)); }
+  22% { transform: none; }
+  30%, 84% { transform: scale(0.88); }
+}
+@keyframes guide-hold {
+  0%, 24%, 90%, 100% { opacity: 0; }
+  30%, 84% { opacity: 1; }
+}
+@keyframes guide-ring {
+  from { scale: 0.2; opacity: 1; }
+  to { scale: 1; opacity: 0; }
+}
+
 #result-screen { gap: 10px; padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right)); }
 #result-summary { display: flex; flex-direction: column; gap: 6px; width: min(360px, 100%); padding-top: 8px; text-align: center; }
 #result-title { font-size: 34px; font-weight: 900; color: #ff8d9b; }
@@ -104,6 +160,7 @@ button {
 #result-progress b { font-size: 13px; line-height: 20px; text-align: center; white-space: pre; }
 #result-counts { display: flex; justify-content: space-between; align-items: baseline; font-size: 13px; white-space: nowrap; }
 #result-earned, #result-shards { color: #ffd76a; font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
+#result-guide { font-size: 16px; font-weight: 900; text-align: center; color: #ffd76a; }
 #upgrades { display: flex; flex-direction: column; gap: 6px; width: min(360px, 100%); }
 .upgrade { display: grid; grid-template-columns: 1fr auto 72px; align-items: center; gap: 12px; padding: 0 14px; text-align: left; }
 .upgrade:enabled { border-color: #ffd76a; box-shadow: 0 0 10px rgb(255 215 106 / 55%); }
@@ -117,6 +174,11 @@ button {
 .upgrade:disabled .gem { filter: grayscale(1) brightness(0.6); }
 #preview { display: block; flex: 1 1 0; width: min(360px, 100%); min-height: 0; border-radius: 12px; }
 #retry-button { width: min(360px, 100%); margin-top: auto; margin-bottom: var(--gap); }
+#retry-button.pulse { animation: retry-pulse 0.9s ease-in-out infinite alternate; }
+@keyframes retry-pulse {
+  from { box-shadow: 0 0 4px var(--line); }
+  to { border-color: #ffffff; background: #2b5d80; box-shadow: 0 0 22px 4px var(--line); }
+}
 
 @media (orientation: landscape) and (max-height: 500px) {
   #upgrades { display: grid; grid-template-columns: 1fr 1fr; width: min(720px, 100%); }
