@@ -2,7 +2,7 @@ import { TICKS_PER_SECOND } from '../sim/data.js';
 import { applyResult, buyUpgrade, newSave } from '../sim/meta.js';
 import { resultOf } from '../sim/run.js';
 import { createAttempt } from './attempt.js';
-import { bladeLook } from './draw/blade.js';
+import { weaponLook } from './draw/weapon.js';
 import { createScene } from './draw/scene.js';
 import { createEnding } from './ending.js';
 import { createHud } from './hud.js';
@@ -88,7 +88,7 @@ function startAttempt() {
   const { save } = game;
   const seed = fixedSeed ?? Math.floor(Math.random() * MAX_SEED);
   attempt = createAttempt({ stageIndex: save.stage, levels: save.levels, seed, shardTarget });
-  look = bladeLook(save.levels);
+  look = weaponLook(save.levels);
   shardsBefore = save.shards;
   settled = false;
   game.run = attempt.run;
@@ -119,7 +119,10 @@ function finishAttempt() {
     showEnding();
     return;
   }
-  showResult({ ...result, shards: earned });
+  // ボスに当てる前に負けたときは、道のりを出す
+  const { boss } = attempt.run;
+  const fought = !result.won && boss !== null && boss.hp < boss.maxHp;
+  showResult({ ...result, shards: earned, boss: fought ? boss : null });
 }
 
 function showResult(result) {

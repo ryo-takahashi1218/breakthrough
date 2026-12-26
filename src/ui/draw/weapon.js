@@ -1,0 +1,372 @@
+import { UPGRADES, WEAPON } from '../../sim/data.js';
+import { BLADE_CYAN, GOLD, INK } from '../palette.js';
+import { sprites } from '../sprites.js';
+import { placeAt, stamp } from './base.js';
+
+// 鎖を握る手の位置（主人公の中心から）
+export const GRIP = 15;
+
+const TURN = Math.PI * 2;
+const MAX_POWER = UPGRADES.find(({ id }) => id === 'power').maxLevel;
+const CLOTH_GOLD_POWER = 0.5;
+
+// 鉄の色：冷たい鉄 → 赤熱 → 金
+const HEATS = [
+  { at: 0, dark: '#141a2b', mid: '#56648a', light: '#d9ecff', glow: '#4fc3ff' },
+  { at: 0.2, dark: '#1b1a2a', mid: '#63617c', light: '#e4e8ff', glow: '#6fa8ff' },
+  { at: 0.55, dark: '#4a0e08', mid: '#e04a1c', light: '#ffd09a', glow: '#ff4a10' },
+  { at: 1, dark: '#6a2a04', mid: '#f0a01c', light: '#fff6c2', glow: '#ffb02e' },
+];
+
+const BALL_UNIT = 80;
+const SPIKE_REACH = 1.42;
+const BALL_BODY = 0.96;
+const BALL_HALF = Math.ceil(BALL_UNIT * SPIKE_REACH) + 4;
+const SPIKES = 8;
+const HALO_REACH = 1.9;
+const LINK_W = 48;
+const LINK_H = 32;
+
+const MAX_LINKS = 28;
+const LINK_OVERLAP = 1.45;
+const TRAIL_SLICES = 14;
+const TRAIL_BASE = 0.55;
+const TRAIL_PER_AFTERIMAGE = 0.22;
+const TRAIL_ALPHA = 0.55;
+const CORE_ALPHA = 0.3;
+const FAN_SLICES = 4;
+const FAN_ALPHA = 0.022;
+const EMBER_FROM = 0.4;
+const EMBERS = 9;
+// 本数が多いと尾が画面の大部分を覆うので、1 本ごとに薄くする
+const DIM_PER_BALL = 0.14;
+
+const channels = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+
+function blend(from, to, ratio) {
+  const target = channels(to);
+  return `#${channels(from).map((v, i) => Math.round(v + (target[i] - v) * ratio).toString(16).padStart(2, '0')).join('')}`;
+}
+
+function heatAt(power) {
+  const next = HEATS.findIndex(({ at }) => at >= power);
+  if (next <= 0) return HEATS[0];
+  const from = HEATS[next - 1];
+  const to = HEATS[next];
+  const ratio = (power - from.at) / (to.at - from.at);
+  return Object.fromEntries(['dark', 'mid', 'light', 'glow'].map((key) => [key, blend(from[key], to[key], ratio)]));
+}
+
+function paint(w, h, draw) {
+  const image = document.createElement('canvas');
+  image.width = w;
+  image.height = h;
+  const ctx = image.getContext('2d');
+  ctx.translate(w / 2, h / 2);
+  draw(ctx);
+  return image;
+}
+
+function circle(ctx, x, y, r) {
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, TURN);
+}
+
+function paintSpikes(ctx, { dark, mid, light }) {
+  ctx.lineJoin = 'round';
+  for (let i = 0; i < SPIKES; i += 1) {
+    ctx.save();
+    ctx.rotate((i / SPIKES) * TURN);
+    const tip = BALL_UNIT * SPIKE_REACH;
+    const foot = BALL_UNIT * 0.82;
+    const half = BALL_UNIT * 0.27;
+    ctx.beginPath();
+    ctx.moveTo(foot, -half);
+    ctx.lineTo(tip, 0);
+    ctx.lineTo(foot, half);
+    ctx.closePath();
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 9;
+    ctx.stroke();
+    ctx.fillStyle = mid;
+    ctx.fill();
+    ctx.fillStyle = light;
+    ctx.beginPath();
+    ctx.moveTo(foot, -half);
+    ctx.lineTo(tip, 0);
+    ctx.lineTo(foot, 0);
+    ctx.fill();
+    ctx.fillStyle = dark;
+    ctx.globalAlpha = 0.45;
+    ctx.beginPath();
+    ctx.moveTo(foot, half);
+    ctx.lineTo(tip, 0);
+    ctx.lineTo(foot, half * 0.3);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+// 光は左上から。回さずに貼るので、球の陰影は固定できる
+function paintBody(ctx, { dark, mid, light, glow }, power) {
+  const r = BALL_UNIT * BALL_BODY;
+  circle(ctx, 0, 0, r + 4);
+  ctx.fillStyle = INK;
+  ctx.fill();
+  const shade = ctx.createRadialGradient(-r * 0.36, -r * 0.4, r * 0.05, -r * 0.1, -r * 0.1, r * 1.12);
+  shade.addColorStop(0, light);
+  shade.addColorStop(0.22, mid);
+  shade.addColorStop(0.72, dark);
+  shade.addColorStop(1, blend(dark, '#000000', 0.45));
+  circle(ctx, 0, 0, r);
+  ctx.fillStyle = shade;
+  ctx.fill();
+  ctx.save();
+  ctx.clip();
+  // 下の縁の照り返し
+  ctx.strokeStyle = glow;
+  ctx.globalAlpha = 0.75;
+  ctx.lineWidth = r * 0.09;
+  ctx.beginPath();
+  ctx.arc(-r * 0.09, -r * 0.11, r * 1.04, 0.05, 2.1);
+  ctx.stroke();
+  // 鉄を締めた帯とびょう
+  ctx.globalAlpha = 0.6;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = r * 0.14;
+  ctx.beginPath();
+  ctx.ellipse(0, -r * 0.34, r * 1.12, r * 0.62, 0, 0.12, Math.PI - 0.12);
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+  for (const x of [-0.62, -0.22, 0.22, 0.62]) {
+    const y = -0.34 + 0.62 * Math.sqrt(1 - (x / 1.12) ** 2);
+    circle(ctx, x * r, y * r, r * 0.055);
+    ctx.fillStyle = mid;
+    ctx.fill();
+    circle(ctx, x * r - 2, y * r - 2, r * 0.022);
+    ctx.fillStyle = light;
+    ctx.fill();
+  }
+  if (power >= EMBER_FROM) {
+    ctx.strokeStyle = light;
+    ctx.lineWidth = 3;
+    ctx.globalAlpha = 0.8;
+    ctx.beginPath();
+    for (const line of [[0.1, -0.75, 0.28, -0.45, 0.16, -0.22, 0.42, -0.02], [-0.75, 0.05, -0.48, 0.12, -0.36, -0.06],
+      [-0.2, 0.5, -0.04, 0.72, -0.14, 0.92]]) {
+      ctx.moveTo(line[0] * r, line[1] * r);
+      for (let i = 2; i < line.length; i += 2) ctx.lineTo(line[i] * r, line[i + 1] * r);
+    }
+    ctx.stroke();
+  }
+  ctx.restore();
+  ctx.globalAlpha = 0.9;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.4, -r * 0.44, r * 0.19, r * 0.11, -0.75, 0, TURN);
+  ctx.fill();
+  circle(ctx, -r * 0.16, -r * 0.6, r * 0.045);
+  ctx.fill();
+}
+
+function paintHalo(ctx, { glow }) {
+  const r = BALL_UNIT * HALO_REACH;
+  const gradient = ctx.createRadialGradient(0, 0, BALL_UNIT * 0.8, 0, 0, r);
+  gradient.addColorStop(0, `${glow}b0`);
+  gradient.addColorStop(0.35, `${glow}48`);
+  gradient.addColorStop(1, `${glow}00`);
+  ctx.fillStyle = gradient;
+  ctx.fillRect(-r, -r, r * 2, r * 2);
+}
+
+// 正面を向いた輪と、横を向いた輪を交互に並べると鎖に見える
+function paintRing(ctx, { dark, mid, light }) {
+  ctx.lineWidth = 14;
+  ctx.strokeStyle = INK;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, 17, 8, 0, 0, TURN);
+  ctx.stroke();
+  ctx.lineWidth = 7;
+  ctx.strokeStyle = blend(mid, light, 0.25);
+  ctx.stroke();
+  ctx.lineWidth = 2.5;
+  ctx.strokeStyle = light;
+  ctx.beginPath();
+  ctx.ellipse(0, -1, 17, 8, 0, Math.PI * 1.05, Math.PI * 1.95);
+  ctx.stroke();
+  ctx.strokeStyle = dark;
+  ctx.beginPath();
+  ctx.ellipse(0, 1.5, 17, 8, 0, Math.PI * 0.1, Math.PI * 0.9);
+  ctx.stroke();
+}
+
+function paintBar(ctx, { mid, light }) {
+  ctx.lineCap = 'round';
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 13;
+  ctx.beginPath();
+  ctx.moveTo(-16, 0);
+  ctx.lineTo(16, 0);
+  ctx.stroke();
+  ctx.strokeStyle = mid;
+  ctx.lineWidth = 6;
+  ctx.stroke();
+  ctx.strokeStyle = light;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-13, -1.5);
+  ctx.lineTo(13, -1.5);
+  ctx.stroke();
+}
+
+const looks = new Map();
+
+export function weaponLook(levels) {
+  let look = looks.get(levels.power);
+  if (look) return look;
+  const power = levels.power / MAX_POWER;
+  const heat = heatAt(power);
+  const square = (half, draw) => paint(half * 2, half * 2, draw);
+  look = {
+    power,
+    cloth: power >= CLOTH_GOLD_POWER ? GOLD : BLADE_CYAN,
+    glow: heat.glow,
+    spikes: square(BALL_HALF, (ctx) => paintSpikes(ctx, heat)),
+    body: square(BALL_UNIT + 6, (ctx) => paintBody(ctx, heat, power)),
+    halo: square(Math.ceil(BALL_UNIT * HALO_REACH), (ctx) => paintHalo(ctx, heat)),
+    ring: paint(LINK_W, LINK_H, (ctx) => paintRing(ctx, heat)),
+    bar: paint(LINK_W, LINK_H, (ctx) => paintBar(ctx, heat)),
+  };
+  looks.set(levels.power, look);
+  return look;
+}
+
+// 原点まわりの弧の帯。扇は重ならないので、切れ目ごとに濃さを変えて 1 回ずつ塗る
+function fillBand(ctx, from, to, fromOuter, fromInner, toOuter, toInner) {
+  const fromCos = Math.cos(from);
+  const fromSin = Math.sin(from);
+  const toCos = Math.cos(to);
+  const toSin = Math.sin(to);
+  const mid = (from + to) / 2;
+  // 中ほどの点を弧の外側に置いて、折れ線の角を目立たなくする
+  const bulge = 1 / Math.cos((to - from) / 2);
+  const outer = ((fromOuter + toOuter) / 2) * bulge;
+  const inner = ((fromInner + toInner) / 2) * bulge;
+  ctx.beginPath();
+  ctx.moveTo(fromCos * fromOuter, fromSin * fromOuter);
+  ctx.quadraticCurveTo(Math.cos(mid) * outer, Math.sin(mid) * outer, toCos * toOuter, toSin * toOuter);
+  ctx.lineTo(toCos * toInner, toSin * toInner);
+  ctx.quadraticCurveTo(Math.cos(mid) * inner, Math.sin(mid) * inner, fromCos * fromInner, fromSin * fromInner);
+  ctx.fill();
+}
+
+// ctx は鉄球の向きに回してあるので、尾は角度 0 から負の向きへ伸びる
+function drawTrail(ctx, span, reach, radius, look, strength) {
+  ctx.fillStyle = look.glow;
+  for (let i = 0; i < TRAIL_SLICES; i += 1) {
+    const near = 1 - i / TRAIL_SLICES;
+    const next = 1 - (i + 1) / TRAIL_SLICES;
+    const to = -(span * i) / TRAIL_SLICES;
+    const from = -(span * (i + 1)) / TRAIL_SLICES;
+    const wide = radius * near ** 0.8;
+    const thin = radius * next ** 0.8;
+    ctx.globalAlpha = TRAIL_ALPHA * near ** 1.6 * strength;
+    fillBand(ctx, from, to, reach + thin, reach - thin, reach + wide, reach - wide);
+    ctx.globalAlpha = CORE_ALPHA * near ** 3 * strength;
+    fillBand(ctx, from, to, reach + thin * 0.35, reach - thin * 0.35, reach + wide * 0.35, reach - wide * 0.35);
+  }
+  const end = reach - radius;
+  if (end <= GRIP) return;
+  for (let i = 0; i < FAN_SLICES; i += 1) {
+    ctx.globalAlpha = FAN_ALPHA * (1 - i / FAN_SLICES) * strength;
+    fillBand(ctx, (-span * 0.6 * (i + 1)) / FAN_SLICES, (-span * 0.6 * i) / FAN_SLICES, end, GRIP, end, GRIP);
+  }
+}
+
+function drawEmbers(ctx, base, fx, run, look, angle, span, ball) {
+  const { hero, weapon } = run;
+  const amount = Math.round((EMBERS * (look.power - EMBER_FROM)) / (1 - EMBER_FROM));
+  const { reach, ballRadius } = weapon;
+  for (let j = 0; j < amount; j += 1) {
+    const age = (fx.clock * (0.025 + 0.004 * (j % 3)) + j * 0.618 + ball * 0.27) % 1;
+    const at = angle - span * age * 0.85;
+    const radius = reach + Math.sin(j * 12.9 + ball) * ballRadius * (0.6 + age);
+    ctx.globalAlpha = (1 - age) * 0.9;
+    placeAt(ctx, base, hero.x + Math.cos(at) * radius, hero.y + Math.sin(at) * radius - age * 8, 0,
+      (0.4 + ballRadius * 0.022) * (1 - age * 0.6));
+    stamp(ctx, sprites.dotGold);
+  }
+}
+
+// 鎖は回転の後ろへ反る。当たりは直線なので、ずれは鉄球の半径の半分まで
+function drawChain(ctx, base, run, look, angle) {
+  const { hero, weapon } = run;
+  const { reach, ballRadius, spin } = weapon;
+  const length = reach - ballRadius * 0.9 - GRIP;
+  if (length <= 0) return;
+  const wanted = Math.min(18, Math.max(9, 6 + ballRadius * 0.45));
+  const links = Math.max(2, Math.min(MAX_LINKS, Math.round(length / wanted)));
+  const pitch = length / links;
+  const long = pitch * LINK_OVERLAP;
+  const thick = Math.min(long * 0.62, 6 + ballRadius * 0.13);
+  const sag = ballRadius * 0.5 * Math.min(1, 0.4 + spin * 2);
+  const cos = Math.cos(angle);
+  const sin = Math.sin(angle);
+  for (let i = 0; i < links; i += 1) {
+    const t = (i + 0.5) / links;
+    const along = GRIP + length * t;
+    const back = -sag * Math.sin(Math.PI * t);
+    const slope = (-sag * Math.PI * Math.cos(Math.PI * t)) / length;
+    placeAt(ctx, base, hero.x + cos * along - sin * back, hero.y + sin * along + cos * back, angle + Math.atan(slope),
+      long / 40, thick / 24);
+    ctx.drawImage(i % 2 ? look.bar : look.ring, -LINK_W / 2, -LINK_H / 2);
+  }
+}
+
+function drawBall(ctx, base, run, look, angle) {
+  const { hero, weapon } = run;
+  const { reach, ballRadius } = weapon;
+  const x = hero.x + Math.cos(angle) * reach;
+  const y = hero.y + Math.sin(angle) * reach;
+  const scale = ballRadius / BALL_UNIT;
+  // 下に落ちる影で、重く浮いている感じを出す
+  placeAt(ctx, base, x + ballRadius * 0.25, y + ballRadius * 0.45, 0, scale * 1.08);
+  ctx.globalAlpha = 0.4;
+  ctx.fillStyle = INK;
+  circle(ctx, 0, 0, BALL_UNIT);
+  ctx.fill();
+  ctx.globalAlpha = 0.55 + look.power * 0.25;
+  ctx.globalCompositeOperation = 'lighter';
+  placeAt(ctx, base, x, y, 0, scale);
+  ctx.drawImage(look.halo, -look.halo.width / 2, -look.halo.height / 2);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  placeAt(ctx, base, x, y, angle, scale);
+  ctx.drawImage(look.spikes, -look.spikes.width / 2, -look.spikes.height / 2);
+  placeAt(ctx, base, x, y, 0, scale);
+  ctx.drawImage(look.body, -look.body.width / 2, -look.body.height / 2);
+}
+
+export function drawWeapon(ctx, base, fx, run, look) {
+  if (fx.defeatAge >= 0) return;
+  const { hero, weapon, angle } = run;
+  const { count, reach, ballRadius, visual } = weapon;
+  const spacing = TURN / count;
+  const span = Math.min(spacing, TRAIL_BASE + TRAIL_PER_AFTERIMAGE * visual.afterimages);
+  // 大きい鉄球ほど尾の面積が増えるので薄くする
+  const strength = (1 - DIM_PER_BALL * (count - 1)) * Math.min(1, 1 - (ballRadius - WEAPON.ballRadius) * 0.008);
+
+  ctx.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < count; k += 1) {
+    placeAt(ctx, base, hero.x, hero.y, angle + k * spacing);
+    drawTrail(ctx, span, reach, ballRadius, look, strength);
+  }
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  for (let k = 0; k < count; k += 1) drawChain(ctx, base, run, look, angle + k * spacing);
+  for (let k = 0; k < count; k += 1) drawBall(ctx, base, run, look, angle + k * spacing);
+  ctx.globalCompositeOperation = 'lighter';
+  for (let k = 0; k < count; k += 1) drawEmbers(ctx, base, fx, run, look, angle + k * spacing, span, k);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+}

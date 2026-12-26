@@ -1,13 +1,15 @@
-import { bladeStats } from '../sim/meta.js';
+import { weaponStats } from '../sim/meta.js';
 import { createRun } from '../sim/run.js';
-import { bladeLook } from './draw/blade.js';
+import { weaponLook } from './draw/weapon.js';
 import { createScene } from './draw/scene.js';
 import { celebrate, createEffects, updateEffects } from './effects.js';
 
 const MAX_PIXEL_RATIO = 2;
 const SEED = 1;
+// 背景が流れる速さ。歩くより遅くして、鉄球を目で追えるようにする
+const DRIFT = 0.4;
 
-// 強化の今の見た目で剣が回り続ける見本。敵を出さないので run は step せず、剣の向きだけ進める。
+// 強化の今の見た目で鉄球が回り続ける見本。モンスターを出さないので run は step せず、角度と道のりだけ進める。
 // scale は段が上がって大きくなるのが分かるように固定する（フィールドの 1 単位あたりの CSS px）
 export function createPreview(canvas, scale) {
   const view = { canvas, ctx: canvas.getContext('2d', { alpha: false }), scale, k: scale, originX: 0, originY: 0, pixelRatio: 1 };
@@ -39,14 +41,16 @@ export function createPreview(canvas, scale) {
     draw,
     show(stageIndex, levels, calm) {
       run = createRun(stageIndex, levels, SEED);
+      for (const enemy of run.enemies) enemy.alive = false;
+      run.walking = true;
       effects = createEffects(SEED, { x: 0, y: 0 });
-      look = bladeLook(levels);
+      look = weaponLook(levels);
       fit();
       draw(calm);
     },
     upgrade(levels, calm) {
-      run.blade = bladeStats(levels);
-      look = bladeLook(levels);
+      run.weapon = weaponStats(levels);
+      look = weaponLook(levels);
       celebrate(effects, run.hero.x, run.hero.y);
       draw(calm);
     },
@@ -59,8 +63,9 @@ export function createPreview(canvas, scale) {
     },
     advance(ticks, calm) {
       for (let i = 0; i < ticks; i += 1) {
+        run.angle += run.weapon.spin;
+        run.walked += DRIFT;
         updateEffects(effects, run, 1);
-        run.angle += run.blade.spin;
       }
       draw(calm);
     },

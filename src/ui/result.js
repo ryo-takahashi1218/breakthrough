@@ -3,6 +3,7 @@ import { upgradeCost } from '../sim/meta.js';
 
 const BOUGHT_FLASH_MS = 450;
 const BAR_POP_MS = 400;
+const CLOSE_BOSS_PERCENT = 25;
 
 const byId = (id) => document.getElementById(id);
 const list = byId('upgrades');
@@ -62,10 +63,10 @@ function setGuide(text) {
 function updateResultGuide(save) {
   const guide = byId('result-guide');
   const choosing = byId('result-screen').dataset.outcome === 'choose';
-  const bought = (choosing || !guide.hidden) && !isFirstShopping(save);
+  const bought = !guide.hidden && !isFirstShopping(save);
   byId('retry-button').classList.toggle('pulse', bought);
-  if (choosing || guide.hidden) return;
-  const next = retryWord === '次へ' ? '「次へ」で次に挑戦' : '「もう一度」で再挑戦';
+  if (guide.hidden || (choosing && !bought)) return;
+  const next = retryWord === '次へ' ? '「次へ」で次に挑戦' : `「${retryWord}」で再挑戦`;
   if (bought) setGuide(`強くなった！${next}`);
   else setGuide(canBuyAny(save) ? '光っている強化をタップ' : next);
 }
@@ -102,6 +103,20 @@ export function flashBought(button) {
   );
 }
 
+// 切り上げるのは、倒していないボスが 0% にならないようにするため
+const bossPercent = ({ hp, maxHp }) => Math.ceil((hp * 100) / maxHp);
+
+function showOutcome({ won, stage, progress, boss }) {
+  const { name, monster } = STAGES[stage];
+  const rest = boss ? bossPercent(boss) : null;
+  byId('result-title').textContent = won ? 'クリア！' : boss && rest <= CLOSE_BOSS_PERCENT ? 'あと少し！' : 'やられた…';
+  byId('result-progress').classList.toggle('boss', boss !== null);
+  byId('result-progress-label').textContent = boss
+    ? `おお${monster}　のこり ${rest}%`
+    : `${name}　道のり ${Math.floor(progress * 100)}%`;
+  byId('result-progress-bar').style.transform = `scaleX(${boss ? boss.hp / boss.maxHp : progress})`;
+}
+
 // result が null なら、挑戦の前に強化を選ぶ画面にする
 export function fillResult(result, save, refunded) {
   const screen = byId('result-screen');
@@ -113,10 +128,7 @@ export function fillResult(result, save, refunded) {
     byId('result-title').textContent = '強化を選ぼう';
     setGuide(refunded ? '強化が新しくなりました。使ったかけらは返してあります' : '光っている強化をタップ');
   } else {
-    const percent = Math.floor((result.killed / result.total) * 100);
-    byId('result-title').textContent = result.won ? 'クリア！' : 'やられた…';
-    byId('result-progress-label').textContent = `${STAGES[result.stage].name}  ${percent}%`;
-    byId('result-progress-bar').style.transform = `scaleX(${result.killed / result.total})`;
+    showOutcome(result);
     setCount(byId('result-earned'), result.shards);
   }
   retryWord = result === null ? '挑戦する' : result.won ? '次へ' : 'もう一度';

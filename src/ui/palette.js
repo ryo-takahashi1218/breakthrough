@@ -4,10 +4,10 @@ export const BLADE_CYAN = '#5ad1ff';
 export const BLADE_DEEP = '#2f6dff';
 export const GOLD = '#ffd76a';
 export const GOLD_DEEP = '#ff9f3a';
-export const TSUBU_BODY = '#15122b';
-export const TSUBU_CHUNK = '#4a3f86';
 export const HURT = '#ff2f4a';
 export const STAGE_RIMS = ['#ff6b6b', '#b06bff', '#3fe0a0', '#ff8a3c', '#ff5fc4', '#a8ff5a', '#ff3b3b', '#dfe6ff'];
+// monsters.js の体の色と合わせる（砕けた粒の色に使う）
+export const MONSTER_BODIES = ['#cdb4ff', '#e2557a', '#4f86c6', '#9b93a8', '#cf7f4c', '#4fa08c', '#a48a80', '#4a3596'];
 // ステージごとの空の色（上・下）
 export const STAGE_SKIES = [
   ['#0b0e22', '#1a1f4a'], ['#120b26', '#2a1a52'], ['#07181c', '#0f3a40'], ['#1c0e14', '#4a2030'],

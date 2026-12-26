@@ -1,6 +1,6 @@
 import { FIELD } from '../../sim/data.js';
 import {
-  BANNER_TICKS, CRACKS, CRACK_POINTS, DEFEAT_TICKS, FINALE_CENTER, HURT_TICKS, SHOCKWAVES, SHOCKWAVE_GAP_TICKS,
+  BANNER_TICKS, BREAK_TICKS, CRACKS, CRACK_POINTS, DEFEAT_TICKS, FINALE_CENTER, HURT_TICKS, SHOCKWAVES, SHOCKWAVE_GAP_TICKS,
   SHOCKWAVE_RADIUS, SHOCKWAVE_TICKS, WHITEOUT_TICKS, shockwaveRadius,
 } from '../effects.js';
 import { BLADE_CYAN, BLADE_LIGHT, GOLD, INK } from '../palette.js';
@@ -12,6 +12,9 @@ const FINALE_FONT = `900 41px ${FONT_FAMILY}`;
 const FINALE_WIDTH = 340;
 const BANNER_Y = FIELD.h / 3;
 const BANNER_HALF = 27;
+const BREAK_FONT = `900 54px ${FONT_FAMILY}`;
+const BREAK_MIN_Y = 130;
+const BREAK_MAX_Y = 320;
 const HURT_ALPHA = 0.3;
 const WHITEOUT_ALPHA = 0.6;
 const DARK_ALPHA = 0.85;
@@ -39,7 +42,25 @@ export function drawShockwaves(ctx, base, finale) {
   ctx.globalAlpha = 1;
 }
 
-export function drawBanner(ctx, base, fx, rim) {
+export function drawBreakText(ctx, base, fx) {
+  if (fx.breakAge < 0) return;
+  const t = Math.min(1, fx.breakAge / 8);
+  const y = Math.min(BREAK_MAX_Y, Math.max(BREAK_MIN_Y, fx.breakY));
+  placeAt(ctx, base, FIELD.w / 2, y, -0.06, 1 + (1 - t) ** 2 * 1.2);
+  ctx.globalAlpha = Math.min(1, t * 2, (BREAK_TICKS - fx.breakAge) / 8);
+  ctx.font = BREAK_FONT;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = 10;
+  ctx.strokeStyle = INK;
+  ctx.strokeText('突破！', 0, 0);
+  ctx.fillStyle = GOLD;
+  ctx.fillText('突破！', 0, 0);
+  ctx.globalAlpha = 1;
+}
+
+export function drawBanner(ctx, base, fx, rim, name) {
   if (fx.bannerTicks <= 0) return;
   const age = BANNER_TICKS - fx.bannerTicks;
   const open = Math.min(1, age / 6, fx.bannerTicks / 8);
@@ -55,9 +76,9 @@ export function drawBanner(ctx, base, fx, rim) {
   ctx.font = BANNER_FONT;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('おおつぶ', slide + 2.5, 3);
+  ctx.fillText(name, slide + 2.5, 3);
   ctx.fillStyle = '#ffffff';
-  ctx.fillText('おおつぶ', slide, 1);
+  ctx.fillText(name, slide, 1);
   ctx.globalAlpha = 1;
 }
 

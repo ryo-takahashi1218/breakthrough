@@ -3,17 +3,21 @@ import { DEFEAT_TICKS, HURT_TICKS } from '../effects.js';
 import { BLADE_CYAN, HURT, INK } from '../palette.js';
 import { sprites } from '../sprites.js';
 import { placeAt, stamp } from './base.js';
+import { GRIP } from './weapon.js';
 
 const WHITE = '#f6faff';
 const SHADE = '#b9c8ec';
+const GRIP_WOOD = '#c08a52';
 const HP_WIDTH = 40;
 const HP_TOP = 21;
 const REACH_ALPHA = 0.08;
-const TAIL_LENGTH = 30;
+const TAIL_LENGTH = 14;
+const TAIL_HALF = 1.8;
 // 回るのが速いほど、はちまきが回転の後ろへ大きく流れる
 const TAIL_LAG_PER_SPIN = 4;
 const TAIL_MAX_LAG = 1.2;
-const BACK_TURNED = -0.55;
+const STEP_RATE = 0.2;
+const SIDES = [-1, 1];
 const VANISH_TICKS = DEFEAT_TICKS * 0.6;
 
 export function drawReach(ctx, base, run) {
@@ -23,7 +27,7 @@ export function drawReach(ctx, base, run) {
   ctx.lineWidth = 1;
   ctx.globalAlpha = REACH_ALPHA;
   ctx.beginPath();
-  ctx.arc(0, 0, run.blade.reach, 0, Math.PI * 2);
+  ctx.arc(0, 0, run.weapon.reach + run.weapon.ballRadius, 0, Math.PI * 2);
   ctx.fill();
   ctx.globalAlpha = REACH_ALPHA * 2;
   ctx.stroke();
@@ -37,8 +41,8 @@ function drawTail(ctx, fx, tail, knotX, knotY, spread) {
   const midY = knotY + Math.sin(angle - wave * 2.5) * TAIL_LENGTH * 0.5;
   const endX = knotX + Math.cos(angle) * TAIL_LENGTH;
   const endY = knotY + Math.sin(angle) * TAIL_LENGTH;
-  const sideX = -Math.sin(angle) * 2.6;
-  const sideY = Math.cos(angle) * 2.6;
+  const sideX = -Math.sin(angle) * TAIL_HALF;
+  const sideY = Math.cos(angle) * TAIL_HALF;
   ctx.beginPath();
   ctx.moveTo(knotX, knotY);
   ctx.quadraticCurveTo(midX + sideX, midY + sideY, endX + sideX, endY + sideY);
@@ -49,51 +53,116 @@ function drawTail(ctx, fx, tail, knotX, knotY, spread) {
   ctx.fill();
 }
 
+// 進む向きは画面の上。歩くときは足が交互に出て、止まると足を開いて腰を落とす
+function drawFeet(ctx, walking, step) {
+  ctx.fillStyle = SHADE;
+  for (const side of SIDES) {
+    const stride = walking ? Math.sin(step) * side : 0;
+    const x = side * (walking ? 4.5 : 9);
+    const y = (walking ? 14 : 14.5) - stride * 4;
+    ctx.beginPath();
+    ctx.ellipse(x, y, 3.2, 4.4 - Math.max(0, stride), walking ? 0 : side * 0.45, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fill();
+  }
+}
+
+function drawDust(ctx, step) {
+  ctx.fillStyle = SHADE;
+  const alpha = ctx.globalAlpha;
+  for (let i = 0; i < 4; i += 1) {
+    const age = (step / Math.PI + i / 4) % 1;
+    ctx.globalAlpha = alpha * (1 - age) * 0.35;
+    ctx.beginPath();
+    ctx.arc((i % 2 ? 1 : -1) * (5 + age * 4), 17 + age * 12, 1.5 + age * 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = alpha;
+}
+
+function strokeArms(ctx, handX, handY) {
+  ctx.beginPath();
+  for (const side of SIDES) {
+    ctx.moveTo(side * 5.5, -0.5);
+    ctx.quadraticCurveTo((side * 7 + handX) / 2, (2 + handY) / 2, handX, handY);
+  }
+  ctx.stroke();
+}
+
+// 両手で鎖の持ち手を握る。鎖は手の先（GRIP）から伸びる
+function drawArms(ctx, facing, handX, handY) {
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 6.5;
+  strokeArms(ctx, handX, handY);
+  ctx.strokeStyle = WHITE;
+  ctx.lineWidth = 3.5;
+  strokeArms(ctx, handX, handY);
+
+  const gripX = Math.cos(facing) * GRIP;
+  const gripY = Math.sin(facing) * GRIP;
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 5.5;
+  ctx.beginPath();
+  ctx.moveTo(handX, handY);
+  ctx.lineTo(gripX, gripY);
+  ctx.stroke();
+  ctx.strokeStyle = GRIP_WOOD;
+  ctx.lineWidth = 2.6;
+  ctx.stroke();
+  ctx.strokeStyle = INK;
+  ctx.lineWidth = 1.5;
+  ctx.fillStyle = WHITE;
+  ctx.beginPath();
+  ctx.arc(handX, handY, 3.4, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.lineWidth = 2;
+}
+
 export function drawHero(ctx, base, fx, run, look) {
-  const { hero, blade } = run;
+  const { hero, weapon, walking } = run;
   const vanish = fx.defeatAge < 0 ? 0 : Math.min(1, fx.defeatAge / VANISH_TICKS);
   if (vanish === 1) return;
   const facing = run.angle;
-  const tail = facing + Math.PI - Math.min(TAIL_MAX_LAG, blade.spin * TAIL_LAG_PER_SPIN);
-  const awayFromUs = Math.sin(facing) < BACK_TURNED;
   const faceX = Math.cos(facing);
   const faceY = Math.sin(facing);
-  const knotX = -faceX * 6;
-  const knotY = -9;
+  const step = fx.clock * STEP_RATE;
+  const bob = walking ? -Math.abs(Math.cos(step)) * 2.5 : 2;
+  // 踏んばるときは、鉄球と反対へ体を倒して引っぱり合う
+  const leanX = walking ? 0 : -faceX * 2.5;
+  const leanY = walking ? 0 : -faceY * 1.5;
+  const tail = walking
+    ? Math.PI / 2 + Math.sin(step) * 0.3
+    : facing + Math.PI - Math.min(TAIL_MAX_LAG, weapon.spin * TAIL_LAG_PER_SPIN);
 
-  placeAt(ctx, base, hero.x, hero.y + Math.sin(fx.clock * 0.08) * 0.5);
+  placeAt(ctx, base, hero.x, hero.y);
   ctx.globalAlpha = 1 - vanish;
   ctx.lineJoin = 'round';
   ctx.lineCap = 'round';
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2;
+  if (walking) drawDust(ctx, step);
+  drawFeet(ctx, walking, step);
 
-  const drawTails = () => {
-    ctx.fillStyle = look.cloth;
-    drawTail(ctx, fx, tail, knotX, knotY, 1);
-    drawTail(ctx, fx, tail, knotX, knotY, -1);
-  };
-
-  if (!awayFromUs) drawTails();
+  placeAt(ctx, base, hero.x + leanX, hero.y + bob + leanY);
+  const handX = faceX * (GRIP - 6) - leanX;
+  const handY = faceY * (GRIP - 6) - leanY - bob;
+  const armsBehind = faceY < 0;
+  if (armsBehind) drawArms(ctx, facing, handX, handY);
 
   ctx.fillStyle = WHITE;
   ctx.beginPath();
-  ctx.moveTo(-4.5, -3);
-  ctx.quadraticCurveTo(-7, 5, -8.5, 12);
-  ctx.quadraticCurveTo(0, 16, 8.5, 12);
-  ctx.quadraticCurveTo(7, 5, 4.5, -3);
+  ctx.moveTo(-5.5, -3);
+  ctx.quadraticCurveTo(-8, 4, -8, 11);
+  ctx.quadraticCurveTo(0, 14.5, 8, 11);
+  ctx.quadraticCurveTo(8, 4, 5.5, -3);
   ctx.closePath();
   ctx.stroke();
   ctx.fill();
   ctx.fillStyle = SHADE;
-  ctx.beginPath();
-  ctx.moveTo(-8, 10.5);
-  ctx.quadraticCurveTo(0, 14, 8, 10.5);
-  ctx.lineTo(8.5, 12);
-  ctx.quadraticCurveTo(0, 16, -8.5, 12);
-  ctx.fill();
+  ctx.fillRect(-0.8, 0, 1.6, 6);
   ctx.fillStyle = INK;
-  ctx.fillRect(-6, 3.4, 12, 2.2);
+  ctx.fillRect(-7.2, 5.6, 14.4, 2.4);
 
   ctx.fillStyle = WHITE;
   ctx.beginPath();
@@ -103,21 +172,20 @@ export function drawHero(ctx, base, fx, run, look) {
   ctx.strokeStyle = look.cloth;
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(-6.8, -10);
-  ctx.quadraticCurveTo(0, awayFromUs ? -11.5 : -8.5, 6.8, -10);
+  ctx.moveTo(-6.8, -9);
+  ctx.quadraticCurveTo(0, -12.5, 6.8, -9);
   ctx.stroke();
   ctx.strokeStyle = INK;
   ctx.lineWidth = 2;
-  if (awayFromUs) {
-    drawTails();
-  } else {
-    ctx.fillStyle = INK;
-    for (const eye of [-2.6, 2.6]) {
-      ctx.beginPath();
-      ctx.ellipse(faceX * 3 + eye, -5.4 + faceY, 1.2, 1.7, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  }
+  ctx.fillStyle = look.cloth;
+  drawTail(ctx, fx, tail, 0, -10.5, 1);
+  drawTail(ctx, fx, tail, 0, -10.5, -1);
+  ctx.beginPath();
+  ctx.arc(0, -10.5, 1.8, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.fill();
+
+  if (!armsBehind) drawArms(ctx, facing, handX, handY);
 
   if (vanish > 0) {
     ctx.globalCompositeOperation = 'lighter';

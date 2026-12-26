@@ -1,62 +1,120 @@
 import {
-  TICKS_PER_SECOND, FIELD, HERO, STAGES, ENEMY_CAP, TSUBU_RADIUS, BOSS_RADIUS, BOSS_SPEED_RATIO,
-  BOSS_KNOCKBACK_RATIO, SPEED_JITTER, BITE_INTERVAL_TICKS, KNOCKBACK_DECAY, NEXT_GROUP_WHEN_ALIVE_AT_MOST,
-  RUSH_START_TICKS, RUSH_DOUBLE_TICKS, KNOCKBACK_POWER_RATIO, TSUBU_KNOCKBACK_CAP,
+  FIELD, HERO, STAGES, ENEMY_CAP, MONSTER_RADIUS, BOSS_RADIUS, WALL_RADIUS, BITE_INTERVAL_TICKS, KNOCKBACK_DECAY,
+  RUSH_START_TICKS, RUSH_DOUBLE_TICKS, KNOCKBACK_POWER_RATIO, MONSTER_KNOCKBACK_CAP, WEAPON, BURSTS_PER_TICK,
+  BUMP_CELL, BUMP_MIN_SPEED, LAST_STAND_HP_RATIO, LAST_STAND_RADIUS, LAST_STAND_DISTANCE,
+  LAST_STAND_COOLDOWN_TICKS, COMBO_WINDOW_TICKS, COMBO_MAX, WALK_SPEED, HIT_TOP, DESPAWN_Y, SPAWN_Y,
+  ROAD_HALF_WIDTH, DEPTH_GROWTH, WALL_HP_RATIO, WALL_SHARD_RATIO, WALL_BITE_RATIO,
 } from './data.js';
-import { bladeStats } from './meta.js';
+import { weaponStats } from './meta.js';
 import { createRng } from './rng.js';
 
-// かけらの割合は 0.1 と 0.25 の刻みなので、1/20 個を単位にすると整数で足せる
-const SHARD_UNITS = 20;
+// 敵ごとの切り捨てで端数が消えないように細かくする。割合は 0.1 と 0.25 の刻みなので、倒し切った分は整数で足せる
+const SHARD_UNITS = 1000;
 // 小数の誤差で、0 になるはずの HP が残らないようにする
 const toCents = (value) => Math.round(value * 100) / 100;
+const START_ANGLE = -Math.PI / 2;
+const TURN = Math.PI * 2;
+// 最初の群れの高さ。強化 0 の鎖がすぐ届く
+const FIRST_Y = HERO.y - 70;
+const GROUP_SPREAD = 32;
+// 接している判定の、小数の誤差の許容
+const TOUCH_SLACK = 1e-6;
+const GRID_W = Math.floor(FIELD.w / BUMP_CELL) + 1;
+const GRID_H = Math.floor(FIELD.h / BUMP_CELL) + 1;
+
+// 道の先から順に並べる。y は歩き始める前の画面の座標
+function layout(stage, weapon, rng) {
+  const plan = [];
+  const add = (kind, x, depth) => {
+    const scale = 1 + (DEPTH_GROWTH * Math.min(depth, stage.length)) / stage.length;
+    plan.push({ kind, x, y: FIRST_Y - depth, scale, gold: false });
+  };
+  const groups = Math.ceil(stage.enemies / stage.groupSize);
+  let left = stage.enemies;
+  for (let g = 0; g < groups; g++) {
+    const depth = (g * stage.length) / groups;
+    // 道と、左右の脇を順に使う
+    let center = HERO.x;
+    if (g % 3 === 1) center = 30 + rng() * 90;
+    if (g % 3 === 2) center = FIELD.w - 30 - rng() * 90;
+    const spread = center === HERO.x ? ROAD_HALF_WIDTH : GROUP_SPREAD;
+    const size = Math.min(stage.groupSize, left);
+    left -= size;
+    for (let i = 0; i < size; i++) {
+      const x = Math.min(FIELD.w - MONSTER_RADIUS, Math.max(MONSTER_RADIUS, center + (rng() * 2 - 1) * spread));
+      add('monster', x, i === 0 && g === 0 ? 0 : Math.max(0, depth + (rng() * 2 - 1) * GROUP_SPREAD));
+    }
+  }
+  for (let k = 1; k <= stage.walls; k++) add('wall', HERO.x, (k * stage.length) / (stage.walls + 1));
+  if (weapon.goldChance > 0) {
+    for (const item of plan) item.gold = item.kind === 'monster' && rng() < weapon.goldChance;
+  }
+  add('boss', HERO.x, stage.length + 80);
+  return plan.sort((a, b) => b.y - a.y);
+}
 
 export function createRun(stageIndex, levels, seed) {
   const stage = STAGES[stageIndex];
-  const blade = bladeStats(levels);
-  return {
+  const weapon = weaponStats(levels);
+  const rng = createRng(seed);
+  const plan = layout(stage, weapon, rng);
+  const run = {
     stageIndex,
     stage,
-    rng: createRng(seed),
+    rng,
     tick: 0,
-    hero: { x: HERO.x, y: HERO.y, hp: blade.maxHp, maxHp: blade.maxHp },
+    hero: { x: HERO.x, y: HERO.y, hp: weapon.maxHp, maxHp: weapon.maxHp },
     enemies: Array.from({ length: ENEMY_CAP }, () => ({
-      x: 0, y: 0, angle: 0, r: 0, hp: 0, maxHp: 0, kind: 'tsubu', alive: false, speed: 0, vx: 0, vy: 0, biteWait: 0,
+      x: 0, y: 0, angle: 0, seen: null, r: 0, hp: 0, maxHp: 0, kind: 'monster', alive: false, vx: 0, vy: 0, biteWait: 0,
+      scale: 1, paid: 0, gold: false, flying: false,
     })),
-    blade,
-    angle: -Math.PI / 2,
-    queued: 0,
-    groups: 0,
-    unspawned: stage.enemies,
-    nextGroupTick: 0,
+    plan,
+    next: 0,
+    pace: WALK_SPEED,
+    walked: 0,
+    length: HERO.y - BOSS_RADIUS - HERO.r - plan[plan.length - 1].y,
+    walking: false,
+    boss: null,
+    bossSeen: false,
+    weapon,
+    angle: START_ANGLE,
+    waves: 0,
+    combo: 0,
+    comboTick: 0,
+    lastStandLeft: weapon.lastStands,
+    lastStandTick: 0,
+    healed: 0,
+    bursts: { count: 0, x: new Float64Array(BURSTS_PER_TICK), y: new Float64Array(BURSTS_PER_TICK) },
+    grid: { head: new Int16Array(GRID_W * GRID_H), next: new Int16Array(ENEMY_CAP) },
     aliveCount: 0,
-    bossSpawned: false,
     shards: 0,
     earned: 0,
     killed: 0,
-    total: stage.enemies + 1,
+    total: plan.length,
     ended: false,
     won: false,
     events: [],
   };
+  appear(run);
+  return run;
 }
 
 export function step(run) {
-  const { events, stage, hero, blade, enemies } = run;
+  const { events, stage, hero, weapon, enemies } = run;
   events.length = 0;
   if (run.ended) return events;
 
-  const groupDue = run.tick >= run.nextGroupTick || run.aliveCount <= NEXT_GROUP_WHEN_ALIVE_AT_MOST;
-  if (run.queued === 0 && groupDue && run.unspawned > 0) {
-    run.queued = Math.min(Math.floor(stage.groupSize + stage.groupGrowth * run.groups), run.unspawned);
-    run.groups += 1;
-    run.unspawned -= run.queued;
-    run.nextGroupTick = run.tick + stage.groupIntervalTicks;
+  for (const enemy of enemies) {
+    if (!enemy.alive || (enemy.vx === 0 && enemy.vy === 0)) continue;
+    enemy.x = Math.min(FIELD.w, Math.max(0, enemy.x + enemy.vx));
+    enemy.y = Math.max(SPAWN_Y, enemy.y + enemy.vy);
+    enemy.vx *= KNOCKBACK_DECAY;
+    enemy.vy *= KNOCKBACK_DECAY;
   }
-  while (run.queued > 0 && spawn(run, 'tsubu')) run.queued -= 1;
-  if (!run.bossSpawned && run.unspawned === 0 && run.queued === 0 &&
-      (run.tick >= run.nextGroupTick || run.aliveCount <= NEXT_GROUP_WHEN_ALIVE_AT_MOST) && spawn(run, 'boss')) {
-    run.bossSpawned = true;
+  walk(run);
+  appear(run);
+  if (!run.bossSeen && run.boss && run.boss.y + run.boss.r >= 0) {
+    run.bossSeen = true;
     events.push({ type: 'boss' });
   }
 
@@ -64,167 +122,323 @@ export function step(run) {
   let hurt = 0;
   for (const enemy of enemies) {
     if (!enemy.alive) continue;
-    enemy.x += enemy.vx;
-    enemy.y += enemy.vy;
-    keepInField(enemy, hero);
-    enemy.vx *= KNOCKBACK_DECAY;
-    enemy.vy *= KNOCKBACK_DECAY;
     if (enemy.biteWait > 0) enemy.biteWait -= 1;
-    const dx = hero.x - enemy.x;
-    const dy = hero.y - enemy.y;
-    const distance = Math.hypot(dx, dy);
-    const gap = distance - enemy.r - HERO.r;
-    const reach = enemy.speed * rush;
-    if (gap > 0) {
-      const move = Math.min(gap, reach);
-      enemy.x += (dx / distance) * move;
-      enemy.y += (dy / distance) * move;
-    }
-    // 毎 tick 押し戻される敵も噛めるように、進んだ先で触れるかで判定する
-    if (gap <= reach && enemy.biteWait === 0) {
-      enemy.biteWait = BITE_INTERVAL_TICKS;
-      const damage = Math.min(hero.hp, enemy.kind === 'boss' ? stage.bossBite : stage.bite);
-      hero.hp = toCents(hero.hp - damage);
-      hurt += damage;
-    }
+    if (enemy.biteWait > 0 || Math.hypot(enemy.x - hero.x, enemy.y - hero.y) > enemy.r + HERO.r + TOUCH_SLACK) continue;
+    enemy.biteWait = BITE_INTERVAL_TICKS;
+    let bite = enemy.kind === 'boss' ? stage.bossBite : stage.bite;
+    if (enemy.kind === 'wall') bite *= WALL_BITE_RATIO;
+    const damage = Math.min(hero.hp, toCents(bite * weapon.biteRatio * rush));
+    hero.hp = toCents(hero.hp - damage);
+    hurt += damage;
   }
   if (hurt > 0) events.push({ type: 'hurt', damage: hurt });
 
-  if (hero.hp > 0) sweep(run, rush);
+  if (hero.hp > 0) attack(run, rush);
 
   run.tick += 1;
   if (hero.hp === 0 || run.won) {
     run.ended = true;
-    if (!run.won) run.shards = lostRunShards(run);
     events.push({ type: 'end', won: run.won });
   }
   return events;
 }
 
-export function resultOf(run) {
-  return { stage: run.stageIndex, won: run.won, shards: run.shards, killed: run.killed, total: run.total, ticks: run.tick };
-}
-
-const unitsFor = ({ stage, blade }, kind) => Math.round(SHARD_UNITS * (kind === 'boss'
-  ? stage.bossShards * blade.bossShardRatio
-  : stage.shardsPerKill * blade.shardRatio));
-
-// 1 体ごとに切り捨てると削った分が消えるので、足してから切り捨てる。最大の HP は種類ごとに同じ
-function lostRunShards(run) {
-  const tsubu = { lost: 0, maxHp: 1 };
-  const boss = { lost: 0, maxHp: 1 };
-  for (const enemy of run.enemies) {
-    if (!enemy.alive) continue;
-    const sum = enemy.kind === 'boss' ? boss : tsubu;
-    sum.lost += enemy.maxHp - enemy.hp;
-    sum.maxHp = enemy.maxHp;
+// 進む先で最初に触れる所まで歩き、歩いた分だけモンスターを下へ流す
+function walk(run) {
+  const { hero, enemies } = run;
+  let move = run.pace;
+  for (const enemy of enemies) {
+    if (!enemy.alive || enemy.y >= hero.y) continue;
+    const near = enemy.r + HERO.r;
+    const dx = enemy.x - hero.x;
+    if (Math.abs(dx) >= near) continue;
+    const room = hero.y - Math.sqrt(near * near - dx * dx) - enemy.y;
+    if (room < move) move = room > TOUCH_SLACK ? room : 0;
   }
-  let units = run.earned;
-  const [rest, bossRest] = [[tsubu, 'tsubu'], [boss, 'boss']].map(([{ lost, maxHp }, kind]) => {
-    const scaled = lost * unitsFor(run, kind);
-    units += Math.floor(scaled / maxHp);
-    return scaled % maxHp;
-  });
-  // 端数の和が 1 単位に届くかは、割らずに比べる
-  if (rest * boss.maxHp + bossRest * tsubu.maxHp >= tsubu.maxHp * boss.maxHp) units += 1;
-  return Math.floor(units / SHARD_UNITS);
-}
-
-// 向きが変わると刃の通過の数え方がずれるので、主人公との直線の上で端に戻す
-function keepInField(enemy, hero) {
-  const ox = enemy.x - hero.x;
-  const oy = enemy.y - hero.y;
-  const scale = Math.min(
-    1,
-    ox === 0 ? 1 : (ox > 0 ? FIELD.w - hero.x : hero.x) / Math.abs(ox),
-    oy === 0 ? 1 : (oy > 0 ? FIELD.h - hero.y : hero.y) / Math.abs(oy),
-  );
-  if (scale === 1) return;
-  enemy.x = hero.x + ox * scale;
-  enemy.y = hero.y + oy * scale;
-}
-
-// 空きが無ければ false
-function spawn(run, kind) {
-  const enemy = run.enemies.find((e) => !e.alive);
-  if (!enemy) return false;
-  const { stage, rng } = run;
-  const boss = kind === 'boss';
-  if (boss) {
-    enemy.x = FIELD.w / 2;
-    enemy.y = 0;
-  } else {
-    // 四辺を長さに比例して選ぶ
-    const along = rng() * (FIELD.w + FIELD.h) * 2;
-    if (along < FIELD.w * 2) {
-      enemy.x = along % FIELD.w;
-      enemy.y = along < FIELD.w ? 0 : FIELD.h;
-    } else {
-      const side = along - FIELD.w * 2;
-      enemy.x = side < FIELD.h ? 0 : FIELD.w;
-      enemy.y = side % FIELD.h;
+  // 止まっていても、吹っ飛んで下へ出た敵を消すために最後まで通す
+  run.walking = move > 0;
+  run.walked += move;
+  for (const enemy of enemies) {
+    if (!enemy.alive) continue;
+    enemy.y += move;
+    if (enemy.y > DESPAWN_Y) {
+      enemy.alive = false;
+      run.aliveCount -= 1;
     }
   }
-  enemy.angle = Math.atan2(enemy.y - run.hero.y, enemy.x - run.hero.x);
-  enemy.kind = kind;
-  enemy.r = boss ? BOSS_RADIUS : TSUBU_RADIUS;
-  enemy.hp = enemy.maxHp = boss ? stage.bossHp : stage.hp;
-  const jitter = 1 + (rng() * 2 - 1) * SPEED_JITTER;
-  enemy.speed = ((boss ? stage.speed * BOSS_SPEED_RATIO : stage.speed * jitter) / TICKS_PER_SECOND);
-  enemy.vx = enemy.vy = 0;
-  enemy.biteWait = 0;
-  enemy.alive = true;
-  run.aliveCount += 1;
-  return true;
+}
+
+// 見える範囲の上に来たものを、空いている枠に出す
+function appear(run) {
+  const { plan, enemies, stage } = run;
+  let slot = 0;
+  while (run.next < plan.length && plan[run.next].y + run.walked >= SPAWN_Y) {
+    while (slot < enemies.length && enemies[slot].alive) slot += 1;
+    if (slot === enemies.length) return;
+    const item = plan[run.next++];
+    const enemy = enemies[slot];
+    enemy.x = item.x;
+    enemy.y = item.y + run.walked;
+    enemy.kind = item.kind;
+    enemy.scale = item.scale;
+    enemy.gold = item.gold;
+    if (item.kind === 'boss') {
+      enemy.r = BOSS_RADIUS;
+      enemy.hp = stage.bossHp;
+      run.boss = enemy;
+    } else {
+      const wall = item.kind === 'wall';
+      enemy.r = wall ? WALL_RADIUS : MONSTER_RADIUS;
+      enemy.hp = Math.round(stage.hp * item.scale * (wall ? WALL_HP_RATIO : 1));
+    }
+    enemy.maxHp = enemy.hp;
+    enemy.angle = Math.atan2(enemy.y - run.hero.y, enemy.x - run.hero.x);
+    enemy.seen = run.angle - enemy.angle;
+    enemy.vx = enemy.vy = 0;
+    enemy.biteWait = 0;
+    enemy.paid = 0;
+    enemy.flying = false;
+    enemy.alive = true;
+    run.aliveCount += 1;
+  }
+}
+
+export function resultOf(run) {
+  return {
+    stage: run.stageIndex, won: run.won, shards: run.shards, killed: run.killed, total: run.total, ticks: run.tick,
+    progress: run.won ? 1 : Math.min(1, run.walked / run.length),
+  };
+}
+
+// 壊し切ったときの価値（1/SHARD_UNITS 個の単位）
+function unitsFor({ stage, weapon }, { kind, gold, scale }) {
+  if (kind === 'boss') return Math.round(SHARD_UNITS * stage.bossShards * weapon.bossShardRatio);
+  const kindRatio = kind === 'wall' ? WALL_SHARD_RATIO : 1;
+  const value = Math.round(SHARD_UNITS * stage.shardsPerKill * weapon.shardRatio * scale * kindRatio);
+  return gold ? value * weapon.goldMultiplier : value;
+}
+
+// 増えた整数のかけらの数を返す
+function pay(run, units) {
+  run.earned += units;
+  const gained = Math.floor(run.earned / SHARD_UNITS) - run.shards;
+  run.shards += gained;
+  return gained;
+}
+
+function attack(run, rush) {
+  const { weapon } = run;
+  run.healed = 0;
+  run.bursts.count = 0;
+  lastStand(run, rush);
+  sweep(run, rush);
+  if (weapon.waveRatio > 0) wave(run);
+  if (weapon.bumpRatio > 0) bump(run);
+  explode(run);
+  if (run.healed > 0) run.events.push({ type: 'heal', amount: run.healed });
 }
 
 function sweep(run, rush) {
-  const { hero, blade } = run;
-  const spacing = (Math.PI * 2) / blade.count;
+  const { hero, weapon } = run;
+  const spacing = TURN / weapon.count;
   const before = run.angle;
-  run.angle += blade.spin;
-  let healed = 0;
+  run.angle += weapon.spin;
   for (const enemy of run.enemies) {
     if (!enemy.alive) continue;
-    // 前の tick と同じ値どうしで数えるので、境目で二重にも抜けにもならない
-    const passes = Math.floor((run.angle - enemy.angle) / spacing) - Math.floor((before - enemy.angle) / spacing);
-    if (passes === 0) continue;
     const ox = enemy.x - hero.x;
     const oy = enemy.y - hero.y;
+    // 前の角度から近い方へつなげて、±π の境目で飛ばないようにする
+    const turned = Math.atan2(oy, ox) - enemy.angle;
+    enemy.angle += turned - TURN * Math.round(turned / TURN);
+    if (enemy.seen === null) enemy.seen = before - enemy.angle;
+    const phase = run.angle - enemy.angle;
+    // 向きが戻っても同じ通過を数え直さないように、進んだ最大の位置と比べる
+    if (phase <= enemy.seen) continue;
+    const passes = Math.floor(phase / spacing) - Math.floor(enemy.seen / spacing);
+    enemy.seen = phase;
+    if (passes === 0 || enemy.y < HIT_TOP) continue;
     const distance = Math.hypot(ox, oy);
-    if (distance - enemy.r > blade.reach) continue;
+    if (distance - enemy.r > weapon.reach + weapon.ballRadius) continue;
+    // かべとボスは接して止まるので、鎖の長さを伸ばすと弱くならないように鎖でも鉄球の強さにする
+    const ball = enemy.kind !== 'monster' || distance + enemy.r >= weapon.reach - weapon.ballRadius;
     const dx = distance > 0 ? ox / distance : 0;
     const dy = distance > 0 ? oy / distance : -1;
-    for (let i = 0; i < passes && enemy.alive; i++) healed += hit(run, enemy, dx, dy, rush);
+    for (let i = 0; i < passes && enemy.alive; i++) hit(run, enemy, dx, dy, rush, ball);
   }
-  if (healed > 0) run.events.push({ type: 'heal', amount: healed });
 }
 
-// 回復した量を返す
-function hit(run, enemy, dx, dy, rush) {
-  const { events, hero, blade } = run;
-  const boss = enemy.kind === 'boss';
-  const crit = run.rng() < blade.critChance;
-  enemy.hp = Math.max(0, enemy.hp - (crit ? Math.round(blade.power * blade.critMultiplier) : blade.power));
-  const killed = enemy.hp === 0;
-  const event = { type: 'hit', x: enemy.x, y: enemy.y, killed, kind: enemy.kind, dx, dy };
-  if (crit) event.crit = true;
-  events.push(event);
-  if (!killed) {
-    const cap = boss ? BOSS_KNOCKBACK_RATIO : TSUBU_KNOCKBACK_CAP;
-    const weight = Math.min(cap, (KNOCKBACK_POWER_RATIO * blade.power) / enemy.maxHp);
-    const push = (blade.knockback * weight * (1 - KNOCKBACK_DECAY)) / rush;
-    enemy.vx = dx * push;
-    enemy.vy = dy * push;
-    return 0;
+function hit(run, enemy, dx, dy, rush, ball) {
+  const { weapon, rng } = run;
+  const crit = rng() < weapon.critChance;
+  const base = ball ? weapon.power * WEAPON.ballDamage : weapon.power;
+  const amount = crit ? Math.round(base * weapon.critMultiplier) : base;
+  const extra = ball ? { ball: true } : {};
+  if (crit) extra.crit = true;
+  damage(run, enemy, amount, dx, dy, extra);
+  // 段が 0 のときは乱数を進めない
+  if (enemy.alive && weapon.doubleChance > 0 && rng() < weapon.doubleChance) {
+    damage(run, enemy, amount, dx, dy, ball ? { double: true, ball: true } : { double: true });
   }
+  if (!enemy.alive || enemy.kind !== 'monster') return;
+  const weight = Math.min(MONSTER_KNOCKBACK_CAP, (KNOCKBACK_POWER_RATIO * weapon.power) / enemy.maxHp);
+  const push = (weapon.knockback * weight * (1 - KNOCKBACK_DECAY)) / rush;
+  enemy.vx = dx * push;
+  enemy.vy = dy * push;
+  enemy.flying = true;
+}
+
+// 外向きの向き。主人公に重なる敵は上へ
+function outward(run, enemy) {
+  const ox = enemy.x - run.hero.x;
+  const oy = enemy.y - run.hero.y;
+  const distance = Math.hypot(ox, oy);
+  return distance > 0 ? { distance, dx: ox / distance, dy: oy / distance } : { distance, dx: 0, dy: -1 };
+}
+
+function damage(run, enemy, amount, dx, dy, extra) {
+  if (enemy.y < HIT_TOP) return;
+  const { weapon } = run;
+  const dealt = enemy.kind === 'boss' ? Math.round(amount * weapon.bossDamageRatio) : amount;
+  enemy.hp = Math.max(0, enemy.hp - dealt);
+  const finish = enemy.kind === 'monster' && enemy.hp > 0 && enemy.hp <= enemy.maxHp * weapon.finishRatio;
+  if (finish) enemy.hp = 0;
+  const killed = enemy.hp === 0;
+  const event = { type: 'hit', x: enemy.x, y: enemy.y, killed, kind: enemy.kind, dx, dy, gained: 0, ...extra };
+  if (finish) event.finish = true;
+  run.events.push(event);
+  if (killed) {
+    kill(run, enemy, event);
+    return;
+  }
+  const paid = Math.floor((unitsFor(run, enemy) * (enemy.maxHp - enemy.hp)) / enemy.maxHp);
+  event.gained = pay(run, paid - enemy.paid);
+  enemy.paid = paid;
+}
+
+function kill(run, enemy, event) {
+  const { hero, weapon, bursts } = run;
+  const boss = enemy.kind === 'boss';
   enemy.alive = false;
   run.aliveCount -= 1;
   run.killed += 1;
-  run.earned += unitsFor(run, enemy.kind);
-  run.shards = Math.floor(run.earned / SHARD_UNITS);
+  run.combo = run.tick - run.comboTick <= COMBO_WINDOW_TICKS ? run.combo + 1 : 1;
+  run.comboTick = run.tick;
+  let units = unitsFor(run, enemy);
+  if (!boss && weapon.comboRatio > 0) {
+    units = Math.round(units * (1 + (weapon.comboRatio * Math.min(run.combo - 1, COMBO_MAX)) / COMBO_MAX));
+    if (run.combo > 1) event.combo = run.combo;
+  }
+  if (enemy.gold) event.gold = true;
+  event.gained = pay(run, units - enemy.paid);
   if (boss) run.won = true;
-  const amount = Math.min(blade.healPerKill, hero.maxHp - hero.hp);
+  else if (weapon.burstChance > 0 && bursts.count < BURSTS_PER_TICK && run.rng() < weapon.burstChance) {
+    bursts.x[bursts.count] = enemy.x;
+    bursts.y[bursts.count] = enemy.y;
+    bursts.count += 1;
+  }
+  if (enemy.kind === 'wall') run.events.push({ type: 'wall', x: enemy.x, y: enemy.y, r: enemy.r });
+  const amount = Math.min(weapon.healPerKill, hero.maxHp - hero.hp);
   hero.hp = toCents(hero.hp + amount);
-  return amount;
+  run.healed += amount;
+}
+
+const share = (run, ratio) => Math.max(1, Math.round(run.weapon.power * ratio));
+
+// 鉄球が 1 回転するごとに 1 回
+function wave(run) {
+  const turns = Math.floor((run.angle - START_ANGLE) / (Math.PI * 2));
+  if (turns === run.waves) return;
+  run.waves = turns;
+  const radius = run.weapon.reach + run.weapon.ballRadius + run.weapon.waveRange;
+  const amount = share(run, run.weapon.waveRatio);
+  run.events.push({ type: 'wave', radius });
+  for (const enemy of run.enemies) {
+    if (!enemy.alive) continue;
+    const { distance, dx, dy } = outward(run, enemy);
+    if (distance - enemy.r <= radius) damage(run, enemy, amount, dx, dy, { by: 'wave' });
+  }
+}
+
+const cellOf = (value, size) => Math.min(size - 1, Math.max(0, Math.floor(value / BUMP_CELL)));
+
+// 総当たりを避けるため、升目に分けて近くの敵だけを調べる。1 回吹っ飛ぶごとに当たるのは 1 体
+function bump(run) {
+  const { enemies, grid: { head, next } } = run;
+  const amount = share(run, run.weapon.bumpRatio);
+  head.fill(-1);
+  for (let i = 0; i < enemies.length; i++) {
+    const enemy = enemies[i];
+    if (!enemy.alive || enemy.y < HIT_TOP) continue;
+    const cell = cellOf(enemy.y, GRID_H) * GRID_W + cellOf(enemy.x, GRID_W);
+    next[i] = head[cell];
+    head[cell] = i;
+  }
+  for (const enemy of enemies) {
+    if (!enemy.alive || !enemy.flying) continue;
+    if (Math.hypot(enemy.vx, enemy.vy) < BUMP_MIN_SPEED) {
+      enemy.flying = false;
+      continue;
+    }
+    const other = touching(run, enemy);
+    if (!other) continue;
+    enemy.flying = false;
+    run.events.push({ type: 'bump', x: other.x, y: other.y });
+    const { dx, dy } = outward(run, other);
+    damage(run, other, amount, dx, dy, { by: 'bump' });
+  }
+}
+
+function touching(run, enemy) {
+  const { enemies, grid: { head, next } } = run;
+  const cx = cellOf(enemy.x, GRID_W);
+  const cy = cellOf(enemy.y, GRID_H);
+  for (let y = Math.max(0, cy - 1); y <= Math.min(GRID_H - 1, cy + 1); y++) {
+    for (let x = Math.max(0, cx - 1); x <= Math.min(GRID_W - 1, cx + 1); x++) {
+      for (let i = head[y * GRID_W + x]; i >= 0; i = next[i]) {
+        const other = enemies[i];
+        if (other === enemy || !other.alive) continue;
+        const near = enemy.r + other.r;
+        if ((other.x - enemy.x) ** 2 + (other.y - enemy.y) ** 2 <= near * near) return other;
+      }
+    }
+  }
+  return null;
+}
+
+// 弾けて倒れた敵も列に足されるので、count は処理の途中で増える
+function explode(run) {
+  const { bursts, weapon } = run;
+  const radius = weapon.burstRadius;
+  const amount = share(run, WEAPON.burstDamage);
+  for (let k = 0; k < bursts.count; k++) {
+    const x = bursts.x[k];
+    const y = bursts.y[k];
+    run.events.push({ type: 'burst', x, y, radius });
+    for (const enemy of run.enemies) {
+      if (!enemy.alive) continue;
+      const near = radius + enemy.r;
+      if ((enemy.x - x) ** 2 + (enemy.y - y) ** 2 > near * near) continue;
+      const { dx, dy } = outward(run, enemy);
+      damage(run, enemy, amount, dx, dy, { by: 'burst' });
+    }
+  }
+}
+
+function lastStand(run, rush) {
+  const { hero, weapon } = run;
+  if (run.lastStandLeft === 0 || run.tick < run.lastStandTick || hero.hp > hero.maxHp * LAST_STAND_HP_RATIO) return;
+  run.lastStandLeft -= 1;
+  run.lastStandTick = run.tick + LAST_STAND_COOLDOWN_TICKS;
+  run.events.push({ type: 'lastStand', radius: LAST_STAND_RADIUS, left: run.lastStandLeft });
+  for (const enemy of run.enemies) {
+    if (!enemy.alive) continue;
+    const { distance, dx, dy } = outward(run, enemy);
+    if (distance - enemy.r > LAST_STAND_RADIUS) continue;
+    damage(run, enemy, weapon.power, dx, dy, { by: 'lastStand' });
+    if (enemy.kind !== 'monster') continue;
+    const push = (LAST_STAND_DISTANCE * (1 - KNOCKBACK_DECAY)) / rush;
+    enemy.vx = dx * push;
+    enemy.vy = dy * push;
+    enemy.flying = true;
+  }
 }

@@ -1,3 +1,4 @@
+import { HERO, WALL_RADIUS } from '../sim/data.js';
 import { POP_TICKS } from './effects.js';
 import { formatCount } from './format.js';
 
@@ -7,10 +8,17 @@ const LOW_HP = 0.35;
 export function createHud(root) {
   const stage = root.querySelector('#hud-stage');
   const hp = root.querySelector('#hud-hp i');
-  const foes = root.querySelector('#hud-foes i');
+  const road = root.querySelector('#hud-road');
+  const roadFill = road.querySelector(':scope > i');
+  const marks = root.querySelector('#hud-marks');
+  const bossBar = root.querySelector('#hud-boss');
+  const bossFill = bossBar.querySelector('i');
+  const bossName = bossBar.querySelector('b');
   const wallet = root.querySelector('#hud-shards');
   const count = root.querySelector('#hud-shard-count');
-  const shown = { stage: null, hp: null, foes: null, shards: null, pop: null };
+  const shown = { plan: null, stage: null, hp: null, road: null, passed: null, boss: null, bossHp: null, shards: null, pop: null };
+  let walls = [];
+  let current = null;
 
   const change = (key, value, apply) => {
     if (shown[key] === value) return;
@@ -22,7 +30,28 @@ export function createHud(root) {
     hp.style.transform = `scaleX(${value})`;
     hp.classList.toggle('low', value <= LOW_HP);
   };
-  const applyFoes = (value) => { foes.style.transform = `scaleX(${value})`; };
+  const applyRoad = (value) => { roadFill.style.transform = `scaleX(${value})`; };
+  // かべの印は、主人公がそのかべの前に着くときの進み具合に置く
+  const applyPlan = (plan) => {
+    const run = current;
+    walls = plan.filter((item) => item.kind === 'wall').map((item) => {
+      const at = (HERO.y - WALL_RADIUS - HERO.r - item.y) / run.length;
+      const mark = document.createElement('i');
+      mark.style.left = `${at * 100}%`;
+      return { at, mark };
+    });
+    const goal = document.createElement('i');
+    goal.className = 'goal';
+    marks.replaceChildren(...walls.map(({ mark }) => mark), goal);
+    bossName.textContent = `おお${run.stage.monster}`;
+    shown.passed = null;
+  };
+  const applyPassed = (count) => walls.forEach(({ mark }, i) => mark.classList.toggle('passed', i < count));
+  const applyBoss = (value) => {
+    road.hidden = value;
+    bossBar.hidden = !value;
+  };
+  const applyBossHp = (value) => { bossFill.style.transform = `scaleX(${value})`; };
   const applyShards = (value) => {
     count.textContent = formatCount(value);
     count.setAttribute('aria-label', value);
@@ -31,12 +60,19 @@ export function createHud(root) {
 
   return {
     gem: root.querySelector('.gem'),
-    // 飛んでいる途中のかけらは、着くまで数字に足さない
     show(run, fx, shardsBefore) {
+      current = run;
+      change('plan', run.plan, applyPlan);
       change('stage', run.stage.name, applyStage);
       change('hp', run.hero.hp / run.hero.maxHp, applyHp);
-      change('foes', (run.total - run.killed) / run.total, applyFoes);
-      change('shards', shardsBefore + run.shards - fx.shardsInFlight, applyShards);
+      const progress = Math.min(1, run.walked / run.length);
+      change('road', progress, applyRoad);
+      // 印を過ぎた扱いにするのは、かべを壊して先へ進んでから
+      change('passed', walls.filter(({ at }) => progress > at + 0.01).length, applyPassed);
+      const fighting = run.bossSeen && !run.won;
+      change('boss', fighting, applyBoss);
+      if (fighting) change('bossHp', run.boss.hp / run.boss.maxHp, applyBossHp);
+      change('shards', shardsBefore + Math.floor(fx.shownShards), applyShards);
       change('pop', fx.popTicks, applyPop);
     },
   };
