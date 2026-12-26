@@ -3,7 +3,7 @@ import {
   RUSH_START_TICKS, RUSH_DOUBLE_TICKS, KNOCKBACK_POWER_RATIO, MONSTER_KNOCKBACK_CAP, WEAPON, BURSTS_PER_TICK,
   BUMP_CELL, BUMP_MIN_SPEED, LAST_STAND_HP_RATIO, LAST_STAND_RADIUS, LAST_STAND_DISTANCE,
   LAST_STAND_COOLDOWN_TICKS, COMBO_WINDOW_TICKS, COMBO_MAX, WALK_SPEED, HIT_TOP, DESPAWN_Y, SPAWN_Y,
-  ROAD_HALF_WIDTH, DEPTH_GROWTH, WALL_HP_RATIO, WALL_SHARD_RATIO, WALL_BITE_RATIO,
+  ROAD_HALF_WIDTH, DASH_MARGIN, DASH_SPEED_RATIO, DEPTH_GROWTH, WALL_HP_RATIO, WALL_SHARD_RATIO, WALL_BITE_RATIO,
 } from './data.js';
 import { weaponStats } from './meta.js';
 import { createRng } from './rng.js';
@@ -74,6 +74,7 @@ export function createRun(stageIndex, levels, seed) {
     walked: 0,
     length: HERO.y - BOSS_RADIUS - HERO.r - plan[plan.length - 1].y,
     walking: false,
+    dashing: false,
     boss: null,
     bossSeen: false,
     weapon,
@@ -84,6 +85,7 @@ export function createRun(stageIndex, levels, seed) {
     lastStandLeft: weapon.lastStands,
     lastStandTick: 0,
     healed: 0,
+    bigHealed: 0,
     bursts: { count: 0, x: new Float64Array(BURSTS_PER_TICK), y: new Float64Array(BURSTS_PER_TICK) },
     grid: { head: new Int16Array(GRID_W * GRID_H), next: new Int16Array(ENEMY_CAP) },
     aliveCount: 0,
@@ -146,7 +148,8 @@ export function step(run) {
 // 進む先で最初に触れる所まで歩き、歩いた分だけモンスターを下へ流す
 function walk(run) {
   const { hero, enemies } = run;
-  let move = run.pace;
+  const dashing = !enemyNear(run);
+  let move = dashing ? run.pace * DASH_SPEED_RATIO : run.pace;
   for (const enemy of enemies) {
     if (!enemy.alive || enemy.y >= hero.y) continue;
     const near = enemy.r + HERO.r;
@@ -157,6 +160,7 @@ function walk(run) {
   }
   // 止まっていても、吹っ飛んで下へ出た敵を消すために最後まで通す
   run.walking = move > 0;
+  run.dashing = dashing && run.walking;
   run.walked += move;
   for (const enemy of enemies) {
     if (!enemy.alive) continue;
@@ -166,6 +170,11 @@ function walk(run) {
       run.aliveCount -= 1;
     }
   }
+}
+
+function enemyNear({ hero, weapon, enemies }) {
+  const range = weapon.reach + weapon.ballRadius + DASH_MARGIN;
+  return enemies.some((e) => e.alive && Math.hypot(e.x - hero.x, e.y - hero.y) - e.r <= range);
 }
 
 // 見える範囲の上に来たものを、空いている枠に出す
@@ -213,8 +222,10 @@ export function resultOf(run) {
 // 壊し切ったときの価値（1/SHARD_UNITS 個の単位）
 function unitsFor({ stage, weapon }, { kind, gold, scale }) {
   if (kind === 'boss') return Math.round(SHARD_UNITS * stage.bossShards * weapon.bossShardRatio);
-  const kindRatio = kind === 'wall' ? WALL_SHARD_RATIO : 1;
-  const value = Math.round(SHARD_UNITS * stage.shardsPerKill * weapon.shardRatio * scale * kindRatio);
+  const wall = kind === 'wall';
+  // かべは前のステージほど壊し切れるので、ボスと同じ割合にすると前のステージのほうが稼げる
+  const ratio = weapon.shardRatio + (wall ? (weapon.bossShardRatio - 1) * WEAPON.wallTreasureShare : 0);
+  const value = Math.round(SHARD_UNITS * stage.shardsPerKill * ratio * scale * (wall ? WALL_SHARD_RATIO : 1));
   return gold ? value * weapon.goldMultiplier : value;
 }
 
@@ -298,7 +309,10 @@ function outward(run, enemy) {
 function damage(run, enemy, amount, dx, dy, extra) {
   if (enemy.y < HIT_TOP) return;
   const { weapon } = run;
-  const dealt = enemy.kind === 'boss' ? Math.round(amount * weapon.bossDamageRatio) : amount;
+  let ratio = enemy.kind === 'monster' ? 1 : weapon.bigDamageRatio;
+  if (enemy.kind === 'boss') ratio *= weapon.bossDamageRatio;
+  const dealt = Math.round(amount * ratio);
+  if (enemy.kind !== 'monster') healByBigHit(run);
   enemy.hp = Math.max(0, enemy.hp - dealt);
   const finish = enemy.kind === 'monster' && enemy.hp > 0 && enemy.hp <= enemy.maxHp * weapon.finishRatio;
   if (finish) enemy.hp = 0;
@@ -339,6 +353,17 @@ function kill(run, enemy, event) {
   if (enemy.kind === 'wall') run.events.push({ type: 'wall', x: enemy.x, y: enemy.y, r: enemy.r });
   const amount = Math.min(weapon.healPerKill, hero.maxHp - hero.hp);
   hero.hp = toCents(hero.hp + amount);
+  run.healed += amount;
+}
+
+// かべ・ボスの前で止まっている間も回復する。上限が無いと耐え続けられる
+function healByBigHit(run) {
+  const { hero, weapon } = run;
+  const room = hero.maxHp * WEAPON.bigHitHealCap - run.bigHealed;
+  const amount = Math.max(0, Math.min(weapon.healPerKill * WEAPON.bigHitHealRatio, hero.maxHp - hero.hp, room));
+  if (amount === 0) return;
+  hero.hp = toCents(hero.hp + amount);
+  run.bigHealed += amount;
   run.healed += amount;
 }
 

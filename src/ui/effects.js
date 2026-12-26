@@ -17,7 +17,7 @@ export const CRACKS = 11;
 export const CRACK_POINTS = 6;
 export const FINALE_CENTER = { x: FIELD.w / 2, y: 250 };
 // 一掃の段：直近 1 秒に倒した数がこれ以上で 1・2・3 段目
-export const SWEEP_TIERS = [10, 25, 50];
+export const SWEEP_TIERS = [10, 21, 33];
 export const TIER_BURST_TICKS = 40;
 const BOSS_CRACKS_AT = [0.75, 0.5, 0.25];
 export const crackStage = (rest) => BOSS_CRACKS_AT.filter((at) => rest <= at).length;
