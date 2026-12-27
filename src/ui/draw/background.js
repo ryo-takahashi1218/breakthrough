@@ -34,6 +34,59 @@ const THEMES = [
 const CRYSTALS = ['#6fd0ff', '#a08aff', '#ff8ae0'];
 const CANDIES = ['#ff6f9f', '#ffd76a', '#7ae0c0'];
 
+// 「裏」の場所は、同じ景色の色相を周ごとにこの角度だけ回し、空に欠けた月を浮かべる
+const ROUND_TURNS = [140, 220, 300, 70];
+const MOONS = [[0.8, 0.2, 46], [0.16, 0.34, 26], [0.72, 0.42, 17]];
+
+// 明るさを保ったまま色相を回す。色は #rrggbb か rgba(...) で渡る
+function turnHue(color, degrees) {
+  const hex = color[0] === '#';
+  const [r, g, b, alpha = 1] = hex ? [1, 3, 5].map((at) => parseInt(color.slice(at, at + 2), 16)) : color.match(/[\d.]+/g).map(Number);
+  const c = Math.cos((degrees * Math.PI) / 180);
+  const s = Math.sin((degrees * Math.PI) / 180);
+  const mixed = [
+    r * (0.213 + c * 0.787 - s * 0.213) + g * (0.715 - c * 0.715 - s * 0.715) + b * (0.072 - c * 0.072 + s * 0.928),
+    r * (0.213 - c * 0.213 + s * 0.143) + g * (0.715 + c * 0.285 + s * 0.14) + b * (0.072 - c * 0.072 - s * 0.283),
+    r * (0.213 - c * 0.213 - s * 0.787) + g * (0.715 - c * 0.715 + s * 0.715) + b * (0.072 + c * 0.928 + s * 0.072),
+  ].map((value) => Math.max(0, Math.min(255, Math.round(value))));
+  return `rgba(${mixed.join(',')},${alpha})`;
+}
+
+// この ctx で使う単色とグラデーションの色を、すべて turn で回す
+function tintContext(ctx, turn) {
+  if (!turn) return ctx;
+  const proto = Object.getPrototypeOf(ctx);
+  for (const name of ['fillStyle', 'strokeStyle']) {
+    const { get, set } = Object.getOwnPropertyDescriptor(proto, name);
+    Object.defineProperty(ctx, name, {
+      get() { return get.call(this); },
+      set(value) { set.call(this, typeof value === 'string' ? turnHue(value, turn) : value); },
+    });
+  }
+  for (const name of ['createLinearGradient', 'createRadialGradient']) {
+    ctx[name] = (...at) => {
+      const gradient = proto[name].apply(ctx, at);
+      const add = gradient.addColorStop.bind(gradient);
+      gradient.addColorStop = (stop, color) => add(stop, turnHue(color, turn));
+      return gradient;
+    };
+  }
+  return ctx;
+}
+
+function paintMoon(ctx, x, y, r, light) {
+  glow(ctx, x, y, r * 2.4, light, 0.3);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(0.5);
+  ctx.fillStyle = withAlpha(light, 0.62);
+  ctx.beginPath();
+  ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2);
+  ctx.ellipse(0, 0, r * 0.45, r, 0, Math.PI / 2, -Math.PI / 2, true);
+  ctx.fill();
+  ctx.restore();
+}
+
 const DECOS = {
   cloud(ctx, theme, rng) {
     const s = 0.8 + rng() * 0.9;
@@ -447,15 +500,16 @@ function paintFar(ctx, left, right) {
   }
 }
 
-function createLayer(width, height) {
+function createLayer(width, height, turn) {
   const image = document.createElement('canvas');
   image.width = width;
   image.height = height;
-  return { image, ctx: image.getContext('2d') };
+  return { image, ctx: tintContext(image.getContext('2d'), turn) };
 }
 
 // 揺れで端が見えないように、上下左右に SHAKE_MARGIN だけ広く描いておく
-export function paintBackground(view, scene) {
+export function paintBackground(view, scene, round = 0) {
+  const turn = round > 0 ? ROUND_TURNS[(round - 1) % ROUND_TURNS.length] : 0;
   const margin = Math.ceil(SHAKE_MARGIN * view.k);
   const width = view.canvas.width + margin * 2;
   const height = view.canvas.height + margin * 2;
@@ -465,7 +519,7 @@ export function paintBackground(view, scene) {
   const right = left + width / view.k;
   const top = -originY / view.k;
 
-  const base = createLayer(width, height);
+  const base = createLayer(width, height, turn);
   const [skyTop, skyBottom] = STAGE_SKIES[scene];
   const sky = base.ctx.createLinearGradient(0, 0, 0, height);
   sky.addColorStop(0, skyTop);
@@ -474,19 +528,23 @@ export function paintBackground(view, scene) {
   base.ctx.fillRect(0, 0, width, height);
 
   // 道の先を空の色に沈ませる幕と、主人公の足元の明かり。流れない
-  const veil = createLayer(width, height);
+  const veil = createLayer(width, height, turn);
   veil.ctx.setTransform(view.k, 0, 0, view.k, originX, originY);
   const haze = veil.ctx.createLinearGradient(0, top, 0, top + 300);
   haze.addColorStop(0, withAlpha(skyTop, 0.85));
   haze.addColorStop(1, withAlpha(skyTop, 0));
   veil.ctx.fillStyle = haze;
   veil.ctx.fillRect(left, top, right - left, 300);
+  const reach = height / view.k;
+  for (const [x, y, r] of MOONS.slice(0, round)) {
+    paintMoon(veil.ctx, left + (right - left) * x, top + reach * y, (r * reach) / 700, THEMES[scene].light);
+  }
   glow(veil.ctx, HERO.x, HERO.y, 230, '#5a6cff', 0.2);
 
   // 画素の端数でつなぎ目に筋が出ないように、タイルの高さは整数にする
   const tileHeight = Math.round(PERIOD * view.k);
   const tile = (paint) => {
-    const layer = createLayer(width, tileHeight);
+    const layer = createLayer(width, tileHeight, turn);
     layer.ctx.setTransform(view.k, 0, 0, tileHeight / PERIOD, originX, 0);
     paint(layer.ctx, left, right);
     return layer.image;

@@ -160,7 +160,7 @@ export function createScene(view) {
       const back = backScale(cameraOf(run));
       const originX = view.originX + HERO.x * (view.k / view.pixelRatio) * (1 - back);
       const originY = view.originY + HERO.y * (view.k / view.pixelRatio) * (1 - back);
-      background = paintBackground({ ...view, k: view.k * back, originX, originY }, run.stage.scene);
+      background = paintBackground({ ...view, k: view.k * back, originX, originY }, run.stage.scene, run.stage.round);
       hurtEdge = paintHurtEdge(view);
       prepareGlows(BURST_COLOR);
       prepareSkills3();

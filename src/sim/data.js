@@ -104,14 +104,15 @@ export const PLACES = ['雲の上', '水晶の谷', '海の底', '歯車の都',
 const PLACE_STAGES = REBIRTH_STEP;
 
 // scene は背景の番号（モンスター 8 種の道、星の城、PLACES の順）。
-// lord は、場所の最後のステージで待つ主の番号（星の城、PLACES の順）で、いなければ null
+// lord は、場所の最後のステージで待つ主の番号（星の城、PLACES の順）で、いなければ null。
+// round は PLACES を何周したか（1 からが「裏」）
 function placeOf(index) {
   const far = index - REBIRTH_STAGE - 1;
-  if (far < 0) return index === REBIRTH_STAGE ? { place: '星の城', scene: REBIRTH_STAGE, lord: 0 } : { scene: index, lord: null };
+  if (far < 0) return index === REBIRTH_STAGE ? { place: '星の城', scene: REBIRTH_STAGE, lord: 0, round: 0 } : { scene: index, lord: null, round: 0 };
   const at = Math.floor(far / PLACE_STAGES);
   const round = Math.floor(at / PLACES.length);
   const lord = far % PLACE_STAGES === PLACE_STAGES - 1 ? 1 + (at % PLACES.length) : null;
-  return { lord, place: `${'裏・'.repeat(Math.min(1, round))}${PLACES[at % PLACES.length]}`, scene: REBIRTH_STAGE + 1 + (at % PLACES.length) };
+  return { lord, round, place: `${'裏・'.repeat(Math.min(1, round))}${PLACES[at % PLACES.length]}`, scene: REBIRTH_STAGE + 1 + (at % PLACES.length) };
 }
 
 // tint は、同じモンスターが何周目か。場所の 1・3・5 番目のステージには、その場所のモンスターが出る
