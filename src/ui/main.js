@@ -62,6 +62,8 @@ let chosen = null;
 let opened = false;
 let gift = false;
 let newUnit = null;
+// 前の挑戦の場所。変わったら、名前を出す
+let lastPlace;
 let hadFirst = false;
 let firstClear = false;
 // 続けて駆け抜けたステージの数と、その間のかけら
@@ -132,6 +134,9 @@ function startAttempt() {
   passGuide(0);
   showScreen('run');
   if (!dash.count) byId('bulk-toast').hidden = true;
+  const { place } = attempt.run.stage;
+  if (place && place !== lastPlace && !dash.count) toast(place);
+  lastPlace = place;
   fitScreen();
 }
 

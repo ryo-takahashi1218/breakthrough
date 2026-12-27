@@ -61,8 +61,6 @@ export function drawFoe(canvas, { kind, stage, rest }) {
   if (crack) drawMonster(ctx, { wall: crack }, 'wall');
 }
 
-// 星の城の背景は、モンスター 8 種の分の次に置いてある
-const CASTLE_THEME = 8;
 const artOf = (stage) => (monsterArt[`${stage.monsterIndex} ${rimOf(stage)}`] ??= createMonsterSprites(stage.monsterIndex, rimOf(stage), stage.castle));
 
 // 前の並びがほぼそのまま使えるので、挿入ソートが速い
@@ -162,8 +160,7 @@ export function createScene(view) {
       const back = backScale(cameraOf(run));
       const originX = view.originX + HERO.x * (view.k / view.pixelRatio) * (1 - back);
       const originY = view.originY + HERO.y * (view.k / view.pixelRatio) * (1 - back);
-      const theme = run.stage.castle ? CASTLE_THEME : run.stage.monsterIndex;
-      background = paintBackground({ ...view, k: view.k * back, originX, originY }, theme);
+      background = paintBackground({ ...view, k: view.k * back, originX, originY }, run.stage.scene);
       hurtEdge = paintHurtEdge(view);
       prepareGlows(BURST_COLOR);
       prepareSkills3();

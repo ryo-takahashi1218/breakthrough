@@ -97,6 +97,19 @@ export const STAGE_CURVE = {
 
 const MONSTERS = ['こだま', 'トゲきのこ', 'ランタンムシ', 'いわガニ', 'ツボのぞき', 'はりカブト', 'かまどん', 'ほしクイ'];
 
+// 星の城の先の場所。PLACE_STAGES ごとに変わる（転生できるようになる区切りと同じ）
+export const PLACES = ['雲の上', '水晶の谷', '海の底', '歯車の都', '氷の原', 'お菓子の森', '千の鳥居', '光の庭'];
+const PLACE_STAGES = REBIRTH_STEP;
+
+// scene は背景の番号（モンスター 8 種の道、星の城、PLACES の順）
+function placeOf(index) {
+  const far = index - REBIRTH_STAGE - 1;
+  if (far < 0) return index === REBIRTH_STAGE ? { place: '星の城', scene: REBIRTH_STAGE } : { scene: index };
+  const at = Math.floor(far / PLACE_STAGES);
+  const round = Math.floor(at / PLACES.length);
+  return { place: `${'裏・'.repeat(Math.min(1, round))}${PLACES[at % PLACES.length]}`, scene: REBIRTH_STAGE + 1 + (at % PLACES.length) };
+}
+
 // n は、星の城を 1 とした番号
 function lateExponent(n) {
   if (n <= 0) return 0;
@@ -131,7 +144,8 @@ export function stageAt(index) {
   return {
     index,
     name: `ステージ ${index + 1}`,
-    ...(castle ? { place: '星の城', castle } : {}),
+    ...placeOf(index),
+    castle,
     monster: MONSTERS[index % MONSTERS.length],
     monsterIndex: index % MONSTERS.length,
     tint: Math.floor(index / MONSTERS.length),

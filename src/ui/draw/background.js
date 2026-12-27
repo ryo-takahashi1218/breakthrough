@@ -21,9 +21,135 @@ const THEMES = [
   { ground: '#2e111a', patch: '#66222a', road: '#4a2e36', tuft: '#8a4a48', post: '#6a5058', light: '#ff7a50', deco: [['ember', 26], ['rock', 12]], paved: true },
   { ground: '#141430', patch: '#34346a', road: '#363658', tuft: '#7880b0', post: '#8088b0', light: '#e8ecff', deco: [['star', 34], ['rock', 8]] },
   { ground: '#231d46', patch: '#4a3a86', road: '#5a5480', tuft: '#9c90d8', post: '#c9b56a', light: '#ffe38a', deco: [['tower', 14], ['banner', 10], ['star', 20]], paved: true },
+  { ground: '#2c4672', patch: '#7f9fd0', road: '#5d74a4', tuft: '#a9c2ea', post: '#93a8d0', light: '#fff2c0', deco: [['cloud', 34]] },
+  { ground: '#141a44', patch: '#3450a0', road: '#3a4478', tuft: '#6f8fe0', post: '#6a7ac0', light: '#a8e8ff', deco: [['crystal', 34]] },
+  { ground: '#062a36', patch: '#0f6070', road: '#2a5560', tuft: '#3fa890', post: '#5a8078', light: '#8affea', deco: [['coral', 26], ['bubble', 30]] },
+  { ground: '#2a1d12', patch: '#6a4a24', road: '#5a4630', tuft: '#8a6a3c', post: '#b08040', light: '#ffc060', deco: [['gear', 26]], paved: true },
+  { ground: '#1e3a52', patch: '#6aa0c4', road: '#5a7c98', tuft: '#a8d4ec', post: '#8ab0c8', light: '#e8fbff', deco: [['ice', 26], ['snow', 26]] },
+  { ground: '#421a3c', patch: '#8a3a70', road: '#6a4038', tuft: '#c870a8', post: '#d8a0b8', light: '#ffd0e8', deco: [['candy', 22], ['drop', 26]] },
+  { ground: '#2a1010', patch: '#5a2418', road: '#544a48', tuft: '#8a4a30', post: '#a03828', light: '#ffb060', deco: [['torii', 18], ['leaf', 30]], paved: true },
+  { ground: '#2e2a10', patch: '#8a7a30', road: '#6a6440', tuft: '#d0c060', post: '#c8b870', light: '#fff6b0', deco: [['lily', 26], ['star', 26]] },
 ];
 
+const CRYSTALS = ['#6fd0ff', '#a08aff', '#ff8ae0'];
+const CANDIES = ['#ff6f9f', '#ffd76a', '#7ae0c0'];
+
 const DECOS = {
+  cloud(ctx, theme, rng) {
+    const s = 0.8 + rng() * 0.9;
+    ctx.scale(s, s);
+    ellipse(ctx, 1, 6, 17, 4, withAlpha('#0a1a3a', 0.35));
+    for (const [x, y, r] of [[-9, 1, 7], [0, -3, 9], [9, 1, 7], [0, 3, 10]]) ellipse(ctx, x, y, r, r * 0.7, '#9fb6de');
+    for (const [x, y, r] of [[-8, -1, 5], [0, -6, 6.5], [8, -1, 5]]) ellipse(ctx, x, y, r, r * 0.6, withAlpha('#f2f7ff', 0.55));
+  },
+  crystal(ctx, theme, rng) {
+    const color = CRYSTALS[Math.floor(rng() * CRYSTALS.length)];
+    const s = 0.7 + rng() * 0.8;
+    ctx.scale(s, s);
+    glow(ctx, 0, -4, 24, color, 0.3);
+    ellipse(ctx, 0, 8, 12, 4, withAlpha('#000000', 0.35));
+    for (const [x, h, lean] of [[-6, 12, -4], [6, 14, 4], [0, 24, 0]]) {
+      polygon(ctx, [x - 4, 8, x - 4 + lean, 8 - h, x + lean, 3 - h, x + 4 + lean, 8 - h, x + 4, 8], color, 0.75);
+      polygon(ctx, [x - 4, 8, x - 4 + lean, 8 - h, x + lean, 3 - h, x, 8], '#ffffff', 0.3);
+    }
+  },
+  coral(ctx, theme, rng) {
+    ctx.strokeStyle = rng() < 0.5 ? '#c85a78' : '#c88a50';
+    ctx.lineWidth = 3;
+    for (const points of [[0, 8, 0, -12], [0, 0, -8, -8, -8, -14], [0, -3, 8, -9, 8, -16], [-8, -8, -13, -11]]) line(ctx, points);
+  },
+  bubble(ctx, theme, rng) {
+    for (let i = 0; i < 3; i += 1) {
+      const [x, y, r] = [rng() * 20 - 10, rng() * 24 - 12, 1.5 + rng() * 3.5];
+      ellipse(ctx, x, y, r, r, withAlpha('#a8fff0', 0.22));
+      ellipse(ctx, x - r * 0.3, y - r * 0.3, r * 0.3, r * 0.3, withAlpha('#ffffff', 0.7));
+    }
+  },
+  gear(ctx, theme, rng) {
+    const r = 8 + rng() * 9;
+    ctx.rotate(rng() * TAU);
+    ctx.fillStyle = rng() < 0.5 ? '#8a6434' : '#6c5848';
+    for (let i = 0; i < 8; i += 1) {
+      ctx.rotate(TAU / 8);
+      ctx.fillRect(-r * 0.18, -r * 1.2, r * 0.36, r * 0.5);
+    }
+    dot(ctx, 0, 0, r);
+    ellipse(ctx, 0, 0, r * 0.68, r * 0.68, withAlpha('#ffd890', 0.18));
+    ellipse(ctx, 0, 0, r * 0.32, r * 0.32, '#1c120a');
+  },
+  ice(ctx, theme, rng) {
+    const s = 0.8 + rng() * 0.8;
+    ctx.scale(s, s);
+    ellipse(ctx, 1, 8, 14, 4, withAlpha('#04182a', 0.35));
+    polygon(ctx, [-13, 8, -8, -6, -2, 0, 2, -16, 8, -3, 13, 8], '#86bcdc');
+    polygon(ctx, [-8, -6, -2, 0, -4, 8, -10, 8], '#e4f6ff', 0.6);
+    polygon(ctx, [2, -16, 8, -3, 5, 8, 0, 8], '#e4f6ff', 0.45);
+  },
+  snow(ctx, theme, rng) {
+    ctx.strokeStyle = withAlpha('#f0fbff', 0.6);
+    ctx.lineWidth = 1.3;
+    const r = 4 + rng() * 4;
+    for (let i = 0; i < 3; i += 1) {
+      ctx.rotate(TAU / 6);
+      line(ctx, [-r, 0, r, 0]);
+    }
+  },
+  candy(ctx, theme, rng) {
+    const color = CANDIES[Math.floor(rng() * CANDIES.length)];
+    ellipse(ctx, 1, 13, 6, 2.5, withAlpha('#000000', 0.35));
+    ctx.strokeStyle = '#ecd8d0';
+    ctx.lineWidth = 2.4;
+    line(ctx, [0, 13, 0, -4]);
+    ellipse(ctx, 0, -9, 9, 9, color);
+    ctx.strokeStyle = withAlpha('#ffffff', 0.75);
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    for (let i = 0; i <= 26; i += 1) ctx.lineTo(Math.cos(i * 0.5) * i * 0.3, Math.sin(i * 0.5) * i * 0.3 - 9);
+    ctx.stroke();
+  },
+  drop(ctx, theme, rng) {
+    ctx.rotate(rng() * TAU);
+    const color = CANDIES[Math.floor(rng() * CANDIES.length)];
+    polygon(ctx, [-4, 0, -9, -4, -9, 4], color, 0.7);
+    polygon(ctx, [4, 0, 9, -4, 9, 4], color, 0.7);
+    ellipse(ctx, 0, 0, 4.5, 3.8, color);
+    ellipse(ctx, -1.2, -1.2, 1.4, 1, withAlpha('#ffffff', 0.7));
+  },
+  torii(ctx, theme, rng) {
+    const s = 0.9 + rng() * 0.5;
+    ctx.scale(s, s);
+    ellipse(ctx, 0, 14, 16, 3, withAlpha('#000000', 0.35));
+    ctx.fillStyle = '#c0402c';
+    ctx.fillRect(-10, -8, 3.4, 22);
+    ctx.fillRect(6.6, -8, 3.4, 22);
+    ctx.fillRect(-12, -4, 24, 2.8);
+    polygon(ctx, [-16, -13, -12, -10, 12, -10, 16, -13, 14, -7.5, -14, -7.5], '#d8503a');
+    polygon(ctx, [-17, -15, -12, -12, 12, -12, 17, -15, 16, -12, 12, -10, -12, -10, -16, -12], '#2a1a1c');
+  },
+  leaf(ctx, theme, rng) {
+    for (let i = 0; i < 3; i += 1) {
+      const [x, y, turn] = [rng() * 24 - 12, rng() * 20 - 10, rng() * TAU];
+      ctx.fillStyle = withAlpha(rng() < 0.5 ? '#ff8a3c' : '#e04a30', 0.7);
+      ctx.beginPath();
+      ctx.ellipse(x, y, 3.4, 1.6, turn, 0, TAU);
+      ctx.fill();
+    }
+  },
+  lily(ctx, theme, rng) {
+    const s = 0.8 + rng() * 0.7;
+    ctx.scale(s, s);
+    glow(ctx, 0, -6, 20, theme.light, 0.3);
+    ctx.strokeStyle = '#8a9a48';
+    ctx.lineWidth = 1.8;
+    line(ctx, [0, 10, 0, -4]);
+    for (const turn of [-1.1, -0.55, 0, 0.55, 1.1]) {
+      ctx.fillStyle = withAlpha('#fff4c0', 0.8);
+      ctx.beginPath();
+      ctx.ellipse(Math.sin(turn) * 6, -4 - Math.cos(turn) * 6, 2.2, 6, turn, 0, TAU);
+      ctx.fill();
+    }
+    ellipse(ctx, 0, -4, 2.2, 2.2, '#ffb84a');
+  },
   tower(ctx, theme, rng) {
     const h = 20 + rng() * 14;
     ellipse(ctx, 1, 8, 13, 5, withAlpha('#000000', 0.35));
@@ -269,9 +395,9 @@ function paintPosts(ctx, theme) {
   }
 }
 
-function paintGround(ctx, stageIndex, left, right) {
-  const theme = THEMES[stageIndex];
-  const rng = createRng(SCENERY_SEED + stageIndex);
+function paintGround(ctx, scene, left, right) {
+  const theme = THEMES[scene];
+  const rng = createRng(SCENERY_SEED + scene);
   const width = right - left;
   ctx.lineCap = 'round';
   ctx.fillStyle = withAlpha(theme.ground, 0.55);
@@ -329,7 +455,7 @@ function createLayer(width, height) {
 }
 
 // 揺れで端が見えないように、上下左右に SHAKE_MARGIN だけ広く描いておく
-export function paintBackground(view, stageIndex) {
+export function paintBackground(view, scene) {
   const margin = Math.ceil(SHAKE_MARGIN * view.k);
   const width = view.canvas.width + margin * 2;
   const height = view.canvas.height + margin * 2;
@@ -340,7 +466,7 @@ export function paintBackground(view, stageIndex) {
   const top = -originY / view.k;
 
   const base = createLayer(width, height);
-  const [skyTop, skyBottom] = STAGE_SKIES[stageIndex];
+  const [skyTop, skyBottom] = STAGE_SKIES[scene];
   const sky = base.ctx.createLinearGradient(0, 0, 0, height);
   sky.addColorStop(0, skyTop);
   sky.addColorStop(1, skyBottom);
@@ -366,7 +492,7 @@ export function paintBackground(view, stageIndex) {
     return layer.image;
   };
   const far = tile(paintFar);
-  const near = tile((ctx) => paintGround(ctx, stageIndex, left, right));
+  const near = tile((ctx) => paintGround(ctx, scene, left, right));
 
   const scroll = (ctx, image, distance, x, y) => {
     let at = (originY + distance * view.k) % tileHeight;
