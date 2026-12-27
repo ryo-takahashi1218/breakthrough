@@ -25,6 +25,8 @@ const GUIDE_TICKS = 4 * TICKS_PER_SECOND;
 const PREVIEW_SCALE = 0.48;
 const AUTO_RETRY_TICKS = 3 * TICKS_PER_SECOND;
 // 開くのに要る転生の回数
+// 挑戦の速さと、開く転生の回数
+const SPEEDS = { 2: 4, 3: 8 };
 const AUTO = { dash: 1, buy: 2, retry: 3 };
 const NO_DASH = { count: 0, shards: 0 };
 const params = new URLSearchParams(location.search);
@@ -136,6 +138,7 @@ function startAttempt() {
   guide.hidden = guideTicks === 0;
   passGuide(0);
   showScreen('run');
+  showSpeed();
   if (!dash.count) byId('bulk-toast').hidden = true;
   const { place } = attempt.run.stage;
   if (place && place !== lastPlace && !dash.count) toast(place);
@@ -343,6 +346,23 @@ function switchSound() {
   showSound();
 }
 
+const fastest = () => Math.max(1, ...Object.keys(SPEEDS).map(Number).filter((times) => game.save.rebirths >= SPEEDS[times]));
+const runSpeed = () => Math.min(fastest(), settings.flag('speed-3') ? 3 : settings.flag('speed-2') ? 2 : 1);
+
+function showSpeed() {
+  const button = byId('speed-button');
+  button.hidden = fastest() === 1;
+  button.textContent = runSpeed() === 1 ? '▶ 速さ 1' : `▶▶ 速さ ${runSpeed()}`;
+  button.classList.toggle('fast', runSpeed() > 1);
+}
+
+function switchSpeed() {
+  const next = runSpeed() >= fastest() ? 1 : runSpeed() + 1;
+  for (const times of Object.keys(SPEEDS)) settings.setFlag(`speed-${times}`, Number(times) === next);
+  showSpeed();
+}
+
+byId('speed-button').addEventListener('click', switchSpeed);
 const rebirthScreen = createRebirth(doRebirth);
 const feats = createFeats(byId('feats-button'));
 showSound();
@@ -394,7 +414,7 @@ startLoop(speed, (ticks) => {
   if (game.screen !== 'run') return;
   passGuide(ticks);
   let over = false;
-  for (let i = 0; i < ticks && !over; i += 1) {
+  for (let i = 0; i < ticks * runSpeed() && !over; i += 1) {
     over = attempt.showTick(attempt.run.ended && settled && dashing());
     if (attempt.run.ended) settleAttempt();
   }

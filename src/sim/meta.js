@@ -246,7 +246,7 @@ function bonusOf(rebirths) {
 // 転生したあとの戻り道で、強化の画面を挟まずに次へ進むか。一番先のステージの前では止まり、強化を選べるようにする
 export const canDash = (save, { won, ticks }) => save.rebirths > 0 && won && ticks <= DASH_TICKS && save.stage < save.best;
 
-const FEATURES = { 1: ['星の城', '駆け抜け'], 2: ['自動でまとめ買い'], 3: ['自動でもう一度'] };
+const FEATURES = { 1: ['星の城', '駆け抜け'], 2: ['自動でまとめ買い'], 3: ['自動でもう一度'], 4: ['2 倍速'], 8: ['3 倍速'] };
 
 // 今転生したらどうなるか。gains は転生したあとの倍率
 export function rebirthInfo(save) {
