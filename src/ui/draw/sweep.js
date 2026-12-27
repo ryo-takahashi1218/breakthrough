@@ -1,6 +1,7 @@
 import { TIER_BURST_TICKS } from '../effects.js';
 import { BLADE_CYAN, GOLD } from '../palette.js';
 import { placeAt } from './base.js';
+import { scaleOf } from './camera.js';
 
 const TINT_ALPHA = 0.13;
 const TINT_BURST_ALPHA = 0.2;
@@ -37,7 +38,7 @@ export function drawSweepGround(ctx, base, fx, run) {
   const glow = fx.tierGlow[1];
   if (glow <= 0 || run.ended) return;
   const { hero, weapon } = run;
-  const radius = Math.max(RING_MIN, Math.min(RING_MAX, weapon.reach + weapon.ballRadius));
+  const radius = Math.max(RING_MIN, Math.min(RING_MAX / scaleOf(run), weapon.reach + weapon.ballRadius));
   const burst = burstOf(fx, 2);
   placeAt(ctx, base, hero.x, hero.y);
   ctx.globalCompositeOperation = 'lighter';

@@ -1,12 +1,12 @@
 import { isValidSave, newSave, upgradeOldSave } from '../sim/meta.js';
 
-const SAVE_KEY = 'breakthrough-save-v3';
+const SAVE_KEY = 'breakthrough-save-v4';
 // 版を戻せるように、古いキーは残す
-const OLD_KEY = 'breakthrough-save-v1';
+const OLD_KEYS = ['breakthrough-save-v3', 'breakthrough-save-v1'];
 
 // refunded は、強化を持っていた version 1 の保存データを変換したとき
 export function loadSave() {
-  for (const key of [SAVE_KEY, OLD_KEY]) {
+  for (const key of [SAVE_KEY, ...OLD_KEYS]) {
     try {
       const stored = JSON.parse(localStorage.getItem(key));
       if (isValidSave(stored)) {
@@ -30,8 +30,7 @@ export function storeSave(save) {
 
 export function eraseSave() {
   try {
-    localStorage.removeItem(SAVE_KEY);
-    localStorage.removeItem(OLD_KEY);
+    for (const key of [SAVE_KEY, ...OLD_KEYS]) localStorage.removeItem(key);
   } catch {
     // 保存の禁止でも最初からにできる
   }

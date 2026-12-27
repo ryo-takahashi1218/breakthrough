@@ -12,11 +12,12 @@ const DRIFT = 0.4;
 // 強化の今の見た目で鉄球が回り続ける見本。モンスターを出さないので run は step せず、角度と道のりだけ進める。
 // scale は段が上がって大きくなるのが分かるように固定する（フィールドの 1 単位あたりの CSS px）
 export function createPreview(canvas, scale) {
-  const view = { canvas, ctx: canvas.getContext('2d', { alpha: false }), scale, k: scale, originX: 0, originY: 0, pixelRatio: 1 };
+  const view = { canvas, fixed: true, ctx: canvas.getContext('2d', { alpha: false }), scale, k: scale, originX: 0, originY: 0, pixelRatio: 1 };
   const scene = createScene(view);
   let run = null;
   let effects = null;
   let look = null;
+  let rebirths = 0;
   let ready = false;
 
   function fit() {
@@ -29,8 +30,11 @@ export function createPreview(canvas, scale) {
     view.originY = height / 2 - run.hero.y * scale;
     canvas.width = Math.round(width * view.pixelRatio);
     canvas.height = Math.round(height * view.pixelRatio);
-    scene.prepare(run.stageIndex);
+    scene.prepare(run);
   }
+
+  // 段に上限が無いので、見本の枠に収まる大きさで止める
+  const fitted = (weapon) => ({ ...weapon, reach: Math.min(weapon.reach, 88), ballRadius: Math.min(weapon.ballRadius, 30) });
 
   function draw(calm) {
     if (ready) scene.draw(effects, run, look, calm);
@@ -39,17 +43,20 @@ export function createPreview(canvas, scale) {
   return {
     fit,
     draw,
-    show(stageIndex, levels, calm) {
-      run = createRun(stageIndex, levels, SEED);
+    show(stageIndex, save, calm) {
+      const { levels } = save;
+      rebirths = save.rebirths;
+      run = createRun(stageIndex, levels, SEED, rebirths);
       for (const enemy of run.enemies) enemy.alive = false;
       run.walking = true;
+      run.weapon = fitted(run.weapon);
       effects = createEffects(SEED, { x: 0, y: 0 });
       look = weaponLook(levels);
       fit();
       draw(calm);
     },
     upgrade(levels, calm) {
-      run.weapon = weaponStats(levels);
+      run.weapon = fitted(weaponStats(levels, rebirths));
       look = weaponLook(levels);
       celebrate(effects, run.hero.x, run.hero.y);
       draw(calm);

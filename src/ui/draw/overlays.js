@@ -5,6 +5,7 @@ import {
 } from '../effects.js';
 import { BLADE_CYAN, BLADE_LIGHT, GOLD, INK } from '../palette.js';
 import { placeAt } from './base.js';
+import { toScreen } from './camera.js';
 
 const FONT_FAMILY = '"Hiragino Sans", "Noto Sans JP", system-ui, sans-serif';
 const BANNER_FONT = `900 30px ${FONT_FAMILY}`;
@@ -42,10 +43,10 @@ export function drawShockwaves(ctx, base, finale) {
   ctx.globalAlpha = 1;
 }
 
-export function drawBreakText(ctx, base, fx) {
+export function drawBreakText(ctx, base, fx, s) {
   if (fx.breakAge < 0) return;
   const t = Math.min(1, fx.breakAge / 8);
-  const y = Math.min(BREAK_MAX_Y, Math.max(BREAK_MIN_Y, fx.breakY));
+  const y = Math.min(BREAK_MAX_Y, Math.max(BREAK_MIN_Y, toScreen(s, 0, fx.breakY).y));
   placeAt(ctx, base, FIELD.w / 2, y, -0.06, 1 + (1 - t) ** 2 * 1.2);
   ctx.globalAlpha = Math.min(1, t * 2, (BREAK_TICKS - fx.breakAge) / 8);
   ctx.font = BREAK_FONT;

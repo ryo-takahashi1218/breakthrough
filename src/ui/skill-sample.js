@@ -1,11 +1,11 @@
-import { HERO } from '../sim/data.js';
+import { HERO, stageAt } from '../sim/data.js';
 import { placeAt } from './draw/base.js';
 import { createMonsterSprites, drawMonster } from './draw/monsters.js';
 import {
   drawBurst, drawChainHit, drawChargeBlow, drawGoldAura, drawLastStand, drawLightning, drawStomp, drawWave,
 } from './draw/skills.js';
 import { weaponLook } from './draw/weapon.js';
-import { STAGE_RIMS } from './palette.js';
+import { rimOf } from './palette.js';
 import { BURST_COLOR } from './skill-effects.js';
 
 const W = 108;
@@ -58,7 +58,8 @@ export function createSample(canvas, id, stage) {
   canvas.height = H * ratio;
   const ctx = canvas.getContext('2d');
   const base = { k: ratio, x: 0, y: 0 };
-  const art = createMonsterSprites(stage, STAGE_RIMS[stage]);
+  const foe = stageAt(stage);
+  const art = createMonsterSprites(foe.monsterIndex, rimOf(foe));
   const look = weaponLook({ power: 2 });
   const { loop, still, foes, draw } = SAMPLES[id];
   let clock = still;

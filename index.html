@@ -33,6 +33,7 @@
     <canvas id="field" data-testid="field"></canvas>
     <header id="hud" data-testid="hud">
       <span id="hud-stage"></span>
+      <span id="hud-rate" data-testid="hud-rate"></span>
       <div id="hud-hp" class="meter"><i></i><b>HP</b></div>
       <div id="hud-shards"><span class="gem"></span><span id="hud-shard-count">0</span></div>
       <div id="hud-road" data-testid="hud-road" class="meter"><i></i><span id="hud-marks"></span><b>道のり</b></div>
@@ -58,22 +59,57 @@
         <span id="result-earned-row">手に入れたかけら <span id="result-earned" data-testid="result-earned"></span></span>
         <span>持っているかけら <span id="result-shards" data-testid="result-shards"></span></span>
       </p>
+      <p id="rebirth-status" data-testid="rebirth-status"></p>
     </div>
     <canvas id="preview" data-testid="preview" aria-hidden="true"></canvas>
     <p id="result-guide" data-testid="result-guide" hidden></p>
-    <p id="buyable" data-testid="buyable"></p>
+    <div id="tabs" data-testid="tabs" role="tablist" aria-label="強化の組"></div>
+    <div id="toolbar">
+      <div id="buy-mode" role="group" aria-label="1 回のタップで買う段">
+        <button type="button" data-mode="one" aria-pressed="true">1 段</button>
+        <button type="button" data-mode="max" aria-pressed="false">買えるだけ</button>
+      </div>
+      <span id="collected" data-testid="collected"></span>
+      <button type="button" id="bulk-button" data-testid="bulk">まとめて買う</button>
+    </div>
     <div id="upgrades" data-testid="upgrades"></div>
+    <div id="autos" hidden>
+      <label id="auto-buy-label"><input type="checkbox" id="auto-buy">自動でまとめ買い</label>
+      <label id="auto-retry-label"><input type="checkbox" id="auto-retry">自動でもう一度</label>
+    </div>
+    <p id="auto-count" data-testid="auto-count" hidden></p>
     <div id="stage-picker" data-testid="stage-picker" role="group" aria-label="ステージを選ぶ" hidden></div>
-    <button type="button" id="retry-button" data-testid="retry">もう一度</button>
+    <div id="actions">
+      <button type="button" id="retry-button" data-testid="retry">もう一度</button>
+      <button type="button" id="rebirth-button" data-testid="rebirth" hidden>転生する</button>
+    </div>
+    <p id="bulk-toast" data-testid="bulk-toast" hidden></p>
   </section>
 
   <section id="ending-screen" data-testid="ending" class="screen" hidden>
-    <h2>ぜんぶ突破！</h2>
+    <h2>この先は<br>無限に続く</h2>
     <p id="ending-summary"></p>
     <canvas id="ending-preview" aria-hidden="true"></canvas>
-    <button type="button" id="rampage-button" data-testid="rampage">最後のステージで暴れる</button>
+    <button type="button" id="ending-rebirth" data-testid="ending-rebirth">転生する</button>
     <button type="button" id="choose-stage-button" data-testid="choose-stage">ステージを選んで遊ぶ</button>
-    <button type="button" id="restart-button">はじめから遊ぶ</button>
   </section>
+
+  <div id="rebirth-dialog" data-testid="rebirth-dialog" role="dialog" aria-label="転生の確認" hidden>
+    <div>
+      <h2>転生する？</h2>
+      <div id="rebirth-lists">
+        <section><h3>消えるもの</h3><ul id="rebirth-lose"></ul></section>
+        <section><h3>残るもの</h3><ul id="rebirth-keep"></ul></section>
+        <section><h3>もらえるもの</h3><ul id="rebirth-get"></ul></section>
+        <section><h3>新しく開くもの</h3><ul id="rebirth-open"></ul></section>
+      </div>
+      <button type="button" id="rebirth-confirm">転生する</button>
+      <button type="button" id="rebirth-cancel">やめる</button>
+    </div>
+  </div>
+  <div id="rebirth-flash" data-testid="rebirth-flash" hidden>
+    <p id="rebirth-flash-count"></p>
+    <ul id="rebirth-flash-gains"></ul>
+  </div>
 </body>
 </html>

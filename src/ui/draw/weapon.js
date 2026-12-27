@@ -1,14 +1,20 @@
-import { UPGRADES, WEAPON } from '../../sim/data.js';
+import { WEAPON } from '../../sim/data.js';
 import { BLADE_CYAN, BLADE_LIGHT, GOLD, INK } from '../palette.js';
 import { sprites } from '../sprites.js';
 import { placeAt, stamp } from './base.js';
+import { heroScale, scaleOf, shownWeapon } from './camera.js';
 import { burstOf } from './sweep.js';
+import { drawBeams, drawDisc, speedTier } from './whirl.js';
 
 // 鎖を握る手の位置（主人公の中心から）
 export const GRIP = 15;
 
 const TURN = Math.PI * 2;
-const MAX_POWER = UPGRADES.find(({ id }) => id === 'power').maxLevel;
+// 威力の段は上限が無いので、色はこの段で金に届いて止まる
+export const FULL_POWER = 12;
+const GHOSTS = 4;
+// 長い鎖でも円盤の縁が画面に見える半径（画面の論理 px）
+const DISC_REACH = 172;
 const CLOTH_GOLD_POWER = 0.5;
 
 // 鉄の色：冷たい鉄 → 赤熱 → 金
@@ -223,9 +229,10 @@ function paintBar(ctx, { mid, light }) {
 const looks = new Map();
 
 export function weaponLook(levels) {
-  let look = looks.get(levels.power);
+  const key = Math.min(levels.power, FULL_POWER);
+  let look = looks.get(key);
   if (look) return look;
-  const power = levels.power / MAX_POWER;
+  const power = Math.min(1, levels.power / FULL_POWER);
   const heat = heatAt(power);
   const square = (half, draw) => paint(half * 2, half * 2, draw);
   look = {
@@ -238,7 +245,7 @@ export function weaponLook(levels) {
     ring: paint(LINK_W, LINK_H, (ctx) => paintRing(ctx, heat)),
     bar: paint(LINK_W, LINK_H, (ctx) => paintBar(ctx, heat)),
   };
-  looks.set(levels.power, look);
+  looks.set(key, look);
   return look;
 }
 
@@ -262,7 +269,7 @@ function fillBand(ctx, from, to, fromOuter, fromInner, toOuter, toInner) {
 }
 
 // ctx は鉄球の向きに回してあるので、尾は角度 0 から負の向きへ伸びる
-function drawTrail(ctx, span, reach, radius, look, strength) {
+function drawTrail(ctx, span, reach, radius, look, strength, grip) {
   ctx.fillStyle = look.glow;
   for (let i = 0; i < TRAIL_SLICES; i += 1) {
     const near = 1 - i / TRAIL_SLICES;
@@ -277,15 +284,15 @@ function drawTrail(ctx, span, reach, radius, look, strength) {
     fillBand(ctx, from, to, reach + thin * 0.35, reach - thin * 0.35, reach + wide * 0.35, reach - wide * 0.35);
   }
   const end = reach - radius;
-  if (end <= GRIP) return;
+  if (end <= grip) return;
   for (let i = 0; i < FAN_SLICES; i += 1) {
     ctx.globalAlpha = FAN_ALPHA * (1 - i / FAN_SLICES) * strength;
-    fillBand(ctx, (-span * 0.6 * (i + 1)) / FAN_SLICES, (-span * 0.6 * i) / FAN_SLICES, end, GRIP, end, GRIP);
+    fillBand(ctx, (-span * 0.6 * (i + 1)) / FAN_SLICES, (-span * 0.6 * i) / FAN_SLICES, end, grip, end, grip);
   }
 }
 
-function drawEmbers(ctx, base, fx, run, look, angle, span, ball) {
-  const { hero, weapon } = run;
+function drawEmbers(ctx, base, fx, run, weapon, look, angle, span, ball) {
+  const { hero } = run;
   const amount = Math.round((EMBERS * (look.power - EMBER_FROM)) / (1 - EMBER_FROM));
   const { reach, ballRadius } = weapon;
   for (let j = 0; j < amount; j += 1) {
@@ -300,10 +307,10 @@ function drawEmbers(ctx, base, fx, run, look, angle, span, ball) {
 }
 
 // 鎖は回転の後ろへ反る。当たりは直線なので、ずれは鉄球の半径の半分まで
-function drawChain(ctx, base, run, look, angle) {
-  const { hero, weapon } = run;
-  const { reach, ballRadius, spin } = weapon;
-  const length = reach - ballRadius * 0.9 - GRIP;
+function drawChain(ctx, base, run, weapon, look, angle) {
+  const { hero } = run;
+  const { reach, ballRadius, spin, grip } = weapon;
+  const length = reach - ballRadius * 0.9 - grip;
   if (length <= 0) return;
   const wanted = Math.min(18, Math.max(9, 6 + ballRadius * 0.45));
   const links = Math.max(2, Math.min(MAX_LINKS, Math.round(length / wanted)));
@@ -315,7 +322,7 @@ function drawChain(ctx, base, run, look, angle) {
   const sin = Math.sin(angle);
   for (let i = 0; i < links; i += 1) {
     const t = (i + 0.5) / links;
-    const along = GRIP + length * t;
+    const along = grip + length * t;
     const back = -sag * Math.sin(Math.PI * t);
     const slope = (-sag * Math.PI * Math.cos(Math.PI * t)) / length;
     placeAt(ctx, base, hero.x + cos * along - sin * back, hero.y + sin * along + cos * back, angle + Math.atan(slope),
@@ -324,46 +331,69 @@ function drawChain(ctx, base, run, look, angle) {
   }
 }
 
-function drawBall(ctx, base, run, look, angle) {
-  const { hero, weapon } = run;
+function drawBall(ctx, base, run, weapon, look, angle, alpha = 1) {
+  const { hero } = run;
   const { reach, ballRadius } = weapon;
   const x = hero.x + Math.cos(angle) * reach;
   const y = hero.y + Math.sin(angle) * reach;
   const scale = ballRadius / BALL_UNIT;
   // 下に落ちる影で、重く浮いている感じを出す
   placeAt(ctx, base, x + ballRadius * 0.25, y + ballRadius * 0.45, 0, scale * 1.08);
-  ctx.globalAlpha = 0.4;
+  ctx.globalAlpha = 0.4 * alpha;
   ctx.fillStyle = INK;
   circle(ctx, 0, 0, BALL_UNIT);
   ctx.fill();
-  ctx.globalAlpha = 0.55 + look.power * 0.25;
+  ctx.globalAlpha = (0.55 + look.power * 0.25) * alpha;
   ctx.globalCompositeOperation = 'lighter';
   placeAt(ctx, base, x, y, 0, scale);
   ctx.drawImage(look.halo, -look.halo.width / 2, -look.halo.height / 2);
   ctx.globalCompositeOperation = 'source-over';
-  ctx.globalAlpha = 1;
+  ctx.globalAlpha = alpha;
   placeAt(ctx, base, x, y, angle, scale);
   ctx.drawImage(look.spikes, -look.spikes.width / 2, -look.spikes.height / 2);
   placeAt(ctx, base, x, y, 0, scale);
   ctx.drawImage(look.body, -look.body.width / 2, -look.body.height / 2);
+  ctx.globalAlpha = 1;
+}
+
+// 描く大きさに置き換えた武器。grip は、大きく描いた主人公の手の位置
+function drawnWeapon(run, s) {
+  const { reach, ball, offScreen } = shownWeapon(run, s);
+  return { ...run.weapon, reach, ballRadius: ball, offScreen, grip: (GRIP * heroScale(s)) / s };
+}
+
+// 主人公を隠さないように、円盤と画面をなぎ払う光は主人公より先に描く
+export function drawWhirl(ctx, base, fx, run, look, calm) {
+  if (fx.defeatAge >= 0) return;
+  const s = scaleOf(run);
+  const weapon = drawnWeapon(run, s);
+  const tier = speedTier(weapon.spin);
+  const rainbow = tier === 3 && !calm;
+  if (weapon.offScreen) drawBeams(ctx, base, fx.clock, weapon.count * 2, 900 / s, look.glow, rainbow, calm);
+  if (tier >= 2) drawDisc(ctx, base, fx.clock, Math.min(weapon.reach + weapon.ballRadius, DISC_REACH / s), rainbow ? 'rainbow' : look.glow);
 }
 
 export function drawWeapon(ctx, base, fx, run, look) {
   if (fx.defeatAge >= 0) return;
-  const { hero, weapon, angle } = run;
-  const { count, reach, ballRadius, visual } = weapon;
+  const { hero, angle } = run;
+  const weapon = drawnWeapon(run, scaleOf(run));
+  const { count, reach, ballRadius, visual, grip, spin } = weapon;
+  // 円盤に見える速さでは、鎖と鉄球を 1 本ずつ描かない
+  if (speedTier(spin) >= 2) return;
+  const fast = speedTier(spin) === 1;
   const spacing = TURN / count;
   // 一掃の 1 段目は、尾が伸びて明るくなる
   const sweep = fx.tierGlow[0];
   const burst = burstOf(fx, 1);
-  const span = Math.min(spacing, (TRAIL_BASE + TRAIL_PER_AFTERIMAGE * visual.afterimages) * (1 + sweep * 0.5 + burst * 0.5));
+  const span = fast ? spacing
+    : Math.min(spacing, (TRAIL_BASE + TRAIL_PER_AFTERIMAGE * visual.afterimages) * (1 + sweep * 0.5 + burst * 0.5));
   // 大きい鉄球ほど尾の面積が増えるので薄くする
-  const strength = (1 - DIM_PER_BALL * (count - 1)) * Math.min(1, 1 - (ballRadius - WEAPON.ballRadius) * 0.008);
+  const strength = Math.max(0.3, (1 - DIM_PER_BALL * (count - 1)) * Math.min(1, 1 - (ballRadius - WEAPON.ballRadius) * 0.008));
 
   ctx.globalCompositeOperation = 'lighter';
   for (let k = 0; k < count; k += 1) {
     placeAt(ctx, base, hero.x, hero.y, angle + k * spacing);
-    drawTrail(ctx, span, reach, ballRadius, look, strength * (1 + sweep * 0.45 + burst * 0.6));
+    drawTrail(ctx, span, reach, ballRadius, look, strength * (1 + sweep * 0.45 + burst * 0.6), grip);
     if (sweep <= 0) continue;
     ctx.strokeStyle = BLADE_LIGHT;
     ctx.lineCap = 'round';
@@ -377,10 +407,18 @@ export function drawWeapon(ctx, base, fx, run, look) {
   }
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
-  for (let k = 0; k < count; k += 1) drawChain(ctx, base, run, look, angle + k * spacing);
-  for (let k = 0; k < count; k += 1) drawBall(ctx, base, run, look, angle + k * spacing);
+  for (let k = 0; k < count; k += 1) drawChain(ctx, base, run, weapon, look, angle + k * spacing);
+  for (let k = 0; k < count; k += 1) {
+    if (fast) {
+      const gap = Math.min(spin * 0.7, spacing / (GHOSTS + 1));
+      for (let ghost = GHOSTS; ghost > 0; ghost -= 1) {
+        drawBall(ctx, base, run, weapon, look, angle + k * spacing - ghost * gap, 0.5 * (1 - ghost / (GHOSTS + 1)));
+      }
+    }
+    drawBall(ctx, base, run, weapon, look, angle + k * spacing);
+  }
   ctx.globalCompositeOperation = 'lighter';
-  for (let k = 0; k < count; k += 1) drawEmbers(ctx, base, fx, run, look, angle + k * spacing, span, k);
+  for (let k = 0; k < count; k += 1) drawEmbers(ctx, base, fx, run, weapon, look, angle + k * spacing, span, k);
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
 }

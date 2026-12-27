@@ -20,9 +20,27 @@ const THEMES = [
   { ground: '#132c1e', patch: '#2f5c30', road: '#43483a', tuft: '#86b85a', post: '#66704a', light: '#d0ff90', deco: [['needle', 46]] },
   { ground: '#2e111a', patch: '#66222a', road: '#4a2e36', tuft: '#8a4a48', post: '#6a5058', light: '#ff7a50', deco: [['ember', 26], ['rock', 12]], paved: true },
   { ground: '#141430', patch: '#34346a', road: '#363658', tuft: '#7880b0', post: '#8088b0', light: '#e8ecff', deco: [['star', 34], ['rock', 8]] },
+  { ground: '#231d46', patch: '#4a3a86', road: '#5a5480', tuft: '#9c90d8', post: '#c9b56a', light: '#ffe38a', deco: [['tower', 14], ['banner', 10], ['star', 20]], paved: true },
 ];
 
 const DECOS = {
+  tower(ctx, theme, rng) {
+    const h = 20 + rng() * 14;
+    ellipse(ctx, 1, 8, 13, 5, withAlpha('#000000', 0.35));
+    polygon(ctx, [-8, 8, -8, 8 - h, 8, 8 - h, 8, 8], '#4b4670');
+    polygon(ctx, [-10, 8 - h, -10, 2 - h, -5, 2 - h, -5, 5 - h, -2, 5 - h, -2, 2 - h, 3, 2 - h, 3, 5 - h, 6, 5 - h, 6, 2 - h, 10, 2 - h, 10, 8 - h], '#6a639a');
+    polygon(ctx, [-2.5, 8, -2.5, 2, 0, -1, 2.5, 2, 2.5, 8], '#171430');
+    glow(ctx, 0, 12 - h, 9, '#ffe38a', 0.55);
+    ctx.fillStyle = '#ffe38a';
+    ctx.fillRect(-1.5, 10 - h, 3, 4);
+  },
+  banner(ctx) {
+    ctx.strokeStyle = '#c9b56a';
+    ctx.lineWidth = 2;
+    line(ctx, [0, 10, 0, -16]);
+    polygon(ctx, [1, -16, 14, -13, 9, -9, 14, -5, 1, -6], '#b03a78');
+    ellipse(ctx, 0, -17, 2.4, 2.4, '#ffe38a');
+  },
   flower(ctx, theme, rng) {
     tuft(ctx, theme.tuft, 0.5, 1.2);
     ctx.fillStyle = withAlpha(rng() < 0.5 ? '#ffe9b0' : '#cfe0ff', 0.55);

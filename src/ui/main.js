@@ -1,14 +1,16 @@
 import { HERO, TICKS_PER_SECOND } from '../sim/data.js';
-import { applyResult, buyUpgrade, newSave } from '../sim/meta.js';
+import { applyResult, buyCheapest, buyMax, buyUpgrade, newSave, rebirth, rebirthInfo } from '../sim/meta.js';
 import { resultOf } from '../sim/run.js';
 import { createAttempt } from './attempt.js';
 import { weaponLook } from './draw/weapon.js';
 import { createScene, drawFoe } from './draw/scene.js';
 import { createEnding } from './ending.js';
+import { formatNumber } from './format.js';
 import { createHud } from './hud.js';
 import { startLoop } from './loop.js';
 import { createPreview } from './preview.js';
-import { advanceSamples, canBuyAny, fillResult, flashBought, isFirstShopping, showStage, showUpgrades, stageButtons, upgradeButtons } from './result.js';
+import { advanceSamples, bindResult, canBuyAny, fillResult, flashBought, isFirstShopping, rememberUpgrades, showStage, showUpgrades } from './result.js';
+import { createRebirth } from './rebirth.js';
 import { createSettings } from './settings.js';
 import { eraseSave, loadSave, storeSave } from './storage.js';
 import { createView } from './view.js';
@@ -16,10 +18,14 @@ import { createView } from './view.js';
 const MAX_SEED = 2 ** 32;
 const GUIDE_TICKS = 4 * TICKS_PER_SECOND;
 const PREVIEW_SCALE = 0.48;
+const AUTO_RETRY_TICKS = 3 * TICKS_PER_SECOND;
+// 開くのに要る転生の回数
+const AUTO = { buy: 2, retry: 3 };
 const params = new URLSearchParams(location.search);
 const fixedSeed = params.has('seed') ? Number(params.get('seed')) : null;
 const speed = Math.max(1, Math.floor(Number(params.get('speed'))) || 1);
 const WALL_REACH = 2;
+const TOAST_MS = 1400;
 const ERASE_QUESTION = '進行を消して、最初からにしますか？';
 
 const byId = (id) => document.getElementById(id);
@@ -49,6 +55,8 @@ let lastLoss = null;
 let chosen = null;
 let opened = false;
 let firstClear = false;
+// 0 は数え下げていない
+let retryIn = 0;
 const loaded = loadSave();
 
 const game = {
@@ -70,6 +78,7 @@ window.__game = game;
 
 function showScreen(name) {
   game.screen = name;
+  stopCountdown();
   for (const [key, element] of Object.entries(screens)) element.hidden = key !== name;
 }
 
@@ -80,9 +89,10 @@ function draw() {
 
 function fitScreen() {
   if (game.screen !== 'run' || !view.fit()) return;
-  scene.prepare(attempt.run.stageIndex);
+  scene.prepare(attempt.run);
   const gem = hud.gem.getBoundingClientRect();
   view.toField(gem.left + gem.width / 2, gem.top + gem.height / 2, shardTarget);
+  attempt.aimShards(shardTarget);
   draw();
 }
 
@@ -96,9 +106,10 @@ const stageToPlay = () => chosen ?? game.save.stage;
 
 function startAttempt() {
   const { save } = game;
+  rememberUpgrades(save);
   const seed = fixedSeed ?? Math.floor(Math.random() * MAX_SEED);
   look = weaponLook(save.levels);
-  attempt = createAttempt({ stageIndex: stageToPlay(), levels: save.levels, seed, shardTarget, calm: settings.isCalm(), look });
+  attempt = createAttempt({ stageIndex: stageToPlay(), levels: save.levels, rebirths: save.rebirths, seed, shardTarget, calm: settings.isCalm(), look });
   shardsBefore = save.shards;
   settled = false;
   game.run = attempt.run;
@@ -137,7 +148,45 @@ function finishAttempt() {
   const loss = result.won ? null : { stage: result.stage, progress: result.progress, foe };
   const last = lastLoss?.stage === result.stage ? lastLoss : null;
   if (loss) lastLoss = loss;
+  if (autoOn('buy')) {
+    const bought = buyCheapest(game.save);
+    if (bought.levels) {
+      storeSave(game.save);
+      toast(bought);
+    }
+  }
   showResult({ ...result, shards: earned, foe, last, opened });
+  if (autoOn('retry')) countDown(AUTO_RETRY_TICKS);
+}
+
+const autoOn = (kind) => game.save.rebirths >= AUTO[kind] && byId(`auto-${kind}`).checked;
+
+function showAutos() {
+  for (const [kind, need] of Object.entries(AUTO)) byId(`auto-${kind}-label`).hidden = game.save.rebirths < need;
+  byId('autos').hidden = game.save.rebirths < AUTO.buy;
+}
+
+function countDown(ticks) {
+  retryIn = ticks;
+  const text = byId('auto-count');
+  text.hidden = retryIn === 0;
+  text.textContent = `${Math.ceil(retryIn / TICKS_PER_SECOND)} 秒後に自動で挑戦（触ると止まる）`;
+}
+
+function stopCountdown() {
+  if (retryIn > 0) countDown(0);
+}
+
+function toast({ kinds, levels }) {
+  const element = byId('bulk-toast');
+  element.textContent = `${kinds} 種 ＋${formatNumber(levels)} 段！`;
+  element.hidden = false;
+  element.getAnimations().forEach((animation) => animation.cancel());
+  const animation = element.animate(
+    [{ opacity: 0, scale: 0.5 }, { opacity: 1, scale: 1.1, offset: 0.15 }, { opacity: 1, scale: 1, offset: 0.8 }, { opacity: 0, scale: 1 }],
+    { duration: TOAST_MS },
+  );
+  animation.onfinish = () => { element.hidden = true; };
 }
 
 // ボスに当てる前で、かべにも止められていなければ null（道のりを出す）
@@ -149,23 +198,23 @@ function stoppedBy({ boss, enemies, hero }) {
 
 function showResult(result) {
   showScreen('result');
+  showAutos();
   fillResult(result, game.save, stageToPlay(), loaded.refunded, settings.isCalm());
   if (result?.foe) drawFoe(byId('result-foe'), { ...result.foe, stage: result.stage });
-  preview.show(stageToPlay(), game.save.levels, settings.isCalm());
+  preview.show(stageToPlay(), game.save, settings.isCalm());
 }
 
 function chooseStage(stage) {
   chosen = stage === game.save.stage ? null : stage;
   showStage(game.save, stage);
-  preview.show(stage, game.save.levels, settings.isCalm());
+  preview.show(stage, game.save, settings.isCalm());
 }
 
-function buy(button) {
-  const id = button.dataset.upgrade;
-  if (!buyUpgrade(game.save, id)) return;
+function buy(id, card, all) {
+  if (!(all ? buyMax(game.save, id) : buyUpgrade(game.save, id))) return;
   storeSave(game.save);
   showUpgrades(game.save);
-  flashBought(button);
+  flashBought(card);
   preview.upgrade(game.save.levels, settings.isCalm());
 }
 
@@ -190,20 +239,44 @@ function eraseProgress() {
 function continueGame() {
   const { save } = game;
   const choosing = save.attempts > 0 && isFirstShopping(save) && canBuyAny(save);
-  if (save.cleared || choosing) showResult(null);
+  // 転生できる人は、挑戦の前に転生のボタンがある画面を開く
+  if (choosing || rebirthInfo(save).ready) showResult(null);
   else startAttempt();
 }
 
-for (const id of ['start-button', 'retry-button']) byId(id).addEventListener('click', startAttempt);
-byId('rampage-button').addEventListener('click', () => {
+function buyInBulk() {
+  const bought = buyCheapest(game.save);
+  if (!bought.levels) return;
+  storeSave(game.save);
+  showUpgrades(game.save);
+  toast(bought);
+  preview.upgrade(game.save.levels, settings.isCalm());
+}
+
+function doRebirth() {
+  game.save = rebirth(game.save);
+  storeSave(game.save);
+  game.run = null;
+  lastLoss = null;
   chosen = null;
-  startAttempt();
-});
+  showResult(null);
+  rebirthScreen.celebrate(game.save, settings.isCalm());
+}
+
+const rebirthScreen = createRebirth(doRebirth);
+bindResult({ buy, stage: chooseStage });
+for (const id of ['rebirth-button', 'ending-rebirth']) byId(id).addEventListener('click', () => rebirthScreen.ask(game.save));
+byId('bulk-button').addEventListener('click', buyInBulk);
+byId('result-screen').addEventListener('pointerdown', stopCountdown);
+for (const kind of Object.keys(AUTO)) {
+  const box = byId(`auto-${kind}`);
+  box.checked = settings.flag(`auto-${kind}`);
+  box.addEventListener('change', () => settings.setFlag(`auto-${kind}`, box.checked));
+}
+for (const id of ['start-button', 'retry-button']) byId(id).addEventListener('click', startAttempt);
 byId('choose-stage-button').addEventListener('click', () => showResult(null));
-for (const button of stageButtons) button.addEventListener('click', () => chooseStage(Number(button.dataset.stage)));
 byId('continue-button').addEventListener('click', continueGame);
-for (const id of ['erase-button', 'restart-button']) byId(id).addEventListener('click', eraseProgress);
-for (const button of upgradeButtons) button.addEventListener('click', () => buy(button));
+byId('erase-button').addEventListener('click', eraseProgress);
 
 // iOS は viewport の指定を無視して拡大するため、ジェスチャーを打ち消す
 for (const type of ['gesturestart', 'dblclick']) {
@@ -225,6 +298,10 @@ startLoop(speed, (ticks) => {
   if (game.screen === 'result') {
     preview.advance(ticks, settings.isCalm());
     advanceSamples(ticks, settings.isCalm());
+    if (retryIn > 0 && byId('rebirth-dialog').hidden) {
+      countDown(Math.max(0, retryIn - ticks));
+      if (retryIn === 0) startAttempt();
+    }
   }
   if (game.screen === 'ending') ending.advance(ticks, settings.isCalm());
   if (game.screen !== 'run') return;

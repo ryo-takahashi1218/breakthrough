@@ -15,9 +15,9 @@ export function createEnding(root) {
 
   return {
     show(save, calm) {
-      summary.textContent = `${STAGES.length} ステージ制覇 ／ 挑戦 ${save.attempts} 回`;
+      summary.textContent = `ステージ ${STAGES.length} 突破 ／ 挑戦 ${save.attempts} 回`;
       wait = 0;
-      preview.show(save.stage, save.levels, calm);
+      preview.show(save.stage, save, calm);
     },
     advance(ticks, calm) {
       wait -= ticks;

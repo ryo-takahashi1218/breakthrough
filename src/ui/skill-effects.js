@@ -45,14 +45,22 @@ export function addSkill(skills, event, look) {
   list.next = (list.next + 1) % list.items.length;
 }
 
-const pointsOf = (item) => [item, ...(item.shards ?? []), ...(item.points ?? []), item.from, item.to];
+// 毎 tick 通るので、配列を作らずに動かす
+function scrollItem(item, scroll) {
+  if (item.y !== undefined) item.y += scroll;
+  if (item.shards) for (const point of item.shards) point.y += scroll;
+  if (item.points) for (const point of item.points) point.y += scroll;
+  if (item.from) item.from.y += scroll;
+  if (item.to) item.to.y += scroll;
+}
 
 // 返り値は、この回にためた一撃が着弾したか
 export function updateSkills(skills, run, pace, scroll) {
   const left = run.lastStandTicks ?? 0;
   skills.stormLength = left > 0 ? Math.max(skills.stormLength, left) : 0;
   let landed = false;
-  for (const [type, { items }] of Object.entries(skills.lists)) {
+  for (const type in KINDS) {
+    const { items } = skills.lists[type];
     for (let i = 0; i < items.length; i += 1) {
       const item = items[i];
       if (!item) continue;
@@ -60,7 +68,7 @@ export function updateSkills(skills, run, pace, scroll) {
       item.age += pace;
       if (type === 'chargeBlow' && before < CHARGE_BLOW_IMPACT_TICK && item.age >= CHARGE_BLOW_IMPACT_TICK) landed = true;
       if (item.age >= KINDS[type].ticks) items[i] = null;
-      else if (scroll) for (const point of pointsOf(item)) if (point?.y !== undefined) point.y += scroll;
+      else if (scroll) scrollItem(item, scroll);
     }
   }
   return landed;

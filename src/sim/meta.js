@@ -1,27 +1,50 @@
 import {
-  STAGES, UPGRADES, UNLOCKS, WEAPON, OLD_UPGRADES, OLD_COST_BASE, OLD_COST_GROWTH, HERO_HP, TICKS_PER_SECOND,
-  V2_MAX,
+  STAGES, UPGRADES, UNLOCKS, WEAPON, OLD_UPGRADES, OLD_COST_BASE, OLD_COST_GROWTH, TICKS_PER_SECOND,
+  V2_MAX, V3_MAX, REBIRTH_BONUS, REBIRTH_STAGE, REBIRTH_STEP,
 } from './data.js';
+import { STATS, WHEN_STATE } from './stats.js';
 
 const noLevels = () => Object.fromEntries(UPGRADES.map(({ id }) => [id, 0]));
+const byId = new Map(UPGRADES.map((u) => [u.id, u]));
 
 export function newSave() {
-  return { version: 3, shards: 0, levels: noLevels(), stage: 0, cleared: false, attempts: 0 };
+  return { version: 4, shards: 0, levels: noLevels(), stage: 0, cleared: false, attempts: 0, rebirths: 0, best: 0, seen: [] };
 }
 
-const featuredUpTo = (stage) => UNLOCKS.filter((u) => u.stage <= stage).flatMap((u) => u.featured);
+// 転生しても、一度開いた技は開いたまま
+const openStage = (save) => Math.max(save.stage, save.best ?? 0);
 
 // 目玉は開いた時点で 1 段目を持っている
 function grantFeatured(levels, stage) {
-  for (const id of featuredUpTo(stage)) levels[id] = Math.max(1, levels[id] ?? 0);
+  for (const u of UPGRADES) {
+    if (u.free && u.needs.stage <= stage) levels[u.id] = Math.max(1, levels[u.id] ?? 0);
+  }
 }
 
-const isUnlocked = (save, id) =>
-  save.levels[id] > 0 || UNLOCKS.some((u) => u.stage <= save.stage && [...u.featured, ...u.others].includes(id));
+const meets = (save, { stage = 0, id, level = 1, rebirths = 0 }) =>
+  stage <= openStage(save) && rebirths <= (save.rebirths ?? 0) && (!id || (save.levels[id] ?? 0) >= level);
 
-export const visibleUpgrades = (save) => UPGRADES.filter(({ id }) => isUnlocked(save, id));
+const isUnlocked = (save, u) => save.levels[u.id] > 0 || meets(save, u.needs);
 
-export const nextUnlock = (save) => UNLOCKS.find((u) => u.stage > save.stage) ?? null;
+export const visibleUpgrades = (save) => UPGRADES.filter((u) => isUnlocked(save, u));
+
+export function markSeen(save, ids) {
+  save.seen = [...new Set([...save.seen, ...ids])];
+}
+
+// seen の無い古い保存データは、開いているものを全部見たことにする
+function fillSeen(save) {
+  save.seen ??= visibleUpgrades(save).map((u) => u.id);
+  return save;
+}
+
+// 次に開く強化（暗く見せる分）。早く開くものから
+export const nextUpgrades = (save, count = 6) => UPGRADES.filter((u) => !isUnlocked(save, u))
+  .sort((a, b) => (a.needs.rebirths ?? 0) - (b.needs.rebirths ?? 0)
+    || (a.needs.stage ?? 0) - (b.needs.stage ?? 0) || a.cost - b.cost)
+  .slice(0, count);
+
+export const nextUnlock = (save) => UNLOCKS.find((u) => u.stage > openStage(save)) ?? null;
 
 export function newlyUnlocked(stageBefore, stageAfter) {
   const opened = UNLOCKS.filter((u) => u.stage > stageBefore && u.stage <= stageAfter);
@@ -35,9 +58,13 @@ const FIRST_IDS = new Set([
   'reach', 'width', 'spin', 'blades', 'power', 'critChance', 'critPower', 'knockback', 'hp', 'heal', 'shards', 'bossShards',
 ]);
 
-const MAX_LEVELS = { 1: OLD_UPGRADES, 2: V2_MAX, 3: Object.fromEntries(UPGRADES.map((u) => [u.id, u.maxLevel])) };
+const MAX_LEVELS = { 1: OLD_UPGRADES, 2: V2_MAX, 3: V3_MAX, 4: Object.fromEntries(UPGRADES.map((u) => [u.id, u.max])) };
+// 値段や威力が Infinity にならない範囲
+const LEVEL_LIMIT = 1000;
+const STAGE_LIMIT = 300;
+const REBIRTH_LIMIT = 500;
 
-// version 3 は、技を足しても読めるように、足りない id と知らない id を許す
+// version 3 からは、技を足しても読めるように、足りない id と知らない id を許す
 export function isValidSave(value) {
   return (
     value !== null &&
@@ -48,13 +75,16 @@ export function isValidSave(value) {
     value.levels !== null &&
     Object.entries(MAX_LEVELS[value.version]).every(([id, max]) => {
       const level = value.levels[id];
-      if (level === undefined && (value.version === 3 || (value.version === 2 && !FIRST_IDS.has(id)))) return true;
-      return isCount(level) && level <= max;
+      if (level === undefined && (value.version >= 3 || (value.version === 2 && !FIRST_IDS.has(id)))) return true;
+      return isCount(level) && level <= Math.min(max, LEVEL_LIMIT);
     }) &&
     isCount(value.stage) &&
-    value.stage < STAGES.length &&
+    value.stage < (value.version === 4 ? STAGE_LIMIT : STAGES.length) &&
     typeof value.cleared === 'boolean' &&
-    isCount(value.attempts)
+    isCount(value.attempts) &&
+    (value.version !== 4 || (isCount(value.rebirths) && value.rebirths < REBIRTH_LIMIT
+      && isCount(value.best) && value.best < STAGE_LIMIT
+      && (value.seen === undefined || (Array.isArray(value.seen) && value.seen.every((id) => typeof id === 'string')))))
   );
 }
 
@@ -71,33 +101,66 @@ const halve = (levels) => Object.fromEntries(
 );
 
 export function upgradeOldSave(save) {
+  if (save.version === 4) {
+    const next = { ...save, levels: { ...noLevels(), ...save.levels } };
+    grantFeatured(next.levels, openStage(next));
+    return fillSeen(next);
+  }
   let levels = save.levels;
   let { shards } = save;
   if (save.version === 1) {
     shards += oldSpent(levels);
     levels = {};
   } else if (save.version === 2) levels = halve(levels);
-  const next = { ...save, version: 3, shards, levels: { ...noLevels(), ...levels } };
-  // ステージが少なかった版でクリア済みの保存データは、増えたステージから続ける
-  if (next.cleared && next.stage < STAGES.length - 1) Object.assign(next, { stage: next.stage + 1, cleared: false });
+  const next = { ...save, version: 4, shards, levels: { ...noLevels(), ...levels }, rebirths: 0 };
+  // ステージが少なかった版でクリア済みの保存データは、増えたステージから続ける。8 を越えていれば、すぐ転生できる
+  if (next.cleared && next.stage < REBIRTH_STAGE - 1) Object.assign(next, { stage: next.stage + 1, cleared: false });
+  next.best = next.stage;
   grantFeatured(next.levels, next.stage);
-  return next;
+  delete next.seen;
+  return fillSeen(next);
 }
 
 // 最大の段か、まだ開いていなければ null
 export function upgradeCost(save, id) {
-  const level = save.levels[id];
-  const { maxLevel, costBase, costGrowth } = UPGRADES.find((u) => u.id === id);
-  if (level >= maxLevel || !isUnlocked(save, id)) return null;
-  return Math.round(costBase * costGrowth ** level);
+  const u = byId.get(id);
+  const level = save.levels[id] ?? 0;
+  if (level >= u.max || !(level > 0 || meets(save, u.needs))) return null;
+  return Math.round(u.cost * u.growth ** level);
 }
 
 export function buyUpgrade(save, id) {
   const cost = upgradeCost(save, id);
   if (cost === null || save.shards < cost) return false;
   save.shards -= cost;
-  save.levels[id] += 1;
+  save.levels[id] = (save.levels[id] ?? 0) + 1;
   return true;
+}
+
+export function buyMax(save, id) {
+  let bought = 0;
+  while (buyUpgrade(save, id)) bought += 1;
+  return bought;
+}
+
+// 安い順に買えるだけ買う。kinds は買った種類の数、levels は段の合計
+export function buyCheapest(save) {
+  const kinds = new Set();
+  let levels = 0;
+  for (;;) {
+    let best = null;
+    let cost = Infinity;
+    for (const u of UPGRADES) {
+      const price = upgradeCost(save, u.id);
+      if (price !== null && price < cost) {
+        best = u.id;
+        cost = price;
+      }
+    }
+    if (best === null || !buyUpgrade(save, best)) return { kinds: kinds.size, levels };
+    kinds.add(best);
+    levels += 1;
+  }
 }
 
 // 実際に増えたかけらの数を返す
@@ -105,69 +168,123 @@ export function applyResult(save, result) {
   const before = save.shards;
   save.shards += result.shards;
   save.attempts += 1;
-  // 初めての負けで何も買えないと、強くなる遊びに入れない
-  if (!result.won && Object.values(save.levels).every((level) => level === 0)) {
-    save.shards = Math.max(save.shards, Math.min(...visibleUpgrades(save).map((u) => u.costBase)));
+  // 負けて何も買えないと、強くなる遊びに入れない
+  if (!result.won) {
+    const costs = visibleUpgrades(save).map((u) => upgradeCost(save, u.id)).filter((cost) => cost !== null);
+    if (costs.length > 0) save.shards = Math.max(save.shards, Math.min(...costs));
   }
   const earned = save.shards - before;
   if (!result.won || result.stage !== save.stage) return earned;
-  if (save.stage === STAGES.length - 1) save.cleared = true;
-  else {
-    save.stage += 1;
-    grantFeatured(save.levels, save.stage);
-  }
+  if (save.stage === REBIRTH_STAGE - 1) save.cleared = true;
+  // 転生するまでは、ステージ 8 が最後
+  if (save.rebirths === 0 && save.stage === REBIRTH_STAGE - 1) return earned;
+  save.stage += 1;
+  save.best = Math.max(save.best, save.stage);
+  grantFeatured(save.levels, save.stage);
   return earned;
 }
 
-// 1 段は公開版の 2 段分。鉄球の数は元のまま
-const effective = (levels) => Object.fromEntries(Object.entries(V2_MAX).map(([id, max]) => {
-  const level = levels[id] ?? 0;
-  return [id, id === 'blades' ? level : Math.min(level * 2, max)];
-}));
+// 転生に必要な、越えるステージの数
+const needStage = (rebirths) => (rebirths ? REBIRTH_STAGE + 1 + REBIRTH_STEP * rebirths : REBIRTH_STAGE);
 
-export function weaponStats(levels) {
-  const { reach, width, spin, blades, power, critChance, critPower, knockback, hp, heal, shards, bossShards } =
-    effective(levels);
-  const { wave = 0, chargeBlow = 0, stomp = 0, bump = 0, burst = 0, lastStand = 0, goldChance = 0 } = levels;
-  const lightning = levels.critPower ?? 0;
-  const perLevel = (level, base, step) => (level ? base + step * level : 0);
+function bonusOf(rebirths) {
+  const b = REBIRTH_BONUS;
   return {
-    reach: WEAPON.reach * WEAPON.reachGrowth ** reach,
-    count: 1 + blades,
-    ballRadius: WEAPON.ballRadius * WEAPON.ballRadiusGrowth ** width,
-    spin: (Math.PI * 2 * WEAPON.turnsPerSecond * WEAPON.spinGrowth ** spin) / TICKS_PER_SECOND,
-    power: Math.round(WEAPON.power * WEAPON.powerGrowth ** power * (1 + WEAPON.widthPower * width)),
-    knockback: WEAPON.knockback * WEAPON.knockbackGrowth ** knockback * (1 + WEAPON.widthKnockback * width),
-    bigDamageRatio: 1 + WEAPON.bigDamagePerKnockback * knockback,
-    critChance: WEAPON.critChance + WEAPON.critChancePerLevel * critChance + (lightning ? WEAPON.lightningUnlockCrit : 0),
-    critMultiplier: WEAPON.critMultiplier + WEAPON.critMultiplierPerLevel * critPower,
-    maxHp: HERO_HP + WEAPON.hpPerLevel * hp,
-    healPerKill: WEAPON.healPerLevel * heal,
-    shardRatio: 1 + WEAPON.shardsPerLevel * shards,
-    bossShardRatio: 1 + WEAPON.bossShardsPerLevel * bossShards,
-    lightningJumps: lightning && lightning + 1,
-    lightningRatio: perLevel(lightning, WEAPON.lightningDamage, WEAPON.lightningDamagePerLevel),
-    waveRatio: perLevel(wave, WEAPON.waveDamage, WEAPON.waveDamagePerLevel),
-    waveRange: WEAPON.waveRange + WEAPON.waveRangePerLevel * wave,
-    bumpRatio: WEAPON.bumpPerLevel * bump,
-    bumpChain: bump && bump + 1,
-    burstChance: perLevel(burst, WEAPON.burstChance, WEAPON.burstChancePerLevel),
-    burstRadius: WEAPON.burstRadius * (1 + WEAPON.burstSizePerLevel * burst),
-    shardRatioBurst: perLevel(burst, WEAPON.shardDamage, WEAPON.shardDamagePerLevel),
-    burstTargets: burst,
-    chargeKills: perLevel(chargeBlow, WEAPON.chargeKills, -WEAPON.chargeKillsPerLevel),
-    chargeRatio: WEAPON.chargeDamagePerLevel * chargeBlow,
-    stompRatio: WEAPON.stompDamagePerLevel * stomp,
-    stompRadius: WEAPON.stompRadius + WEAPON.stompRadiusPerLevel * stomp,
-    lastStandTicks: perLevel(lastStand, WEAPON.lastStandTicks, WEAPON.lastStandTicksPerLevel),
-    lastStandSpin: perLevel(lastStand, WEAPON.lastStandSpin, WEAPON.lastStandSpinPerLevel),
-    goldChance: WEAPON.goldChancePerLevel * goldChance,
-    goldMultiplier: WEAPON.goldMultiplier + WEAPON.goldMultiplierPerLevel * goldChance,
+    damage: b.damage ** rebirths,
+    shards: b.shards ** rebirths,
+    hp: b.hp ** rebirths,
+    walk: Math.min(b.walkMax, 1 + b.walk * rebirths),
+  };
+}
+
+const FEATURES = { 1: '星の城', 2: '自動でまとめ買い', 3: '自動でもう一度' };
+
+// 今転生したらどうなるか。gains は転生したあとの倍率
+export function rebirthInfo(save) {
+  const count = save.rebirths;
+  const need = needStage(count);
+  const next = count + 1;
+  return {
+    ready: count === 0 ? save.cleared : save.stage >= need,
+    count,
+    needStage: need,
+    gains: bonusOf(next),
+    opens: [...(FEATURES[next] ? [FEATURES[next]] : []), ...UPGRADES.filter((u) => u.needs.rebirths === next).map((u) => u.name)],
+  };
+}
+
+export function rebirth(save) {
+  if (!rebirthInfo(save).ready) return save;
+  const next = {
+    ...newSave(), rebirths: save.rebirths + 1, best: save.best, attempts: save.attempts, cleared: save.cleared, seen: save.seen,
+  };
+  grantFeatured(next.levels, next.best);
+  return next;
+}
+
+// 表を回して、条件ごとの足し算と掛け算にまとめる
+function collect(levels) {
+  const base = {};
+  const cond = {};
+  for (const u of UPGRADES) {
+    const level = levels[u.id] ?? 0;
+    if (!level) continue;
+    for (const e of u.effects) {
+      const k = e.per ? Math.floor((levels[e.per.id] ?? 0) / e.per.every) : 1;
+      const bucket = e.when ? (cond[e.when] ??= {}) : base;
+      const sum = (bucket[e.stat] ??= { add: 0, mul: 1 });
+      if (e.first !== undefined) sum.add += e.mul ? e.first * e.mul ** (level - 1) : e.first + (e.add ?? 0) * (level - 1);
+      else if (e.mul) sum.mul *= e.mul ** (level * k);
+      else sum.add += e.add * level * k;
+    }
+  }
+  return { base, cond };
+}
+
+function statsOf(buckets, bonus) {
+  const stats = {};
+  for (const [name, { init, min = -Infinity, max = Infinity }] of Object.entries(STATS)) {
+    let add = 0;
+    let mul = 1;
+    for (const bucket of buckets) {
+      const sum = bucket[name];
+      if (!sum) continue;
+      add += sum.add;
+      mul *= sum.mul;
+    }
+    stats[name] = Math.min(max, Math.max(min, (init + add) * mul));
+  }
+  stats.damage *= bonus.damage;
+  stats.shards *= bonus.shards;
+  stats.hp *= bonus.hp;
+  stats['walk.speed'] *= bonus.walk;
+  return stats;
+}
+
+export function weaponStats(levels, rebirths = 0) {
+  const { base, cond } = collect(levels);
+  const bonus = bonusOf(rebirths);
+  const stats = statsOf([base], bonus);
+  const variants = [stats];
+  // mask は WHEN_STATE の順のビット
+  const variant = (mask) => (variants[mask] ??=
+    statsOf([base, ...WHEN_STATE.filter((_, i) => mask & (1 << i)).map((when) => cond[when] ?? {})], bonus));
+  const level = (id) => levels[id] ?? 0;
+  return {
+    stats,
+    cond,
+    variant: WHEN_STATE.some((when) => cond[when]) ? variant : null,
+    reach: stats.reach,
+    count: stats['ball.count'],
+    ballRadius: stats['ball.radius'],
+    spin: (Math.PI * 2 * stats['ball.spin']) / TICKS_PER_SECOND,
+    maxHp: Math.round(stats.hp),
+    // 描画が重くならないように、見た目の値は頭打ちにする
     visual: {
-      trailWidth: WEAPON.trailWidth * WEAPON.trailWidthGrowth ** width,
-      shake: WEAPON.shake + WEAPON.shakePerPower * power,
-      particles: WEAPON.particles + WEAPON.particlesPerPower * power,
-      afterimages: WEAPON.afterimages + spin,
+      trailWidth: Math.min(40, WEAPON.trailWidth * WEAPON.trailWidthGrowth ** level('width')),
+      shake: Math.min(12, WEAPON.shake + WEAPON.shakePerPower * level('power')),
+      particles: Math.min(30, WEAPON.particles + WEAPON.particlesPerPower * level('power')),
+      afterimages: Math.min(12, WEAPON.afterimages + level('spin')),
     },
   };
 }

@@ -1,5 +1,7 @@
 import { ENEMY_CAP, FIELD, HERO, TICKS_PER_SECOND } from '../sim/data.js';
 import { createRng } from '../sim/rng.js';
+import { scaleOf, toScreen, viewBounds } from './draw/camera.js';
+import { NUMBER_RISE, NUMBER_TICKS } from './draw/numbers.js';
 import { addSkill, createSkillState, updateSkills } from './skill-effects.js';
 import { sprites, stageSprites } from './sprites.js';
 
@@ -79,6 +81,15 @@ const SHARD_SCATTER_TICKS = 18;
 const SHARD_FLIGHT_TICKS = 28;
 const BOSS_SHARD_PIECES = 30;
 
+const NUMBER_CAP = 12;
+// この間の当たりを 1 つの数字にまとめる
+const NUMBER_GAP_TICKS = 16;
+const MAX_HIT_PARTICLES = 20;
+// 数字 1 つが占める幅と高さ（画面の論理 px）
+const NUMBER_WIDTH = 130;
+const NUMBER_ROW = 38;
+const NUMBER_TOP = 70;
+
 const pool = (length, make) => Array.from({ length }, make);
 
 export function createEffects(seed, shardTarget, { calm = false, powerRatio = 0 } = {}) {
@@ -106,6 +117,14 @@ export function createEffects(seed, shardTarget, { calm = false, powerRatio = 0 
     })),
     nextShard: 0,
     shardTarget,
+    numbers: pool(NUMBER_CAP, () => ({ life: 0, x: 0, y: 0, value: 0 })),
+    nextNumber: 0,
+    dropSum: 0,
+    peak: { x: 0, y: 0, drop: 0 },
+    rateRing: new Float64Array(TICKS_PER_SECOND),
+    rateAt: 0,
+    rate: 0,
+    seenShards: 0,
     shardsLive: 0,
     pendingGain: 0,
     lastShardAt: -Infinity,
@@ -148,7 +167,8 @@ function emit(fx, sprite, x, y, angle, speed, life, size, streak = false, additi
   return particle;
 }
 
-function emitShards(fx, x, y, pieces, speed) {
+function emitShards(fx, x, y, pieces, screenSpeed, s) {
+  const speed = screenSpeed / s;
   for (let i = 0; i < pieces; i += 1) {
     const shard = fx.shards[fx.nextShard];
     fx.nextShard = (fx.nextShard + 1) % SHARD_CAP;
@@ -177,6 +197,7 @@ function shatter(fx, x, y, art, count, speed, dx = 0, dy = 0, spread = 0) {
 }
 
 function emitHit(fx, event, sparks, visual, flash, art) {
+  const particles = Math.min(MAX_HIT_PARTICLES, visual.particles);
   const { x, y, dx, dy, crit, ball } = event;
   // 鉄球は角度が増える向きに回る
   const way = Math.atan2(dy, dx) + Math.PI / 2 - 0.5;
@@ -185,12 +206,12 @@ function emitHit(fx, event, sparks, visual, flash, art) {
   for (let i = 0; i < count; i += 1) {
     const gold = crit || (ball && i % 3 === 2);
     emit(fx, gold ? sprites.sparkGold : sprites.sparkCyan, x, y, way + (fx.rng() - 0.5) * SPARK_SPREAD * (crit || ball ? 2.4 : 1),
-      (3 + fx.rng() * (4 + visual.particles * 0.35)) * (ball ? 1.4 : 1), 9 + fx.rng() * 9,
-      Math.min(SPARK_MAX_SIZE, 0.55 + visual.particles * 0.03) * (ball ? 1.35 : 0.8), true);
+      (3 + fx.rng() * (4 + particles * 0.35)) * (ball ? 1.4 : 1), 9 + fx.rng() * 9,
+      Math.min(SPARK_MAX_SIZE, 0.55 + particles * 0.03) * (ball ? 1.35 : 0.8), true);
   }
   if (ball) shatter(fx, x, y, art, 2, 4, dx, dy);
   if (!flash) return;
-  const size = crit ? CRIT_FLASH_SIZE : Math.min(FLASH_MAX_SIZE, 0.36 + visual.particles * 0.035) * (ball ? 1.2 : 0.7);
+  const size = crit ? CRIT_FLASH_SIZE : Math.min(FLASH_MAX_SIZE, 0.36 + particles * 0.035) * (ball ? 1.2 : 0.7);
   emit(fx, sprites.flash, x, y, 0, 0, crit || ball ? 8 : 5, size);
 }
 
@@ -235,7 +256,8 @@ function crackBoss(fx, run, art) {
 
 export function playEvents(fx, run, events, look) {
   const { visual } = run.weapon;
-  const art = stageSprites[run.stageIndex];
+  const art = stageSprites[run.stage.monsterIndex];
+  const s = scaleOf(run);
   let hits = 0;
   let kills = 0;
   let balls = 0;
@@ -253,6 +275,7 @@ export function playEvents(fx, run, events, look) {
   for (const event of events) {
     if (event.type === 'hit') {
       const { x, y, dx, dy } = event;
+      countDrop(fx, event);
       if (event.gained > 0) {
         fx.pendingGain += event.gained;
         gainedAt = event;
@@ -272,10 +295,10 @@ export function playEvents(fx, run, events, look) {
       if (event.kind === 'boss') {
         startFinale(fx, x, y);
         shatter(fx, x, y, art, 110, 11, 0, 0, 40);
-        emitShards(fx, x, y, BOSS_SHARD_PIECES, 13);
+        emitShards(fx, x, y, BOSS_SHARD_PIECES, 13, s);
       } else {
         if (shattered++ < SHATTERS_PER_TICK) shatter(fx, x, y, art, 9, 3.5, dx, dy);
-        emitShards(fx, x, y, Math.max(0, Math.min(SHARDS_PER_KILL, SHARD_LIVE - fx.shardsLive)), 5);
+        emitShards(fx, x, y, Math.max(0, Math.min(SHARDS_PER_KILL, SHARD_LIVE - fx.shardsLive)), 5, s);
       }
     } else if (event.type === 'wall') {
       fx.breakAge = 0;
@@ -284,9 +307,9 @@ export function playEvents(fx, run, events, look) {
       stop(fx, WALL_HIT_STOP_TICKS);
       shatter(fx, event.x, event.y, art, 90, 9, 0, -0.4, event.r * 2);
       emit(fx, sprites.flash, event.x, event.y, 0, 0, 12, 2.4);
-      emitShards(fx, event.x, event.y, WALL_SHARD_PIECES, 8);
+      emitShards(fx, event.x, event.y, WALL_SHARD_PIECES, 8, s);
     } else if (event.type in fx.skills.lists) {
-      addSkill(fx.skills, event, event.type === 'chargeBlow' ? look : undefined);
+      addSkill(fx.skills, event.r ? { ...event, r: Math.min(event.r, 700 / s) } : event, event.type === 'chargeBlow' ? look : undefined);
     } else if (event.type === 'heal') {
       healGlow(fx);
     } else if (event.type === 'boss') {
@@ -308,7 +331,7 @@ export function playEvents(fx, run, events, look) {
 
   const unit = Math.max(1, run.stage.shardsPerKill * 0.5);
   if (gainedAt && fx.pendingGain >= unit && fx.shardsLive < SHARD_LIVE && fx.wallTicks - fx.lastShardAt >= SHARD_GAP_TICKS) {
-    emitShards(fx, gainedAt.x, gainedAt.y, 1, 4);
+    emitShards(fx, gainedAt.x, gainedAt.y, 1, 4, s);
     fx.pendingGain %= unit;
     fx.lastShardAt = fx.wallTicks;
   }
@@ -326,6 +349,45 @@ export function playEvents(fx, run, events, look) {
 
   countSweep(fx, kills);
   crackBoss(fx, run, art);
+  showNumber(fx, s);
+}
+
+function showNumber(fx, s) {
+  if (fx.wallTicks % NUMBER_GAP_TICKS !== 0) return;
+  const value = fx.dropSum;
+  fx.dropSum = 0;
+  fx.peak.drop = 0;
+  if (value < 1) return;
+  const number = fx.numbers[fx.nextNumber];
+  fx.nextNumber = (fx.nextNumber + 1) % NUMBER_CAP;
+  const at = toScreen(s, fx.peak.x, fx.peak.y);
+  number.life = NUMBER_TICKS;
+  number.value = value;
+  number.x = Math.max(70, Math.min(FIELD.w - 70, at.x));
+  number.y = freeRow(fx.numbers, number, Math.max(NUMBER_TOP, Math.min(FIELD.h - 60, at.y - 18)));
+}
+
+// 出ている数字と重ならない高さを、元の位置に近い順に探す
+function freeRow(numbers, own, y) {
+  for (let step = 0; step <= NUMBER_CAP; step += 1) {
+    for (const at of [y - step * NUMBER_ROW, y + step * NUMBER_ROW]) {
+      if (at < NUMBER_TOP || at > FIELD.h - 40) continue;
+      if (numbers.every((other) => other === own || other.life <= 0
+        || Math.abs(other.x - own.x) >= NUMBER_WIDTH || Math.abs(rowOf(other) - at) >= NUMBER_ROW)) return at;
+    }
+  }
+  return y;
+}
+
+// 数字は出てから上へ流れるので、今の高さで比べる
+const rowOf = (number) => number.y - (NUMBER_TICKS - number.life) * NUMBER_RISE;
+
+function countDrop(fx, { x, y, damage }) {
+  fx.dropSum += damage;
+  if (damage < fx.peak.drop) return;
+  fx.peak.drop = damage;
+  fx.peak.x = x;
+  fx.peak.y = y;
 }
 
 function startFinale(fx, x, y) {
@@ -356,8 +418,17 @@ export function shockwaveRadius(finale, index) {
 // pace は物の動く速さ（ヒットストップは 0、撃破の直後は 0.3）。揺れと文字は、いつも元の速さで進む
 export function updateEffects(fx, run, pace) {
   const { finale, rng } = fx;
-  const art = stageSprites[run.stageIndex];
+  const art = stageSprites[run.stage.monsterIndex];
+  const s = scaleOf(run);
+  const bounds = viewBounds(run);
   fx.wallTicks += 1;
+  for (const number of fx.numbers) if (number.life > 0) number.life -= 1;
+  // 直近 1 秒に増えたかけら
+  const gained = run.shards - fx.seenShards;
+  fx.seenShards = run.shards;
+  fx.rate = Math.max(0, fx.rate + gained - fx.rateRing[fx.rateAt]);
+  fx.rateRing[fx.rateAt] = gained;
+  fx.rateAt = (fx.rateAt + 1) % fx.rateRing.length;
   fx.clock += pace;
   fx.shake = fx.shake < 0.1 ? 0 : fx.shake * SHAKE_DECAY;
   fx.hurtTicks = Math.max(0, fx.hurtTicks - 1);
@@ -427,13 +498,13 @@ export function updateEffects(fx, run, pace) {
     if (shard.age < SHARD_SCATTER_TICKS) {
       shard.x += shard.vx * pace;
       shard.y += shard.vy * pace + scroll;
-      if (shard.x < 0 || shard.x > FIELD.w) shard.vx = Math.abs(shard.vx) * (shard.x < 0 ? 1 : -1);
+      if (shard.x < bounds.x0 || shard.x > bounds.x0 + bounds.w) shard.vx = Math.abs(shard.vx) * (shard.x < bounds.x0 ? 1 : -1);
       shard.vx *= 1 - 0.13 * pace;
       shard.vy *= 1 - 0.13 * pace;
       shard.fromX = shard.x;
       shard.fromY = shard.y;
-      shard.bendX = shard.x + (shard.x < fx.shardTarget.x ? -70 : 70);
-      shard.bendY = shard.y + 30;
+      shard.bendX = shard.x + (shard.x < fx.shardTarget.x ? -70 : 70) / s;
+      shard.bendY = shard.y + 30 / s;
       continue;
     }
     const progress = Math.min(1, (shard.age - SHARD_SCATTER_TICKS) / SHARD_FLIGHT_TICKS);

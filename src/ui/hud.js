@@ -1,6 +1,7 @@
 import { HERO, WALL_RADIUS } from '../sim/data.js';
 import { POP_TICKS } from './effects.js';
-import { formatCount } from './format.js';
+import { formatNumber } from './format.js';
+import { bossNameOf } from './palette.js';
 
 const POP_SCALE = 0.3;
 const LOW_HP = 0.35;
@@ -16,7 +17,9 @@ export function createHud(root) {
   const bossName = bossBar.querySelector('b');
   const wallet = root.querySelector('#hud-shards');
   const count = root.querySelector('#hud-shard-count');
-  const shown = { plan: null, stage: null, hp: null, road: null, passed: null, boss: null, bossHp: null, shards: null, pop: null };
+  const rate = root.querySelector('#hud-rate');
+  const applyRate = (value) => { rate.textContent = value > 0 ? `+${formatNumber(value, 3)}/秒` : ''; };
+  const shown = { rate: null, plan: null, stage: null, hp: null, road: null, passed: null, boss: null, bossHp: null, shards: null, pop: null };
   let walls = [];
   let current = null;
 
@@ -43,7 +46,7 @@ export function createHud(root) {
     const goal = document.createElement('i');
     goal.className = 'goal';
     marks.replaceChildren(...walls.map(({ mark }) => mark), goal);
-    bossName.textContent = `おお${run.stage.monster}`;
+    bossName.textContent = bossNameOf(run.stage);
     shown.passed = null;
   };
   const applyPassed = (count) => walls.forEach(({ mark }, i) => mark.classList.toggle('passed', i < count));
@@ -53,7 +56,7 @@ export function createHud(root) {
   };
   const applyBossHp = (value) => { bossFill.style.transform = `scaleX(${value})`; };
   const applyShards = (value) => {
-    count.textContent = formatCount(value);
+    count.textContent = formatNumber(value);
     count.setAttribute('aria-label', value);
   };
   const applyPop = (value) => { wallet.style.transform = value === 0 ? '' : `scale(${1 + POP_SCALE * (value / POP_TICKS)})`; };
@@ -74,6 +77,8 @@ export function createHud(root) {
       if (fighting) change('bossHp', run.boss.hp / run.boss.maxHp, applyBossHp);
       change('shards', shardsBefore + Math.floor(fx.shownShards), applyShards);
       change('pop', fx.popTicks, applyPop);
+      // 毎 tick 書き換えると読めないので、4 分の 1 秒ごとにする
+      if (fx.wallTicks % 15 === 0 || fx.wallTicks < 2) change('rate', Math.floor(fx.rate), applyRate);
     },
   };
 }

@@ -12,9 +12,15 @@ export const MONSTER_BODIES = ['#cdb4ff', '#e2557a', '#4f86c6', '#9b93a8', '#cf7
 export const STAGE_SKIES = [
   ['#0b0e22', '#1a1f4a'], ['#120b26', '#2a1a52'], ['#07181c', '#0f3a40'], ['#1c0e14', '#4a2030'],
   ['#150a24', '#3c1850'], ['#0a1612', '#1b3f2c'], ['#1a0810', '#4c1020'], ['#05050c', '#1c1c38'],
+  ['#0a0620', '#3a2468'],
 ];
 
 const channels = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16));
+
+// ステージ 9 から先は、同じモンスターの縁の色を周ごとに変える
+const TINT_RIMS = ['#7dffea', '#ffe38a', '#ff7ae0', '#9fb4ff'];
+export const rimOf = ({ monsterIndex, tint, castle }) => (castle ? '#ffe38a' : tint ? TINT_RIMS[(tint - 1) % TINT_RIMS.length] : STAGE_RIMS[monsterIndex]);
+export const bossNameOf = ({ castle, place, monster }) => (castle ? `${place}の主` : `おお${monster}`);
 
 export function mix(from, to, ratio) {
   const target = channels(to);

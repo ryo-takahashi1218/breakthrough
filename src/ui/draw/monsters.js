@@ -459,7 +459,30 @@ function sprite(w, h, paint) {
 const asIs = (color) => color;
 const whitened = (color) => blend(color, '#ffffff', 0.78);
 
-export function createMonsterSprites(species, rim) {
+// ステージ 9 のボス。石の胴に 3 つの塔、門が口で、窓が目になる城
+function castleBoss(art) {
+  body(art, [
+    part(svg('M-30 24 L-30 -8 L-24 -8 L-24 -2 L-18 -2 L-18 -8 L-12 -8 L-12 24 Z'), '#5d578c'),
+    part(svg('M30 24 L30 -8 L24 -8 L24 -2 L18 -2 L18 -8 L12 -8 L12 24 Z'), '#5d578c'),
+    part(svg('M-18 24 L-18 -16 L-11 -16 L-11 -10 L-4 -10 L-4 -16 L4 -16 L4 -10 L11 -10 L11 -16 L18 -16 L18 24 Z'), '#7a72ae'),
+    part(svg('M-9 -15 L0 -34 L9 -15 Z'), '#b03a78'),
+    part(svg('M-31 -8 L-21 -26 L-11 -8 Z'), '#b03a78'),
+    part(svg('M31 -8 L21 -26 L11 -8 Z'), '#b03a78'),
+  ]);
+  fill(art, svg('M-10 24 L-10 12 Q0 2 10 12 L10 24 Z'), '#120a26');
+  fangs(art, 0, 10, 16, 6, 4);
+  glowEye(art, -8, -3, 4, '#ffe38a');
+  glowEye(art, 8, -3, 4, '#ffe38a');
+  glowEye(art, -21, 8, 2.6, '#ff7ae0');
+  glowEye(art, 21, 8, 2.6, '#ff7ae0');
+  fill(art, starPath(0, -37, 6, 2.6), '#ffe38a');
+}
+
+// 城の絵の幅と、冠の星が切れないように下げる量
+const CASTLE_SPAN = 78;
+const CASTLE_DROP = 5;
+
+export function createMonsterSprites(species, rim, castle = false) {
   const paintOne = (tone) => (ctx) => {
     ctx.scale(MONSTER_FIT[species], MONSTER_FIT[species]);
     SPECIES[species]({ ctx, tone, rim, edge: 1, ink: 0.55, blur: 2 * SPRITE_SCALE, top: -11, bottom: 11 });
@@ -469,6 +492,13 @@ export function createMonsterSprites(species, rim) {
     WALLS[species]({ ctx, tone: asIs, rim, edge: 1.4, ink: 0.8, blur: 2.5 * SPRITE_SCALE, top: -18, bottom: 20 });
   };
   const paintBoss = (tone) => (ctx) => {
+    if (castle) {
+      const zoom = BOSS_BOX / CASTLE_SPAN;
+      ctx.translate(0, CASTLE_DROP);
+      ctx.scale(zoom, zoom);
+      castleBoss({ ctx, tone, rim: '#ffe38a', edge: 2.2 / zoom, ink: 1.2 / zoom, blur: 5 * SPRITE_SCALE, top: -30, bottom: 24 });
+      return;
+    }
     const zoom = BOSS_ZOOM * BOSS_FIT[species];
     ctx.translate(0, BOSS_DROP);
     ctx.scale(zoom, zoom);
@@ -525,20 +555,22 @@ export function createBossCracks() {
 
 const NO_OPTIONS = {};
 
+// 敵の数だけ save を呼ぶと、ブラウザが控えを片付ける回に画面が止まる。呼んだ側は、次の絵の前に変換を入れ直す
 // squash は正で横に広がって縦につぶれる。lean はラジアン、bob は下向きが正の論理 px
 export function drawMonster(ctx, sprites, kind, options = NO_OPTIONS) {
   const { hit = false, squash = 0, lean = 0, bob = 0, scale = 1, crack = null } = options;
   const art = (hit && (kind === 'boss' ? sprites.bossHit : kind === 'monster' && sprites.monsterHit)) || sprites[kind];
-  ctx.save();
   ctx.translate(0, bob);
   ctx.rotate(lean);
   ctx.scale(scale * (1 + squash), scale / (1 + squash));
   ctx.drawImage(art.image, -art.w / 2, -art.h / 2, art.w, art.h);
   if (hit && kind === 'wall') {
+    const { globalCompositeOperation, globalAlpha } = ctx;
     ctx.globalCompositeOperation = 'lighter';
-    ctx.globalAlpha *= 0.6;
+    ctx.globalAlpha = globalAlpha * 0.6;
     ctx.drawImage(art.image, -art.w / 2, -art.h / 2, art.w, art.h);
+    ctx.globalCompositeOperation = globalCompositeOperation;
+    ctx.globalAlpha = globalAlpha;
   }
   if (crack) ctx.drawImage(crack.image, -crack.w / 2, -crack.h / 2, crack.w, crack.h);
-  ctx.restore();
 }
