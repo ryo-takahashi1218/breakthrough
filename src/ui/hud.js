@@ -19,7 +19,7 @@ export function createHud(root) {
   const count = root.querySelector('#hud-shard-count');
   const rate = root.querySelector('#hud-rate');
   const applyRate = (value) => { rate.textContent = value > 0 ? `+${formatNumber(value, 3)}/秒` : ''; };
-  const shown = { rate: null, plan: null, stage: null, hp: null, road: null, passed: null, boss: null, bossHp: null, shards: null, pop: null };
+  const shown = { rate: null, plan: null, stage: null, hp: null, road: null, passed: null, boss: null, roadHidden: null, bossHp: null, shards: null, pop: null };
   let walls = [];
   let current = null;
 
@@ -50,10 +50,8 @@ export function createHud(root) {
     shown.passed = null;
   };
   const applyPassed = (count) => walls.forEach(({ mark }, i) => mark.classList.toggle('passed', i < count));
-  const applyBoss = (value) => {
-    road.hidden = value;
-    bossBar.hidden = !value;
-  };
+  const applyBoss = (value) => { bossBar.hidden = !value; };
+  const applyRoadHidden = (value) => { road.hidden = value; };
   const applyBossHp = (value) => { bossFill.style.transform = `scaleX(${value})`; };
   const applyShards = (value) => {
     count.textContent = formatNumber(value);
@@ -72,9 +70,12 @@ export function createHud(root) {
       const progress = Math.min(1, run.walked / run.length);
       change('road', progress, applyRoad);
       // 印を過ぎた扱いにするのは、かべを壊して先へ進んでから
-      change('passed', walls.filter(({ at }) => progress > at + 0.01).length, applyPassed);
+      const passed = walls.filter(({ at }) => progress > at + 0.01).length;
+      change('passed', passed, applyPassed);
       const fighting = run.bossSeen && !run.won;
       change('boss', fighting, applyBoss);
+      // 視界が広いと、かべがまだ残っているうちからボスが見える。進んでいるのが分かるように、抜けるまでは道のりも出す
+      change('roadHidden', fighting && passed === walls.length, applyRoadHidden);
       if (fighting) change('bossHp', run.boss.hp / run.boss.maxHp, applyBossHp);
       change('shards', shardsBefore + Math.floor(fx.shownShards), applyShards);
       change('pop', fx.popTicks, applyPop);

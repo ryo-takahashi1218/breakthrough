@@ -104,7 +104,9 @@ button {
 .meter b { position: absolute; inset: 0; padding: 0 8px; font-size: 11px; line-height: 14px; text-align: left; text-shadow: 0 0 3px #0a0a18, 0 0 3px #0a0a18; }
 #hud-hp { --fill: linear-gradient(#9dffc6, #2fd685); }
 #hud-hp i.low { background: linear-gradient(#ff8d9b, #ff2f4a); }
-#hud-road, #hud-boss { flex: 1 0 100%; height: 16px; }
+/* ボスが見えてからは左右に並べ、かべを抜けたらボスだけにする。高さを変えると画面が動くので、1 段に収める */
+#hud-way { display: flex; flex: 1 0 100%; gap: 6px; }
+#hud-road, #hud-boss { flex: 1 1 0; min-width: 0; height: 16px; }
 #hud-road b, #hud-boss b { line-height: 12px; }
 #hud-road { --fill: linear-gradient(#ffe9a8, #c98a2c); }
 #hud-boss { --fill: linear-gradient(#c79bff, #8250e8); }
