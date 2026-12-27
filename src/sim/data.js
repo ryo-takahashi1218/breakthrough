@@ -75,7 +75,7 @@ export const REBIRTH_STAGE = 8;
 export const REBIRTH_STEP = 5;
 // 転生したあとに必ず入るかけら。持っている強化の値段の合計に掛ける。
 // back は、越えたステージへ戻る途中で、負けたときと駆け抜けられなかったとき。すぐ越えたときも back にすると、雪だるま式に増える
-export const CATCH_UP = { loss: 3, back: 300 };
+export const CATCH_UP = { first: 3, after: 4, loss: 3, back: 300 };
 
 // ステージの式の係数
 export const STAGE_CURVE = {

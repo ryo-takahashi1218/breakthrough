@@ -23,6 +23,7 @@
         <li>やられたら強化して、もう一度</li>
       </ul>
       <div id="settings-controls">
+        <label><input type="checkbox" id="sound-input">音を出す</label>
         <label><input type="checkbox" id="calm-input">揺れを弱める</label>
         <button type="button" id="erase-button" hidden>進行を消す</button>
       </div>
@@ -67,7 +68,10 @@
       <p id="result-skills" data-testid="result-skills" hidden></p>
       <p id="rebirth-status" data-testid="rebirth-status"></p>
     </div>
-    <canvas id="preview" data-testid="preview" aria-hidden="true"></canvas>
+    <div id="preview-frame">
+      <canvas id="preview" data-testid="preview" aria-hidden="true"></canvas>
+      <button type="button" id="sound-button" data-testid="sound" aria-pressed="false"></button>
+    </div>
     <p id="result-guide" data-testid="result-guide" hidden></p>
     <div id="tabs" data-testid="tabs" role="tablist" aria-label="強化の組"></div>
     <div id="toolbar">

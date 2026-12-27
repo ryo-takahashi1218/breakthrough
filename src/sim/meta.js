@@ -180,7 +180,8 @@ function spent(save) {
 // 転生したあと、一番先のステージで負けたときと、前の転生までに越えたステージへ戻る途中では、これだけは入る。
 // 強さが桁で伸びるので、買い方が悪いと何も倒せず、かけらが入らないまま抜け出せなくなるため
 const consolation = (save, { stage, won, ticks }) => {
-  if (save.rebirths === 0 || stage !== save.stage) return 0;
+  if (stage !== save.stage) return 0;
+  if (save.rebirths === 0) return save.losses >= CATCH_UP.after ? Math.round(spent(save) * CATCH_UP.first) : 0;
   if (stage < save.best) return Math.round(spent(save) * (won && ticks <= DASH_TICKS ? CATCH_UP.loss : CATCH_UP.back));
   return won ? 0 : Math.round(spent(save) * CATCH_UP.loss);
 };
@@ -188,6 +189,8 @@ const consolation = (save, { stage, won, ticks }) => {
 // 実際に増えたかけらの数を返す
 export function applyResult(save, result) {
   const before = save.shards;
+  // 一番先のステージで続けて負けた回数。無い保存データは 0 から数える
+  if (result.stage === save.stage) save.losses = result.won ? 0 : (save.losses ?? 0) + 1;
   save.shards = Math.min(SHARDS_MAX, save.shards + Math.max(result.shards, consolation(save, result)));
   save.attempts += 1;
   if (getsFirstSkill(save, result)) save.levels[FIRST_SKILL] = 1;

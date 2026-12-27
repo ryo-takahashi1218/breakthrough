@@ -14,6 +14,7 @@ import { createRebirth } from './rebirth.js';
 import { createRehearsal } from './rehearsal.js';
 import { showNews } from './news.js';
 import { createSettings } from './settings.js';
+import { createSound } from './sound.js';
 import { eraseSave, loadSave, storeSave } from './storage.js';
 import { createView } from './view.js';
 
@@ -42,6 +43,7 @@ const previewCanvas = byId('preview');
 const preview = createPreview(previewCanvas, PREVIEW_SCALE);
 showNews(screens.title);
 const settings = createSettings(byId('settings'));
+const sound = createSound({ isOn: () => settings.flag('sound'), setOn: (on) => settings.setFlag('sound', on) });
 const endingCanvas = byId('ending-preview');
 const ending = createEnding(screens.ending);
 const shardTarget = { x: 0, y: 0 };
@@ -81,6 +83,7 @@ const game = {
     if (attempt.run.ended) finishAttempt();
   },
   clientPoint: view.clientPoint,
+  sound,
   get effects() { return attempt?.effects ?? null; },
 };
 window.__game = game;
@@ -119,7 +122,7 @@ function startAttempt() {
   rememberUpgrades(save);
   const seed = fixedSeed ?? Math.floor(Math.random() * MAX_SEED);
   look = weaponLook(save.levels);
-  attempt = createAttempt({ stageIndex: stageToPlay(), levels: save.levels, rebirths: save.rebirths, seed, shardTarget, calm: settings.isCalm(), look });
+  attempt = createAttempt({ stageIndex: stageToPlay(), levels: save.levels, rebirths: save.rebirths, seed, shardTarget, calm: settings.isCalm(), look, sound });
   shardsBefore = save.shards;
   settled = false;
   game.run = attempt.run;
@@ -245,6 +248,7 @@ function chooseStage(stage) {
 function buy(id, card, all) {
   if (!(all ? buyMax(game.save, id) : buyUpgrade(game.save, id))) return;
   storeSave(game.save);
+  sound.play('buy');
   showUpgrades(game.save);
   flashBought(card);
   preview.upgrade(game.save.levels, settings.isCalm());
@@ -280,6 +284,7 @@ function buyInBulk() {
   const bought = buyCheapest(game.save);
   if (!bought.levels) return;
   storeSave(game.save);
+  sound.play('buy');
   showUpgrades(game.save);
   toast(boughtText(bought));
   preview.upgrade(game.save.levels, settings.isCalm());
@@ -292,10 +297,26 @@ function doRebirth() {
   lastLoss = null;
   chosen = null;
   showResult(null);
+  sound.play('rebirth');
   rebirthScreen.celebrate(game.save, settings.isCalm());
 }
 
+function showSound() {
+  const on = settings.flag('sound');
+  byId('sound-input').checked = on;
+  byId('sound-button').textContent = on ? '♪ 音あり' : '♪ 音なし';
+  byId('sound-button').setAttribute('aria-pressed', String(on));
+}
+
+function switchSound() {
+  sound.toggle(!settings.flag('sound'));
+  showSound();
+}
+
 const rebirthScreen = createRebirth(doRebirth);
+showSound();
+byId('sound-button').addEventListener('click', switchSound);
+byId('sound-input').addEventListener('change', switchSound);
 bindResult({ buy, stage: chooseStage });
 for (const id of ['rebirth-button', 'ending-rebirth']) byId(id).addEventListener('click', () => rebirthScreen.ask(game.save));
 byId('bulk-button').addEventListener('click', buyInBulk);
