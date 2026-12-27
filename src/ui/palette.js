@@ -22,7 +22,7 @@ const channels = (hex) => [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 
 // ステージ 9 から先は、同じモンスターの縁の色を周ごとに変える
 const TINT_RIMS = ['#7dffea', '#ffe38a', '#ff7ae0', '#9fb4ff'];
 export const rimOf = ({ monsterIndex, tint, castle }) => (castle ? '#ffe38a' : tint ? TINT_RIMS[(tint - 1) % TINT_RIMS.length] : STAGE_RIMS[monsterIndex]);
-export const bossNameOf = ({ castle, place, monster }) => (castle ? `${place}の主` : `おお${monster}`);
+export const bossNameOf = ({ lord, place, monster }) => (lord !== null ? `${place}の主` : `おお${monster}`);
 
 export function mix(from, to, ratio) {
   const target = channels(to);

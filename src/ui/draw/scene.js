@@ -24,7 +24,7 @@ const WALL_BAR_WIDTH = 52;
 const WALL_BAR_TOP = -33;
 // 当たりの半径より絵が低いので、大きくして下げないと、離れた所で噛まれて見える
 const WALL_SCALE = 1.25;
-const CASTLE_BOSS_SCALE = 1.8;
+const LORD_SCALE = 1.8;
 const WALL_DROP = 23;
 const SPAWN_SCALE = 0.74;
 
@@ -61,7 +61,7 @@ export function drawFoe(canvas, { kind, stage, rest }) {
   if (crack) drawMonster(ctx, { wall: crack }, 'wall');
 }
 
-const artOf = (stage) => (monsterArt[`${stage.monsterIndex} ${rimOf(stage)}`] ??= createMonsterSprites(stage.monsterIndex, rimOf(stage), stage.castle));
+const artOf = (stage) => (monsterArt[`${stage.monsterIndex} ${rimOf(stage)} ${stage.lord}`] ??= createMonsterSprites(stage.monsterIndex, rimOf(stage), stage.lord));
 
 // 前の並びがほぼそのまま使えるので、挿入ソートが速い
 function sortByY(order, enemies) {
@@ -109,7 +109,7 @@ function drawMonsters(ctx, base, fx, run, order) {
     }
     placeAt(ctx, base, enemy.x, enemy.y + (wall ? WALL_DROP : 0));
     drawMonster(ctx, art, kind, {
-      scale: wall ? WALL_SCALE : (kind === 'boss' && run.stage.castle ? CASTLE_BOSS_SCALE : boost) * (enemy.stack > 1 ? 1 + Math.min(0.6, Math.log10(enemy.stack) * 0.3) : 1),
+      scale: wall ? WALL_SCALE : (kind === 'boss' && run.stage.lord !== null ? LORD_SCALE : boost) * (enemy.stack > 1 ? 1 + Math.min(0.6, Math.log10(enemy.stack) * 0.3) : 1),
       hit,
       squash: (seen.flash / HIT_FLASH_TICKS) * SQUASH * size,
       lean: Math.max(-MAX_LEAN, Math.min(MAX_LEAN, (HERO.x - enemy.x) * LEAN_PER_X)) + Math.sin(fx.clock * 0.09 + i * 2.3) * 0.08 * size,
