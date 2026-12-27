@@ -1,7 +1,7 @@
 import { ENEMY_CAP, HERO, stageAt } from '../../sim/data.js';
 import { HIT_FLASH_TICKS, crackStage } from '../effects.js';
 import { INK, bossNameOf, rimOf } from '../palette.js';
-import { BURST_COLOR, drawAirSkills, drawFlying, drawGoldAuras, drawGroundSkills, drawHeroSkills, drawStormTint } from '../skill-effects.js';
+import { BURST_COLOR, drawAirSkills, drawFlying, drawGoldAuras, drawGroundSkills, drawHeroSkills, drawStates, drawStormTint } from '../skill-effects.js';
 import { sprites } from '../sprites.js';
 import { paintBackground, paintHurtEdge } from './background.js';
 import { placeAt, stamp } from './base.js';
@@ -12,6 +12,7 @@ import { drawSweepGround, drawSweepTint } from './sweep.js';
 import { drawRageBalls, drawWeapon, drawWhirl } from './weapon.js';
 import { prepareGlows } from './skills.js';
 import { drawShellSpawn, prepareSkills2, spawnOf } from './skills2.js';
+import { prepareSkills3 } from './skills3.js';
 import { backScale, foeBoost, heroScale, scaleOf, shownWeapon, zoom } from './camera.js';
 import { drawNumbers } from './numbers.js';
 
@@ -165,6 +166,7 @@ export function createScene(view) {
       background = paintBackground({ ...view, k: view.k * back, originX, originY }, theme);
       hurtEdge = paintHurtEdge(view);
       prepareGlows(BURST_COLOR);
+      prepareSkills3();
       prepareSkills2(run.stage.monsterIndex);
       spawnOf(artOf(run.stage));
     },
@@ -193,6 +195,7 @@ export function createScene(view) {
       drawGroundSkills(ctx, world, fx, s);
       drawGoldAuras(ctx, world, fx, run);
       drawMonsters(ctx, world, fx, seen, order);
+      drawStates(ctx, world, fx, run, foeBoost(s));
       drawWhirl(ctx, world, fx, seen, look, calm);
       drawHero(ctx, hero, fx, run, look);
       drawWeapon(ctx, world, fx, seen, look);

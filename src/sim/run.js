@@ -1,6 +1,6 @@
 import {
   FIELD, HERO, ENEMY_CAP, MONSTER_CAP, MONSTER_RADIUS, BOSS_RADIUS, WALL_RADIUS, MAX_BITERS, KNOCKBACK_DECAY,
-  RUSH_START_TICKS, RUSH_DOUBLE_TICKS, FATIGUE_START_TICKS, FATIGUE_RATIO, KNOCKBACK_POWER_RATIO,
+  RUSH_DOUBLE_TICKS, FATIGUE_START_TICKS, FATIGUE_RATIO, KNOCKBACK_POWER_RATIO,
   MONSTER_KNOCKBACK_CAP, WEAPON, BURSTS_PER_TICK, BUMP_CELL, BUMP_MIN_SPEED, BUMP_CARRY, BUMP_CANDIDATES,
   BURST_MONSTER_RANGE, CHARGE_BLOW_IMPACT_TICK, WALK_SPEED, MONSTER_SPEED, HIT_MARGIN, DESPAWN_MARGIN, VIEW_REACH,
   VIEW_EXPONENT, VIEW_MIN_SCALE, DASH_MARGIN, DEPTH_GROWTH, WALL_SHARD_RATIO, WALL_BITE_RATIO, STAGE_CURVE,
@@ -9,6 +9,9 @@ import {
 import { LOW_HP } from './stats.js';
 import { weaponStats } from './meta.js';
 import { createRng } from './rng.js';
+import {
+  boom, clearEnemy, enemySkillState, explodeBlasts, guard, ignite, overflow, revive, skillState, trample, useSkills, whenKilled, wrap,
+} from './skills.js';
 
 // 小数の誤差で、0 になるはずの HP が残らないようにする
 const toCents = (value) => Math.round(value * 100) / 100;
@@ -33,6 +36,10 @@ const STAR_CHILD_TICKS = 20;
 // 星が落ち始める高さ（見える範囲の高さの何倍か）
 const STAR_DROP = 0.6;
 const HANE_RADIUS = 6;
+const NEAR_RANGE = 40;
+const RUSHING_SPEED = 2;
+const ECHO_TICKS = 30;
+const BACK_SHIFT = 7;
 
 // 相手や当たり方の条件つきの倍率
 function bonus(run, when, stat) {
@@ -67,6 +74,7 @@ export function createRun(stageIndex, levels, seed, rebirths = 0) {
     enemies: Array.from({ length: ENEMY_CAP }, () => ({
       x: 0, y: 0, angle: 0, seen: null, r: 0, hp: 0, maxHp: 0, kind: 'monster', alive: false, vx: 0, vy: 0, biteWait: 0,
       stack: 1, worth: 0, gold: false, flying: false, chain: 0, event: null, eventTick: -1, cracks: 0, fromShell: false,
+      ...enemySkillState(),
     })),
     plan,
     next: 0,
@@ -93,7 +101,7 @@ export function createRun(stageIndex, levels, seed, rebirths = 0) {
     healRoom: 0,
     bigHealed: 0,
     swarmWait: 0,
-    bursts: { count: 0, extra: 0, x: new Float64Array(BURSTS_PER_TICK), y: new Float64Array(BURSTS_PER_TICK) },
+    bursts: { count: 0, extra: 0, x: new Float64Array(BURSTS_PER_TICK), y: new Float64Array(BURSTS_PER_TICK), last: new Uint8Array(BURSTS_PER_TICK) },
     grid: {
       w: gridW, h: gridH, x0: view.x0 - GRID_PAD, y0: view.y0 - GRID_PAD, tick: -1,
       head: new Int16Array(gridW * gridH), next: new Int16Array(ENEMY_CAP),
@@ -117,7 +125,10 @@ export function createRun(stageIndex, levels, seed, rebirths = 0) {
     hane: [],
     haneCharge: 0,
     nextId: 1,
+    echo: null,
+    ...skillState(),
   };
+  run.rushing = weapon.stats['start.dash'] >= 1;
   if (weapon.stats['rage.damage'] > 0) run.rage = Math.min(run.rageMax, Math.round(weapon.stats['rage.start']));
   for (let i = 0; i < FIRST_GROUP; i++) {
     const angle = -Math.PI * (0.15 + 0.7 * rng());
@@ -155,6 +166,7 @@ function put(run, enemy, x, y) {
   enemy.eventTick = -1;
   enemy.cracks = 0;
   enemy.fromShell = false;
+  clearEnemy(enemy);
   enemy.alive = true;
   run.aliveCount += 1;
 }
@@ -269,7 +281,9 @@ export function step(run) {
   refresh(run);
 
   for (const enemy of enemies) {
-    if (!enemy.alive || (enemy.vx === 0 && enemy.vy === 0)) continue;
+    if (!enemy.alive) continue;
+    if (enemy.frozen > 0) enemy.frozen -= 1;
+    if (enemy.vx === 0 && enemy.vy === 0) continue;
     enemy.x = Math.min(view.x0 + view.w + WALL_RADIUS, Math.max(view.x0 - WALL_RADIUS, enemy.x + enemy.vx));
     enemy.y = Math.max(view.y0 - WALL_RADIUS, enemy.y + enemy.vy);
     enemy.vx *= KNOCKBACK_DECAY;
@@ -286,8 +300,8 @@ export function step(run) {
     events.push({ type: 'boss' });
   }
 
-  const rush = 2 ** (Math.max(0, run.tick - RUSH_START_TICKS) / RUSH_DOUBLE_TICKS);
-  if (run.lastStandTicks === 0) bite(run, rush);
+  const rush = 2 ** (Math.max(0, run.tick - run.stats['rush.start']) / RUSH_DOUBLE_TICKS);
+  if (run.lastStandTicks === 0 && !run.rushing) bite(run, rush);
 
   if (hero.hp === 0 && run.stats['lastStand.ticks'] > 0 && !run.lastStandUsed) {
     run.lastStandUsed = true;
@@ -298,8 +312,12 @@ export function step(run) {
   if (run.lastStandTicks > 0) {
     run.lastStandTicks -= 1;
     // 暴れている間に回復した分では立ち直らない
-    if (run.lastStandTicks === 0) hero.hp = 0;
+    if (run.lastStandTicks === 0) {
+      hero.hp = 0;
+      if (run.stats['lastStand.boom'] > 0) boom(run, run.stats['lastStand.boom'], 'lastStand');
+    }
   }
+  if (hero.hp === 0 && run.lastStandTicks === 0 && !run.won) revive(run);
 
   run.tick += 1;
   if ((hero.hp === 0 && run.lastStandTicks === 0) || run.won) {
@@ -311,7 +329,7 @@ export function step(run) {
 
 // Math.hypot と ** は、使い捨てのメモリを多く作って画面が止まる回を生むので使わない
 const square = (x) => x * x;
-const lengthOf = (x, y) => Math.sqrt(x * x + y * y);
+export const lengthOf = (x, y) => Math.sqrt(x * x + y * y);
 const touches = (enemy, hero) => lengthOf(enemy.x - hero.x, enemy.y - hero.y) <= enemy.r + HERO.r + TOUCH_SLACK;
 
 function bite(run, rush) {
@@ -320,23 +338,28 @@ function bite(run, rush) {
   let hurt = 0;
   let swarm = 0;
   let bites = 0;
+  let first = null;
   for (const enemy of enemies) {
-    if (!enemy.alive) continue;
+    if (!enemy.alive || enemy.frozen > 0) continue;
     if (enemy.kind === 'monster') {
-      if (swarm < MAX_BITERS && touches(enemy, hero)) swarm += 1;
+      if (swarm < MAX_BITERS && touches(enemy, hero)) {
+        swarm += 1;
+        first ??= enemy;
+      }
       continue;
     }
     if (enemy.biteWait > 0) enemy.biteWait -= 1;
     if (enemy.biteWait > 0 || !touches(enemy, hero)) continue;
     enemy.biteWait = interval;
     bites += 1;
+    if (guard(run, enemy)) continue;
     hurt += (enemy.kind === 'boss' ? stage.bossBite : stage.bite * WALL_BITE_RATIO) * rush;
   }
   if (run.swarmWait > 0) run.swarmWait -= 1;
   if (swarm > 0 && run.swarmWait === 0) {
     run.swarmWait = interval;
     bites += 1;
-    hurt += stage.bite * swarm * rush;
+    if (!guard(run, first)) hurt += stage.bite * swarm * rush;
   }
   if (bites > 0) anger(run, bites);
   hurt *= 1 - stats.armor;
@@ -370,7 +393,7 @@ function approach(run) {
   const { hero, view, enemies } = run;
   const speed = (MONSTER_SPEED / view.scale) * (1 - run.stats['enemy.slow']);
   for (const enemy of enemies) {
-    if (!enemy.alive || enemy.kind !== 'monster') continue;
+    if (!enemy.alive || enemy.kind !== 'monster' || enemy.frozen > 0) continue;
     const dx = enemy.x - hero.x;
     const dy = enemy.y - hero.y;
     const distance = Math.sqrt(dx * dx + dy * dy);
@@ -388,8 +411,9 @@ function approach(run) {
 // かべとボスに触れるまで歩き、歩いた分だけ敵を下へ流す
 function walk(run) {
   const { hero, enemies, view, stats } = run;
-  const dashing = !enemyNear(run);
-  let move = run.pace * stats['walk.speed'] * (dashing ? stats['dash.speed'] : 1);
+  if (run.rushing) trample(run);
+  const dashing = run.rushing || !enemyNear(run);
+  let move = run.pace * stats['walk.speed'] * (dashing ? stats['dash.speed'] : 1) * (run.rushing ? RUSHING_SPEED : 1);
   for (const enemy of run.bigs) {
     if (!enemy.alive || enemy.y >= hero.y) continue;
     const near = enemy.r + HERO.r;
@@ -399,6 +423,7 @@ function walk(run) {
     if (room < move) move = room > TOUCH_SLACK ? room : 0;
   }
   run.walking = move > 0;
+  if (!run.walking) run.rushing = false;
   run.dashing = dashing && run.walking;
   run.walked += move;
   if (run.blow) run.blow.y += move;
@@ -407,6 +432,8 @@ function walk(run) {
     star.ty += move;
   }
   for (const ball of run.hane) ball.y += move;
+  for (const rock of run.boulders) rock.y += move;
+  for (const blast of run.blasts) blast.y += move;
   const bottom = view.y0 + view.h + DESPAWN_MARGIN;
   // 歩く速さの強化で寄ってくる敵に早くぶつかると弱くなるので、増えた分はモンスターを流さない
   const drift = dashing ? move : Math.min(move, run.pace);
@@ -466,11 +493,14 @@ function attack(run, rush) {
   chargeBlow(run);
   sweep(run, rush);
   if (stats['wave.damage'] > 0) wave(run);
+  if (run.echo) echo(run);
   if (stats['stomp.damage'] > 0) stomp(run);
   if (stats['bump.damage'] > 0) bump(run);
   if (stats['hane.damage'] > 0) bounce(run);
   if (stats['star.damage'] > 0) starfall(run);
+  useSkills(run);
   explode(run);
+  explodeBlasts(run);
   for (const shell of run.shellQueue) spawnShell(run, shell);
   run.shellQueue.length = 0;
   if (run.healed > 0) run.events.push({ type: 'heal', amount: run.healed });
@@ -514,7 +544,7 @@ const hitExtra = { ball: false, crit: false, by: undefined };
 // 鎖で当たっても鉄球の強さ。鎖が画面の外まで伸びたときに弱くならないようにする
 function hit(run, enemy, dx, dy, rush, ball, passes) {
   const { stats, rng } = run;
-  const chance = stats['crit.chance'];
+  const chance = enemy.frozen > 0 ? Math.min(1, stats['crit.chance'] * stats['freeze.crit']) : stats['crit.chance'];
   const critical = stats['crit.damage'] * bonus(run, 'crit', 'damage');
   const base = stats.power * WEAPON.ballDamage;
   let crit;
@@ -534,7 +564,9 @@ function hit(run, enemy, dx, dy, rush, ball, passes) {
   // 稲妻の数の上限を超えた分は、そのままダメージに足す
   const spare = bolts > 0 && run.lightnings >= stats['bolt.perTick'];
   if (spare) amount += share(run, stats['bolt.damage']) * bolts;
+  if (stats['burn.damage'] > 0) ignite(run, enemy);
   damage(run, enemy, amount, dx, dy, hitExtra, passes);
+  if (enemy.kind !== 'monster' && enemy.alive && stats['bind.damage'] > 0) wrap(run, enemy, passes);
   if (bolts > 0 && !spare) lightning(run, enemy, bolts);
   if (!enemy.alive || enemy.kind !== 'monster') return;
   const weight = Math.min(MONSTER_KNOCKBACK_CAP, (KNOCKBACK_POWER_RATIO * stats.power * stats.damage) / enemy.maxHp);
@@ -552,7 +584,7 @@ const BY_HANE = { by: 'hane' };
 const away = { distance: 0, dx: 0, dy: 0 };
 
 // 外向きの向き。主人公に重なる敵は上へ。返す物は使い回すので、その場で値を取り出す
-function outward(run, enemy) {
+export function outward(run, enemy) {
   const ox = enemy.x - run.hero.x;
   const oy = enemy.y - run.hero.y;
   const distance = lengthOf(ox, oy);
@@ -563,7 +595,7 @@ function outward(run, enemy) {
 }
 
 // hit の出来事は 1 tick・1 体に 1 つ。2 回目からは hits に足す
-function damage(run, enemy, amount, dx, dy, extra, hits = 1) {
+export function damage(run, enemy, amount, dx, dy, extra, hits = 1) {
   if (!hittable(run, enemy)) return;
   const { stats } = run;
   const big = enemy.kind !== 'monster';
@@ -571,6 +603,8 @@ function damage(run, enemy, amount, dx, dy, extra, hits = 1) {
   let ratio = stats.damage * (1 + run.rage * stats['rage.damage']) * (1 + enemy.cracks * stats['shell.weaken']);
   if (big) ratio *= stats['big.damage'] * bonus(run, enemy.kind, 'damage');
   else if (enemy.gold) ratio *= bonus(run, 'gold', 'damage');
+  if (run.lastStandTicks > 0) ratio *= stats['lastStand.damage'];
+  if (enemy.frozen > 0) ratio *= stats['freeze.damage'];
   const before = enemy.hp;
   const raw = Math.max(1, Math.round(amount * ratio));
   const dealt = Math.min(before, raw);
@@ -624,7 +658,7 @@ function heal(run, amount) {
 }
 
 function kill(run, enemy, event) {
-  const { stats, bursts } = run;
+  const { stats } = run;
   const boss = enemy.kind === 'boss';
   remove(run, enemy);
   run.killed += enemy.stack;
@@ -632,14 +666,25 @@ function kill(run, enemy, event) {
   if (enemy.gold) event.gold = true;
   if (boss) run.won = true;
   else if (stats['burst.chance'] > 0 && run.rng() < stats['burst.chance']) {
-    if (bursts.count < BURSTS_PER_TICK) {
-      bursts.x[bursts.count] = enemy.x;
-      bursts.y[bursts.count] = enemy.y;
-      bursts.count += 1;
-    } else bursts.extra += 1;
+    addBurst(run, enemy, 0);
   }
   if (enemy.kind === 'wall') run.events.push({ type: 'wall', x: enemy.x, y: enemy.y, r: enemy.r });
-  heal(run, stats['heal.kill'] * enemy.stack * (enemy.fromShell ? stats['shell.heal'] : 1));
+  whenKilled(run, enemy);
+  const amount = stats['heal.kill'] * enemy.stack * (enemy.fromShell ? stats['shell.heal'] : 1);
+  const healed = heal(run, amount);
+  if (stats['orb.damage'] > 0) overflow(run, amount - healed);
+}
+
+// last が 1 の弾けからは、もう一度の弾けは続かない
+function addBurst({ bursts }, { x, y }, last) {
+  if (bursts.count >= BURSTS_PER_TICK) {
+    bursts.extra += 1;
+    return;
+  }
+  bursts.x[bursts.count] = x;
+  bursts.y[bursts.count] = y;
+  bursts.last[bursts.count] = last;
+  bursts.count += 1;
 }
 
 // かべ・ボスの前で止まっている間も回復する。上限が無いと耐え続けられる
@@ -649,7 +694,7 @@ function healByBigHit(run) {
   run.bigHealed += heal(run, Math.min(stats['heal.kill'] * stats['heal.hit'], room));
 }
 
-const share = (run, ratio) => Math.max(1, Math.round(run.stats.power * ratio));
+export const share = (run, ratio) => Math.max(1, Math.round(run.stats.power * ratio * run.stats['tech.damage']));
 
 // 鉄球が 1 回転するごとに 1 回。1 tick に何回転もしたら、その回数ぶんをまとめる
 function wave(run) {
@@ -660,11 +705,25 @@ function wave(run) {
   const { hero, stats } = run;
   const r = Math.min(stats.reach + stats['ball.radius'], run.view.h) + stats['wave.range'];
   run.events.push({ type: 'wave', x: hero.x, y: hero.y, r });
-  ring(run, r, share(run, stats['wave.damage']) * count, 'wave', count);
+  const amount = share(run, stats['wave.damage']) * count;
+  ring(run, r, amount, 'wave', count);
+  if (stats['wave.echo'] < 1) return;
+  // 速く回ると毎 tick 出るので、戻る波は 1 つにまとめる
+  run.echo ??= { tick: run.tick + ECHO_TICKS, r, amount: 0, count: 0 };
+  run.echo.amount += amount;
+  run.echo.count += count;
+}
+
+function echo(run) {
+  const { tick, r, amount, count } = run.echo;
+  if (run.tick < tick) return;
+  run.echo = null;
+  run.events.push({ type: 'waveBack', x: run.hero.x, y: run.hero.y, r });
+  ring(run, r, amount, 'wave', count);
 }
 
 // 主人公を中心にした輪の中の敵すべて
-function ring(run, radius, amount, by, hits = 1) {
+export function ring(run, radius, amount, by, hits = 1) {
   const extra = { by };
   for (const enemy of run.enemies) {
     if (!enemy.alive) continue;
@@ -674,7 +733,7 @@ function ring(run, radius, amount, by, hits = 1) {
 }
 
 function stomp(run) {
-  if (run.walking) {
+  if (run.walking && run.stats['stomp.march'] < 1) {
     run.stoppedTicks = 0;
     return;
   }
@@ -692,14 +751,19 @@ function chargeBlow(run) {
     if (run.tick < blow.tick) return;
     run.blow = null;
     area(run, blow.x, blow.y, stats['blow.radius'], share(run, stats['blow.damage']), 'chargeBlow');
+    if (stats['blow.again'] >= 1 && !blow.again) dropBlow(run, blow, true);
     return;
   }
   if (run.charge < 1) return;
   const target = run.bigs.find((e) => e.alive && touches(e, hero));
   if (!target) return;
   run.charge = 0;
-  run.blow = { x: target.x, y: target.y, tick: run.tick + CHARGE_BLOW_IMPACT_TICK };
-  run.events.push({ type: 'chargeBlow', x: target.x, y: target.y });
+  dropBlow(run, target, false);
+}
+
+function dropBlow(run, { x, y }, again) {
+  run.blow = { x, y, tick: run.tick + CHARGE_BLOW_IMPACT_TICK, again };
+  run.events.push({ type: 'chargeBlow', x, y });
 }
 
 // 総当たりを避けるため、升目に分ける。1 tick に 1 回、使うときに作る
@@ -722,7 +786,7 @@ const cellX = (grid, x) => Math.min(grid.w - 1, Math.max(0, Math.floor((x - grid
 const cellY = (grid, y) => Math.min(grid.h - 1, Math.max(0, Math.floor((y - grid.y0) / BUMP_CELL)));
 
 // (x, y) から range 以内に体がかかる敵。visit が true を返したら打ち切る
-function around(run, x, y, range, visit) {
+export function around(run, x, y, range, visit) {
   const grid = gridOf(run);
   const pad = range + WALL_RADIUS;
   const right = cellX(grid, x + pad);
@@ -739,7 +803,7 @@ function around(run, x, y, range, visit) {
   }
 }
 
-function area(run, x, y, radius, amount, by) {
+export function area(run, x, y, radius, amount, by) {
   const extra = { by };
   around(run, x, y, radius, (enemy) => {
     const { dx, dy } = outward(run, enemy);
@@ -748,7 +812,7 @@ function area(run, x, y, radius, amount, by) {
 }
 
 // かべとボスを先に、次に近いモンスターを選ぶ
-function nearest(run, x, y, bigRange, monsterRange, skip) {
+export function nearest(run, x, y, bigRange, monsterRange, skip) {
   let best = null;
   let bestScore = Infinity;
   for (const enemy of run.bigs) {
@@ -760,14 +824,27 @@ function nearest(run, x, y, bigRange, monsterRange, skip) {
     }
   }
   if (best) return best;
-  around(run, x, y, monsterRange, (enemy) => {
-    const distance = lengthOf(enemy.x - x, enemy.y - y) - enemy.r;
-    if (distance < bestScore && !skip.includes(enemy)) {
-      best = enemy;
-      bestScore = distance;
+  // 近くから探し、いなければ広げる。範囲の中に 1 体でもいれば、それより近い敵は外にいない
+  const grid = gridOf(run);
+  for (let range = Math.min(NEAR_RANGE, monsterRange); ; range = Math.min(range * 3, monsterRange)) {
+    const pad = range + WALL_RADIUS;
+    const right = cellX(grid, x + pad);
+    const bottom = cellY(grid, y + pad);
+    bestScore = range;
+    for (let cy = cellY(grid, y - pad); cy <= bottom; cy++) {
+      for (let cx = cellX(grid, x - pad); cx <= right; cx++) {
+        for (let i = grid.head[cy * grid.w + cx]; i >= 0; i = grid.next[i]) {
+          const enemy = run.enemies[i];
+          const near = bestScore + enemy.r;
+          const gap = square(enemy.x - x) + square(enemy.y - y);
+          if (!enemy.alive || (best ? gap >= near * near : gap > near * near) || skip.includes(enemy)) continue;
+          best = enemy;
+          bestScore = Math.sqrt(gap) - enemy.r;
+        }
+      }
     }
-  });
-  return best;
+    if (best || range >= monsterRange) return best;
+  }
 }
 
 function lightning(run, from, bolts) {
@@ -788,8 +865,14 @@ function lightning(run, from, bolts) {
     points.push({ x: from.x, y: from.y - from.r * 0.7 });
   }
   run.lightnings += 1;
-  run.events.push({ type: 'lightning', points });
   const amount = share(run, stats['bolt.damage']) * bolts;
+  if (stats['bolt.back'] >= 1) {
+    for (let i = targets.length - 1; i >= 0; i--) {
+      points.push({ x: points[i].x + BACK_SHIFT, y: points[i].y + BACK_SHIFT });
+      targets.push(targets[i]);
+    }
+  }
+  run.events.push({ type: 'lightning', points });
   for (const enemy of targets) {
     if (!enemy.alive) continue;
     const { dx, dy } = outward(run, enemy);
@@ -814,6 +897,7 @@ function bump(run) {
     const big = other.kind !== 'monster';
     const { dx, dy } = outward(run, other);
     damage(run, other, big ? amount * stats['bump.big'] : amount, dx, dy, BY_BUMP);
+    if (stats['bump.burst'] > 0 && run.rng() < stats['bump.burst']) addBurst(run, other, 0);
     if (big || !other.alive || enemy.chain + 1 >= stats['bump.chain']) continue;
     other.vx = enemy.vx * BUMP_CARRY;
     other.vy = enemy.vy * BUMP_CARRY;
@@ -857,6 +941,7 @@ function explode(run) {
       if (!enemy.alive) continue;
       const { dx, dy } = outward(run, enemy);
       damage(run, enemy, shard, dx, dy, BY_BURST);
+      if (stats['burst.again'] > 0 && !bursts.last[k] && run.rng() < stats['burst.again']) addBurst(run, enemy, 1);
     }
     area(run, x, y, r, share(run, stats['burst.damage'] * over), 'burst');
   }

@@ -89,6 +89,52 @@ export const STATS = {
   'hane.speed': { init: 6, max: 20 },
   'hane.every': { init: 6, min: 1, down: true },  // 1 つ出すのに要る鉄球の当たり
   'hane.split': { init: 0, max: 1 },          // 当たったときに分かれる確率
+  // 技の全体と、もう一度起きる動き
+  'tech.damage': { init: 1 },                 // すべての技の威力の倍率
+  'burst.again': { init: 0, max: 1 },         // 破片の当たった所がもう一度弾ける確率（そこからは続かない）
+  'bolt.back': { init: 0, max: 1 },           // 1 なら、稲妻が来た道を戻って、もう一度当たる
+  'blow.again': { init: 0, max: 1 },          // 1 なら、同じ所へもう一度落ちる
+  'stomp.march': { init: 0, max: 1 },         // 1 なら、歩いている間も出る
+  'bump.burst': { init: 0, max: 1 },          // ぶつかられた敵の所で弾ける確率
+  'wave.echo': { init: 0, max: 1 },           // 1 なら、少しあとに外から戻って、もう一度当たる
+  'lastStand.damage': { init: 1 },            // 暴れる間のダメージの倍率
+  'lastStand.boom': { init: 0 },              // 暴れ終わりに見える範囲へ入るダメージ（power の何倍か）
+  // 挑戦の始めと、倒れたとき
+  'rush.start': { init: 3000, max: 5400 },    // 噛む力が上がり始める tick
+  'revive.count': { init: 0, max: 1 },
+  'revive.hp': { init: 0.5, max: 1 },         // 立ち上がるときの体力（最大の何倍か）
+  'start.boom': { init: 0 },                  // 挑戦の初めに見える範囲へ入るダメージ（power の何倍か）
+  'start.dash': { init: 0, max: 1 },          // 1 なら、最初のかべまで駆けぬける
+  // 巻きつく鎖（かべ・ボスに鉄球が当たるとたまる）
+  'bind.damage': { init: 0 },                 // power の何倍か
+  'bind.hits': { init: 12, min: 2, down: true }, // 1 周巻くのに要る当たり
+  'bind.whip': { init: 0, max: 1 },           // 1 なら、締めたとき近くの敵へ半分の威力が飛ぶ
+  // うずまき（止められている間に開く）
+  'vortex.pull': { init: 0, max: 6 },         // 1 tick に引く距離
+  'vortex.radius': { init: 140 },
+  'vortex.time': { init: 60 },                // 開いている tick
+  'vortex.interval': { init: 180, min: 60, down: true }, // 開く間の tick。time 以下なら開いたまま
+  // 命の玉（体力が満タンのときの回復でできる）
+  'orb.damage': { init: 0 },                  // power の何倍か
+  'orb.count': { init: 2, max: 8 },
+  'orb.need': { init: 0.15, min: 0.03, down: true }, // 玉 1 つに要る、あふれた回復（最大の体力の何倍か）
+  'orb.guard': { init: 1, max: 4 },           // 玉 1 つで防げる噛みつきの回数
+  // 転がる大岩（かべを壊すと出る）
+  'boulder.damage': { init: 0 },              // power の何倍か
+  'boulder.radius': { init: 24 },
+  'boulder.count': { init: 1, max: 2 },
+  // 凍る輪（止められている間に広がる）
+  'freeze.ticks': { init: 0, max: 100 },
+  'freeze.radius': { init: 80 },
+  'freeze.damage': { init: 1 },               // 凍った敵へのダメージの倍率
+  'freeze.crit': { init: 2 },                 // 凍った敵への会心の出やすさの倍率
+  'freeze.shatter': { init: 0 },              // 凍った敵が倒れたときの範囲のダメージ（power の何倍か）
+  // 燃えうつり
+  'burn.damage': { init: 0 },                 // 火 1 つのダメージ（power の何倍か）
+  'burn.stack': { init: 10, max: 20 },        // かべ・ボスに重なる火の数
+  'burn.spread': { init: 2, max: 8 },         // 倒れたときに火が移る相手の数
+  'burn.interval': { init: 30, min: 10, down: true },
+  'burn.blast': { init: 0 },                  // 燃えた敵が倒れたときの範囲のダメージ（power の何倍か）
 };
 
 // 主人公の状態の条件。どの stat にも使える（reach・ball.count・hp は挑戦の始めの値のまま）

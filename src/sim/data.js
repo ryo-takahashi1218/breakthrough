@@ -39,8 +39,7 @@ export const VIEW_MIN_SCALE = 0.3;
 export const DEPTH_GROWTH = 0.6;
 export const WALL_SHARD_RATIO = 8;
 export const WALL_BITE_RATIO = 2.5;
-// この tick を過ぎると噛む力が倍々で上がる（長引いた挑戦を必ず決着させる）
-export const RUSH_START_TICKS = 50 * TICKS_PER_SECOND;
+// 噛む力は、stats の rush.start を過ぎるとこの間隔で倍になる（長引いた挑戦を必ず決着させる）
 export const RUSH_DOUBLE_TICKS = 10 * TICKS_PER_SECOND;
 // 敵が届かないまま続く挑戦も終わらせる
 export const FATIGUE_START_TICKS = 90 * TICKS_PER_SECOND;
@@ -58,7 +57,7 @@ export const STAGE_CURVE = {
   spawn: 3, spawnStep: 0.4, spawnCapStage: 20, spawnRampTicks: 25 * TICKS_PER_SECOND, spawnCap: 40,
   hp: 14, hpGrowth: 10, hpCurve: 1.75,
   // 星の城から先で掛ける倍率。技どうしの掛け算で強くなる分に合わせる
-  lateGrowth: 15,
+  lateGrowth: 45,
   bite: 1.3, biteGrowth: 1.3,
   shards: 1, shardsGrowth: 7,
   wallHp: 14, bossHp: 40, castleHp: 3, bossShards: 10, bossBite: 3,
@@ -72,7 +71,8 @@ export function stageAt(index) {
   const m = Math.min(index, REBIRTH_STAGE);
   const curve = (m * (m - 1)) / 2 + (index - m) * m;
   const late = c.lateGrowth ** Math.max(0, index - REBIRTH_STAGE + 1);
-  const hp = Math.round(c.hp * c.hpGrowth ** index * c.hpCurve ** curve * late);
+  // 遠いステージで無限大になると計算が壊れるので、上限を置く
+  const hp = Math.min(1e290, Math.round(c.hp * c.hpGrowth ** index * c.hpCurve ** curve * late));
   const shardsPerKill = Math.round(c.shards * c.shardsGrowth ** index);
   const bite = c.bite * c.biteGrowth ** index;
   // ステージ 9 は、1 回目の転生で開く「星の城」

@@ -7,6 +7,11 @@ import { placeAt } from './draw/base.js';
 import {
   HANE_SPARK_TICKS, SHELL_TICKS, STAR_IMPACT_TICK, STAR_TICKS, drawHaneBall, drawHaneSpark, drawShellBreak, drawStar,
 } from './draw/skills2.js';
+import {
+  BIND_TICKS, BOOM_TICKS, BOULDER_TICKS, FIRE_BLAST_TICKS, FIRE_JUMP_TICKS, FREEZE_TICKS, ICE_SHARD_TICKS, LIFE_ORB_TICKS,
+  REVIVE_TICKS, VORTEX_TICKS, drawBind, drawBoom, drawBoulder, drawBoulderBreak, drawFireBlast, drawFireJump, drawFlame,
+  drawFreeze, drawIce, drawIceShard, drawLifeOrb, drawOrbs, drawRevive, drawVortex, drawWraps,
+} from './draw/skills3.js';
 
 export const BURST_COLOR = '#ff5fc4';
 const STORM_RADIUS = 90;
@@ -20,6 +25,11 @@ const MIN_STAR_R = 24;
 const MIN_HANE_R = 7;
 const MIN_SHELL_R = 18;
 const MIN_SPARK_SCALE = 0.7;
+const MIN_BLAST_R = 26;
+const MIN_ROCK_R = 14;
+const ICE_CAP = 40;
+const FLAME_CAP = 24;
+const STATE_SIZE = 30;
 
 // (x, y) を中心に k 倍して、原点に描く
 function zoomAt(ctx, x, y, k, draw) {
@@ -30,6 +40,7 @@ function zoomAt(ctx, x, y, k, draw) {
   ctx.translate(-x, -y);
 }
 
+const floored = (item, min, s) => ({ x: item.x, y: item.y, age: item.age, r: Math.max(item.r, min / s) });
 const floorScale = (r, min, s) => Math.max(1, min / (r * s));
 
 // 上限を超えた分は古いものから上書きする
@@ -58,9 +69,20 @@ const KINDS = {
     draw: (ctx, item, s) => zoomAt(ctx, item.x, item.y, Math.max(1, MIN_SPARK_SCALE / s),
       () => drawHaneSpark(ctx, { x: 0, y: 0, age: item.age })),
   },
+  waveBack: { cap: 2, ticks: WAVE_TICKS, draw: (ctx, item) => drawWave(ctx, { ...item, age: WAVE_TICKS - item.age }) },
+  vortex: { cap: 2, ticks: VORTEX_TICKS, draw: drawVortex },
+  freeze: { cap: 2, ticks: FREEZE_TICKS, draw: drawFreeze },
+  bind: { cap: 3, ticks: BIND_TICKS, draw: drawBind },
+  lifeOrb: { cap: 4, ticks: LIFE_ORB_TICKS, draw: drawLifeOrb },
+  boulder: { cap: 4, ticks: BOULDER_TICKS, draw: drawBoulderBreak },
+  iceShard: { cap: 8, ticks: ICE_SHARD_TICKS, draw: (ctx, item, s) => drawIceShard(ctx, floored(item, MIN_BLAST_R, s)) },
+  burn: { cap: 8, ticks: FIRE_JUMP_TICKS, draw: drawFireJump },
+  burnBlast: { cap: 8, ticks: FIRE_BLAST_TICKS, draw: (ctx, item, s) => drawFireBlast(ctx, floored(item, MIN_BLAST_R, s)) },
+  boom: { cap: 2, ticks: BOOM_TICKS, draw: drawBoom },
+  revive: { cap: 1, ticks: REVIVE_TICKS, draw: drawRevive },
 };
 // 地面に寝かせる輪は、モンスターの下に描く
-const GROUND = ['stomp'];
+const GROUND = ['stomp', 'vortex', 'freeze'];
 const AIR = Object.keys(KINDS).filter((type) => !GROUND.includes(type));
 
 export function createSkillState() {
@@ -107,7 +129,7 @@ export function updateSkills(skills, run, pace, scroll) {
       const before = item.age;
       item.age += pace;
       if (type === 'chargeBlow' && before < CHARGE_BLOW_IMPACT_TICK && item.age >= CHARGE_BLOW_IMPACT_TICK) landed = true;
-      if (item.age >= KINDS[type].ticks) items[i] = null;
+      if (item.age >= (item.ticks ?? KINDS[type].ticks)) items[i] = null;
       else if (scroll) scrollItem(item, scroll);
     }
   }
@@ -133,12 +155,39 @@ export const drawGroundSkills = (ctx, base, fx, s) => drawKinds(ctx, base, fx.sk
 
 export const drawAirSkills = (ctx, base, fx, s) => drawKinds(ctx, base, fx.skills, AIR, s);
 
-// 落ちている途中の星と、はね玉
-export function drawFlying(ctx, base, run, s) {
-  const { stars = [], hane = [] } = run;
+// 凍った敵の氷、燃えている敵の火、大物に巻いた鎖。敵の数だけ重ならないように数を抑える
+export function drawStates(ctx, base, fx, run, boost) {
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
   placeAt(ctx, base, 0, 0);
+  let ice = 0;
+  let flames = 0;
+  const { clock } = fx;
+  const most = run.stats?.['burn.stack'] ?? 1;
+  for (let i = 0; i < run.enemies.length; i += 1) {
+    const enemy = run.enemies[i];
+    if (!enemy.alive || fx.enemyViews[i].swept) continue;
+    const big = enemy.kind !== 'monster';
+    const size = big ? enemy.r * 2.6 : STATE_SIZE * boost;
+    if (enemy.wraps > 0) drawWraps(ctx, { x: enemy.x, y: enemy.y, r: enemy.r, wraps: enemy.wraps, clock });
+    if (enemy.burn > 0 && (big || flames < FLAME_CAP)) {
+      if (!big) flames += 1;
+      drawFlame(ctx, enemy.x, enemy.y, big ? enemy.r * 1.1 : size * 0.8, clock, big ? enemy.burn / most : 0);
+    }
+    if (enemy.frozen > 0 && (big || ice < ICE_CAP)) {
+      if (!big) ice += 1;
+      drawIce(ctx, enemy.x, enemy.y, size);
+    }
+  }
+}
+
+// 落ちている途中の星、はね玉、転がる岩
+export function drawFlying(ctx, base, run, s) {
+  const { stars = [], hane = [], boulders = [] } = run;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  placeAt(ctx, base, 0, 0);
+  for (const { x, y, r, turn } of boulders) drawBoulder(ctx, { x, y, r: Math.max(r, MIN_ROCK_R / s), turn });
   for (let i = 0; i < Math.min(FLYING_CAP, stars.length); i += 1) {
     const { tx, ty, r, ticks, total } = stars[i];
     const age = Math.min(1, ticks / total) * (STAR_IMPACT_TICK - 0.01);
@@ -166,7 +215,8 @@ export function drawStormTint(ctx, canvas, fx, run) {
 export function drawHeroSkills(ctx, base, fx, run) {
   if (fx.defeatAge >= 0) return;
   placeAt(ctx, base, 0, 0);
-  const { hero, weapon, angle, charge = 0, lastStandTicks = 0 } = run;
+  const { hero, weapon, angle, charge = 0, lastStandTicks = 0, orbs = [] } = run;
+  if (orbs.length > 0) drawOrbs(ctx, { x: hero.x, y: hero.y, count: orbs.length, clock: fx.clock });
   if (charge > 0) {
     drawChargeGlow(ctx, {
       x: hero.x + Math.cos(angle) * weapon.reach, y: hero.y + Math.sin(angle) * weapon.reach,

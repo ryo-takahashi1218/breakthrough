@@ -5,6 +5,7 @@ import {
   drawBurst, drawChainHit, drawChargeBlow, drawGoldAura, drawLastStand, drawLightning, drawStomp, drawWave,
 } from './draw/skills.js';
 import { SKILL2_SAMPLES } from './draw/skills2.js';
+import { SKILL3_SAMPLES } from './draw/skills3.js';
 import { weaponLook } from './draw/weapon.js';
 import { rimOf } from './palette.js';
 import { BURST_COLOR } from './skill-effects.js';
@@ -26,6 +27,7 @@ function ball(ctx, base, look, x, y, size) {
 // still は、最初の 1 コマと「揺れを弱める」の止め絵にする tick
 const SAMPLES = {
   ...SKILL2_SAMPLES,
+  ...SKILL3_SAMPLES,
   burst: { loop: 48, still: 16, foes: [{ x: 26, y: 62 }], draw: (ctx, age) => drawBurst(ctx, { x: 26, y: 62, r: 9, shards: [{ x: 76, y: 26 }, { x: 88, y: 48 }, { x: 62, y: 16 }], age, rim: BURST_COLOR }) },
   blades: {
     loop: LONG_LOOP,
