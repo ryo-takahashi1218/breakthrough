@@ -21,6 +21,10 @@ function grantFeatured(levels, stage) {
   }
 }
 
+// 初めて負けたら、もらえる技。最初の数分で、見た目がすぐ変わるようにする
+export const FIRST_SKILL = 'burst';
+const getsFirstSkill = (save, { won }) => !won && save.rebirths === 0 && save.stage === 0 && !save.levels[FIRST_SKILL];
+
 const meets = (save, { stage = 0, id, level = 1, rebirths = 0 }) =>
   stage <= openStage(save) && rebirths <= (save.rebirths ?? 0) && (!id || (save.levels[id] ?? 0) >= level);
 
@@ -186,6 +190,7 @@ export function applyResult(save, result) {
   const before = save.shards;
   save.shards = Math.min(SHARDS_MAX, save.shards + Math.max(result.shards, consolation(save, result)));
   save.attempts += 1;
+  if (getsFirstSkill(save, result)) save.levels[FIRST_SKILL] = 1;
   // 負けて何も買えないと、強くなる遊びに入れない
   if (!result.won) {
     const costs = visibleUpgrades(save).map((u) => upgradeCost(save, u.id)).filter((cost) => cost !== null);

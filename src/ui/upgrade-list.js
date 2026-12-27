@@ -1,4 +1,4 @@
-import { markSeen, nextUpgrades, upgradeCost, visibleUpgrades } from '../sim/meta.js';
+import { FIRST_SKILL, markSeen, nextUpgrades, upgradeCost, visibleUpgrades } from '../sim/meta.js';
 import { UPGRADES } from '../sim/upgrades.js';
 import { formatNumber } from './format.js';
 import { createSample, hasSample } from './skill-sample.js';
@@ -102,13 +102,14 @@ export function createUpgradeList({ list, tabs, buy }) {
       });
   }
 
-  function skillCard(id, stage, calm) {
+  function skillCard(id, stage, calm, gift = false) {
     const { name, desc } = byId.get(id);
     const card = document.createElement('div');
     card.className = 'new-skill';
     card.dataset.testid = 'new-skill';
     card.dataset.skill = id;
     card.innerHTML = '<div><p class="new-skill-label">新しい技</p><h3></h3><p></p><p class="new-skill-free">1 段目は無料。もう使える！</p></div>';
+    if (gift) card.querySelector('.new-skill-label').textContent = '初めて負けたごほうび';
     card.querySelector('h3').textContent = name;
     card.querySelector('h3 + p').textContent = desc;
     if (hasSample(id)) {
@@ -157,16 +158,17 @@ export function createUpgradeList({ list, tabs, buy }) {
     remember(current) {
       markSeen(current, visibleUpgrades(current).map(({ id }) => id));
     },
-    show(current, { openedStage, calm }) {
+    show(current, { openedStage, gift = false, hadFirst = false, calm }) {
       save = current;
       samples = [];
       opened = [];
       if (openedStage !== null) {
-        const skills = visibleUpgrades(save).filter((upgrade) => freeLevel(upgrade) && upgrade.needs.stage === save.stage);
+        const skills = visibleUpgrades(save).filter((upgrade) => freeLevel(upgrade) && !(hadFirst && upgrade.id === FIRST_SKILL) && upgrade.needs.stage === save.stage);
         opened = skills.map(({ id }) => skillCard(id, openedStage, calm));
       }
+      else if (gift) opened = [skillCard(FIRST_SKILL, 0, calm, true)];
       // 開いた技があるときと買えるものが無いときは、種類の多い組を開く
-      open(opened.length === 0 && canBuyAny(save) ? TABS[0] : '鉄球');
+      open((gift || opened.length === 0) && canBuyAny(save) ? TABS[0] : '鉄球');
     },
     // 一覧の位置が動かないように、並びは変えず、増えた分だけ後ろに足す
     refresh(current) {

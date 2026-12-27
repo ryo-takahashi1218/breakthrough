@@ -192,7 +192,7 @@ export function fillResult(result, save, stage, refunded, calm) {
     setCount(byId('result-earned'), result.shards);
   }
   showCounts(save);
-  list.show(save, { openedStage: result?.opened ? result.stage : null, calm });
+  list.show(save, { openedStage: result?.opened ? result.stage : null, gift: result?.gift, hadFirst: result?.hadFirst, calm });
   showRebirth(save);
   showStage(save, stage, true);
 }

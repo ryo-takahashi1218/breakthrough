@@ -81,7 +81,7 @@ export const CATCH_UP = { loss: 3, back: 300 };
 export const STAGE_CURVE = {
   length: 1500, lengthStep: 0, lengthCap: 2600,
   spawn: 3, spawnStep: 0.4, spawnCapStage: 20, spawnRampTicks: 25 * TICKS_PER_SECOND, spawnCap: 40,
-  hp: 14, hpGrowth: 10, hpCurve: 1.75,
+  hp: 16, hpGrowth: 10, hpCurve: 1.75,
   // 星の城から先で HP に掛ける 10 の累乗（lateExponent）。技どうしの掛け算で、強さは初めに急に、あとはゆっくり伸びるため
   late: 10, lateBend: 0.5, lateBendStages: 20, lateStep: 0.3,
   bite: 1.3, biteGrowth: 1.3,

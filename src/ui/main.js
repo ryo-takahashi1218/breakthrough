@@ -1,5 +1,5 @@
 import { HERO, TICKS_PER_SECOND } from '../sim/data.js';
-import { applyResult, buyCheapest, canDash, buyMax, buyUpgrade, newSave, rebirth, rebirthInfo } from '../sim/meta.js';
+import { FIRST_SKILL, applyResult, buyCheapest, canDash, buyMax, buyUpgrade, newSave, rebirth, rebirthInfo } from '../sim/meta.js';
 import { resultOf } from '../sim/run.js';
 import { createAttempt } from './attempt.js';
 import { weaponLook } from './draw/weapon.js';
@@ -58,6 +58,8 @@ let lastLoss = null;
 // null は一番先のステージ。保存しない
 let chosen = null;
 let opened = false;
+let gift = false;
+let hadFirst = false;
 let firstClear = false;
 // 続けて駆け抜けたステージの数と、その間のかけら
 let dash = NO_DASH;
@@ -134,8 +136,10 @@ function settleAttempt() {
   if (settled) return;
   settled = true;
   const { stage, cleared } = game.save;
+  hadFirst = game.save.levels[FIRST_SKILL] > 0;
   earned = applyResult(game.save, resultOf(attempt.run));
   opened = game.save.stage > stage;
+  gift = !hadFirst && !opened && game.save.levels[FIRST_SKILL] > 0;
   firstClear = game.save.cleared && !cleared;
   storeSave(game.save);
 }
@@ -182,7 +186,7 @@ function finishAttempt() {
     }
   }
   if (dash.count) toast(`${dash.count} ステージ突破！`);
-  showResult({ ...result, shards: earned + dash.shards, foe, last, opened });
+  showResult({ ...result, shards: earned + dash.shards, foe, last, opened, gift, hadFirst });
   dash = NO_DASH;
   if (autoOn('retry')) countDown(AUTO_RETRY_TICKS);
 }
