@@ -4,6 +4,9 @@ import {
   drawBurst, drawChainHit, drawChargeBlow, drawChargeGlow, drawGoldAura, drawLastStand, drawLightning, drawStomp, drawWave,
 } from './draw/skills.js';
 import { placeAt } from './draw/base.js';
+import {
+  HANE_SPARK_TICKS, SHELL_TICKS, STAR_IMPACT_TICK, STAR_TICKS, drawHaneBall, drawHaneSpark, drawShellBreak, drawStar,
+} from './draw/skills2.js';
 
 export const BURST_COLOR = '#ff5fc4';
 const STORM_RADIUS = 90;
@@ -11,6 +14,23 @@ const STORM_END_TICKS = TICKS_PER_SECOND / 2;
 const STORM_TINT = '#ff9f3a';
 const STORM_TINT_ALPHA = 0.16;
 const GOLD_AURA_CAP = 16;
+const FLYING_CAP = 24;
+// カメラが引いても小さくなりすぎないための、画面上の半径の下限
+const MIN_STAR_R = 24;
+const MIN_HANE_R = 7;
+const MIN_SHELL_R = 18;
+const MIN_SPARK_SCALE = 0.7;
+
+// (x, y) を中心に k 倍して、原点に描く
+function zoomAt(ctx, x, y, k, draw) {
+  ctx.translate(x, y);
+  ctx.scale(k, k);
+  draw();
+  ctx.scale(1 / k, 1 / k);
+  ctx.translate(-x, -y);
+}
+
+const floorScale = (r, min, s) => Math.max(1, min / (r * s));
 
 // 上限を超えた分は古いものから上書きする
 const KINDS = {
@@ -20,6 +40,24 @@ const KINDS = {
   wave: { cap: 3, ticks: WAVE_TICKS, draw: drawWave },
   chain: { cap: 6, ticks: CHAIN_HIT_TICKS, draw: drawChainHit },
   lightning: { cap: 4, ticks: LIGHTNING_TICKS, draw: drawLightning },
+  shellBreak: {
+    cap: 4,
+    ticks: SHELL_TICKS,
+    draw: (ctx, item, s) => zoomAt(ctx, item.x, item.y, floorScale(item.r, MIN_SHELL_R, s),
+      () => drawShellBreak(ctx, { x: 0, y: 0, r: item.r, age: item.age, stage: item.stage })),
+  },
+  star: {
+    cap: 12,
+    ticks: STAR_TICKS - STAR_IMPACT_TICK,
+    draw: (ctx, item, s) => zoomAt(ctx, item.x, item.y, floorScale(item.r, MIN_STAR_R, s),
+      () => drawStar(ctx, { x: 0, y: 0, r: item.r, age: STAR_IMPACT_TICK + item.age })),
+  },
+  haneHit: {
+    cap: 12,
+    ticks: HANE_SPARK_TICKS,
+    draw: (ctx, item, s) => zoomAt(ctx, item.x, item.y, Math.max(1, MIN_SPARK_SCALE / s),
+      () => drawHaneSpark(ctx, { x: 0, y: 0, age: item.age })),
+  },
 };
 // 地面に寝かせる輪は、モンスターの下に描く
 const GROUND = ['stomp'];
@@ -30,6 +68,7 @@ export function createSkillState() {
     lists: Object.fromEntries(Object.entries(KINDS).map(([type, { cap }]) => [type, { items: Array(cap).fill(null), next: 0 }])),
     stormLength: 0,
     seed: 0,
+    rageAge: Infinity,
   };
 }
 
@@ -59,6 +98,7 @@ export function updateSkills(skills, run, pace, scroll) {
   const left = run.lastStandTicks ?? 0;
   skills.stormLength = left > 0 ? Math.max(skills.stormLength, left) : 0;
   let landed = false;
+  skills.rageAge += pace;
   for (const type in KINDS) {
     const { items } = skills.lists[type];
     for (let i = 0; i < items.length; i += 1) {
@@ -74,7 +114,7 @@ export function updateSkills(skills, run, pace, scroll) {
   return landed;
 }
 
-function drawKinds(ctx, base, skills, types) {
+function drawKinds(ctx, base, skills, types, s) {
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
   placeAt(ctx, base, 0, 0);
@@ -83,15 +123,33 @@ function drawKinds(ctx, base, skills, types) {
     // 古いものから描いて、新しいものを上に重ねる
     for (let i = 0; i < items.length; i += 1) {
       const item = items[(next + i) % items.length];
-      if (item) KINDS[type].draw(ctx, item);
+      if (item) KINDS[type].draw(ctx, item, s);
     }
   }
   ctx.globalAlpha = 1;
 }
 
-export const drawGroundSkills = (ctx, base, fx) => drawKinds(ctx, base, fx.skills, GROUND);
+export const drawGroundSkills = (ctx, base, fx, s) => drawKinds(ctx, base, fx.skills, GROUND, s);
 
-export const drawAirSkills = (ctx, base, fx) => drawKinds(ctx, base, fx.skills, AIR);
+export const drawAirSkills = (ctx, base, fx, s) => drawKinds(ctx, base, fx.skills, AIR, s);
+
+// 落ちている途中の星と、はね玉
+export function drawFlying(ctx, base, run, s) {
+  const { stars = [], hane = [] } = run;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  placeAt(ctx, base, 0, 0);
+  for (let i = 0; i < Math.min(FLYING_CAP, stars.length); i += 1) {
+    const { tx, ty, r, ticks, total } = stars[i];
+    const age = Math.min(1, ticks / total) * (STAR_IMPACT_TICK - 0.01);
+    zoomAt(ctx, tx, ty, floorScale(r, MIN_STAR_R, s), () => drawStar(ctx, { x: 0, y: 0, r, age }));
+  }
+  for (let i = 0; i < Math.min(FLYING_CAP, hane.length); i += 1) {
+    const { x, y, r, vx, vy } = hane[i];
+    zoomAt(ctx, x, y, floorScale(r, MIN_HANE_R, s), () => drawHaneBall(ctx, { x: 0, y: 0, r, vx, vy }));
+  }
+  ctx.globalAlpha = 1;
+}
 
 const stormAge = (skills, run) => skills.stormLength - run.lastStandTicks;
 

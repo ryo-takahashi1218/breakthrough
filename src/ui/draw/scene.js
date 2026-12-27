@@ -1,7 +1,7 @@
 import { ENEMY_CAP, HERO, stageAt } from '../../sim/data.js';
 import { HIT_FLASH_TICKS, crackStage } from '../effects.js';
 import { INK, bossNameOf, rimOf } from '../palette.js';
-import { drawAirSkills, drawGoldAuras, drawGroundSkills, drawHeroSkills, drawStormTint } from '../skill-effects.js';
+import { BURST_COLOR, drawAirSkills, drawFlying, drawGoldAuras, drawGroundSkills, drawHeroSkills, drawStormTint } from '../skill-effects.js';
 import { sprites } from '../sprites.js';
 import { paintBackground, paintHurtEdge } from './background.js';
 import { placeAt, stamp } from './base.js';
@@ -9,7 +9,9 @@ import { drawHero, drawHeroHp, drawReach } from './hero.js';
 import { createBossCracks, createCracks, createMonsterSprites, drawMonster } from './monsters.js';
 import { drawBanner, drawBreakText, drawFinaleText, drawScreenLight, drawShockwaves } from './overlays.js';
 import { drawSweepGround, drawSweepTint } from './sweep.js';
-import { drawWeapon, drawWhirl } from './weapon.js';
+import { drawRageBalls, drawWeapon, drawWhirl } from './weapon.js';
+import { prepareGlows } from './skills.js';
+import { drawShellSpawn, prepareSkills2, spawnOf } from './skills2.js';
 import { backScale, foeBoost, heroScale, scaleOf, shownWeapon, zoom } from './camera.js';
 import { drawNumbers } from './numbers.js';
 
@@ -23,6 +25,7 @@ const WALL_BAR_TOP = -33;
 const WALL_SCALE = 1.25;
 const CASTLE_BOSS_SCALE = 1.8;
 const WALL_DROP = 23;
+const SPAWN_SCALE = 0.74;
 
 const monsterArt = {};
 let cracks = null;
@@ -99,6 +102,12 @@ function drawMonsters(ctx, base, fx, run, order) {
     const size = kind === 'monster' ? 1 : 0.35;
     const hit = seen.flash > (kind === 'monster' ? 0 : HIT_FLASH_TICKS - 3);
     const wall = kind === 'wall';
+    if (enemy.fromShell && kind === 'monster') {
+      placeAt(ctx, base, 0, 0);
+      ctx.globalAlpha = 1;
+      drawShellSpawn(ctx, spawnOf(art), { x: enemy.x, y: enemy.y, age: fx.wallTicks - seen.born, clock: fx.clock, scale: SPAWN_SCALE * boost });
+      continue;
+    }
     placeAt(ctx, base, enemy.x, enemy.y + (wall ? WALL_DROP : 0));
     drawMonster(ctx, art, kind, {
       scale: wall ? WALL_SCALE : (kind === 'boss' && run.stage.castle ? CASTLE_BOSS_SCALE : boost) * (enemy.stack > 1 ? 1 + Math.min(0.6, Math.log10(enemy.stack) * 0.3) : 1),
@@ -155,6 +164,9 @@ export function createScene(view) {
       const theme = run.stage.castle ? CASTLE_THEME : run.stage.monsterIndex;
       background = paintBackground({ ...view, k: view.k * back, originX, originY }, theme);
       hurtEdge = paintHurtEdge(view);
+      prepareGlows(BURST_COLOR);
+      prepareSkills2(run.stage.monsterIndex);
+      spawnOf(artOf(run.stage));
     },
     // calm のときは、揺れと全画面の光を出さない
     draw(fx, run, look, calm) {
@@ -178,12 +190,13 @@ export function createScene(view) {
       if (!calm) drawStormTint(ctx, canvas, fx, run);
       if ((run.weapon.reach + run.weapon.ballRadius) * s < 400) drawReach(ctx, world, run);
       drawSweepGround(ctx, world, fx, seen);
-      drawGroundSkills(ctx, world, fx);
+      drawGroundSkills(ctx, world, fx, s);
       drawGoldAuras(ctx, world, fx, run);
       drawMonsters(ctx, world, fx, seen, order);
       drawWhirl(ctx, world, fx, seen, look, calm);
       drawHero(ctx, hero, fx, run, look);
       drawWeapon(ctx, world, fx, seen, look);
+      drawRageBalls(ctx, world, fx, seen);
       const boost = foeBoost(s);
       ctx.globalCompositeOperation = 'source-over';
       drawParticles(ctx, world, fx.particles, false, boost);
@@ -193,7 +206,8 @@ export function createScene(view) {
       ctx.globalCompositeOperation = 'source-over';
       const shown = shownWeapon(seen, s);
       drawHeroSkills(ctx, hero, fx, { ...run, weapon: { ...run.weapon, reach: (shown.reach * s) / heroScale(s), ballRadius: shown.ball } });
-      drawAirSkills(ctx, world, fx);
+      drawAirSkills(ctx, world, fx, s);
+      drawFlying(ctx, world, seen, s);
       drawShards(ctx, world, fx.shards, 1 / s);
       drawHeroHp(ctx, hero, fx, run);
       drawNumbers(ctx, screen, fx.numbers);

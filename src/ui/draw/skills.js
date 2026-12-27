@@ -28,21 +28,30 @@ const fract = (v) => v - Math.floor(v);
 
 const glows = new Map();
 
-function glow(ctx, color, x, y, rx, ry, alpha) {
+function glowOf(color) {
   let image = glows.get(color);
-  if (!image) {
-    image = document.createElement('canvas');
-    image.width = 128;
-    image.height = 128;
-    const paint = image.getContext('2d');
-    const gradient = paint.createRadialGradient(64, 64, 0, 64, 64, 64);
-    gradient.addColorStop(0, withAlpha(color, 1));
-    gradient.addColorStop(0.5, withAlpha(color, 0.45));
-    gradient.addColorStop(1, withAlpha(color, 0));
-    paint.fillStyle = gradient;
-    paint.fillRect(0, 0, 128, 128);
-    glows.set(color, image);
-  }
+  if (image) return image;
+  image = document.createElement('canvas');
+  image.width = 128;
+  image.height = 128;
+  const paint = image.getContext('2d');
+  const gradient = paint.createRadialGradient(64, 64, 0, 64, 64, 64);
+  gradient.addColorStop(0, withAlpha(color, 1));
+  gradient.addColorStop(0.5, withAlpha(color, 0.45));
+  gradient.addColorStop(1, withAlpha(color, 0));
+  paint.fillStyle = gradient;
+  paint.fillRect(0, 0, 128, 128);
+  glows.set(color, image);
+  return image;
+}
+
+// 初めて使う回に作ると、その回だけ重くなるので、挑戦の前に作っておく
+export function prepareGlows(burstColor) {
+  for (const color of [burstColor, BLADE_CYAN, '#ff5a14', '#ff8a2a', GOLD_DEEP, GOLD]) glowOf(color);
+}
+
+function glow(ctx, color, x, y, rx, ry, alpha) {
+  const image = glowOf(color);
   ctx.globalAlpha = clamp(alpha);
   ctx.drawImage(image, x - rx, y - ry, rx * 2, ry * 2);
 }

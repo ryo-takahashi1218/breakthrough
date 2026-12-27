@@ -56,9 +56,9 @@ export const REBIRTH_STEP = 5;
 export const STAGE_CURVE = {
   length: 1500, lengthStep: 0, lengthCap: 2600,
   spawn: 3, spawnStep: 0.4, spawnCapStage: 20, spawnRampTicks: 25 * TICKS_PER_SECOND, spawnCap: 40,
-  hp: 10, hpGrowth: 10, hpCurve: 1.6,
-  // 星の城から先で掛ける倍率。2 回目の転生が詰まない値まで下げる
-  lateGrowth: 0.5,
+  hp: 14, hpGrowth: 10, hpCurve: 1.75,
+  // 星の城から先で掛ける倍率。技どうしの掛け算で強くなる分に合わせる
+  lateGrowth: 15,
   bite: 1.3, biteGrowth: 1.3,
   shards: 1, shardsGrowth: 7,
   wallHp: 14, bossHp: 40, castleHp: 3, bossShards: 10, bossBite: 3,

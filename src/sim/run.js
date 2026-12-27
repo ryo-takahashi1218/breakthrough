@@ -25,6 +25,14 @@ const SPAWN_GAP = 4;
 // 接している判定の、小数の誤差の許容
 const TOUCH_SLACK = 1e-6;
 const GRID_PAD = 100;
+// 星とはね玉の同時の数の上限。超えた分は威力に足す
+const STARS_MAX = 24;
+const HANE_MAX = 24;
+const STAR_TICKS = 45;
+const STAR_CHILD_TICKS = 20;
+// 星が落ち始める高さ（見える範囲の高さの何倍か）
+const STAR_DROP = 0.6;
+const HANE_RADIUS = 6;
 
 // 相手や当たり方の条件つきの倍率
 function bonus(run, when, stat) {
@@ -58,7 +66,7 @@ export function createRun(stageIndex, levels, seed, rebirths = 0) {
     hero: { x: HERO.x, y: HERO.y, hp: weapon.maxHp, maxHp: weapon.maxHp },
     enemies: Array.from({ length: ENEMY_CAP }, () => ({
       x: 0, y: 0, angle: 0, seen: null, r: 0, hp: 0, maxHp: 0, kind: 'monster', alive: false, vx: 0, vy: 0, biteWait: 0,
-      stack: 1, worth: 0, gold: false, flying: false, chain: 0, event: null, eventTick: -1,
+      stack: 1, worth: 0, gold: false, flying: false, chain: 0, event: null, eventTick: -1, cracks: 0, fromShell: false,
     })),
     plan,
     next: 0,
@@ -100,7 +108,17 @@ export function createRun(stageIndex, levels, seed, rebirths = 0) {
     ended: false,
     won: false,
     events: [],
+    rage: 0,
+    rageMax: Math.round(weapon.stats['rage.max']),
+    rageTicks: 0,
+    shellQueue: [],
+    stars: [],
+    starSpent: 0,
+    hane: [],
+    haneCharge: 0,
+    nextId: 1,
   };
+  if (weapon.stats['rage.damage'] > 0) run.rage = Math.min(run.rageMax, Math.round(weapon.stats['rage.start']));
   for (let i = 0; i < FIRST_GROUP; i++) {
     const angle = -Math.PI * (0.15 + 0.7 * rng());
     const distance = i === 0 ? FIRST_NEAR : FIRST_NEAR + (FIRST_FAR - FIRST_NEAR) * rng();
@@ -135,16 +153,18 @@ function put(run, enemy, x, y) {
   enemy.flying = false;
   enemy.chain = 0;
   enemy.eventTick = -1;
+  enemy.cracks = 0;
+  enemy.fromShell = false;
   enemy.alive = true;
   run.aliveCount += 1;
 }
 
-function spawnMonster(run, x, y) {
+function spawnMonster(run, x, y, size = 1) {
   const { stage, stats, rng, enemies } = run;
   const scale = depthScale(run);
-  const hp = Math.round(stage.hp * scale);
+  const hp = Math.max(1, Math.round(stage.hp * scale * size));
   const gold = stats['gold.chance'] > 0 && rng() < stats['gold.chance'];
-  const worth = stage.shardsPerKill * stats.shards * scale * (gold ? stats['gold.value'] * bonus(run, 'gold', 'shards') : 1);
+  const worth = stage.shardsPerKill * stats.shards * scale * size * (gold ? stats['gold.value'] * bonus(run, 'gold', 'shards') : 1);
   run.total += 1;
   const slot = run.monsterCount < MONSTER_CAP ? freeSlot(run) : null;
   if (slot) {
@@ -155,7 +175,7 @@ function spawnMonster(run, x, y) {
     slot.worth = worth;
     slot.gold = gold;
     run.monsterCount += 1;
-    return;
+    return slot;
   }
   // 上限のときは、生きている 1 体にまとめる
   const from = Math.floor(rng() * enemies.length);
@@ -167,7 +187,22 @@ function spawnMonster(run, x, y) {
     enemy.maxHp += hp;
     enemy.worth += worth;
     enemy.gold ||= gold;
-    return;
+    return null;
+  }
+  return null;
+}
+
+// かべ・ボスの周りに中身を出す。上限のときは、ほかの敵にまとまる
+function spawnShell(run, { x, y, r }) {
+  const count = Math.round(run.stats['shell.spawn']);
+  for (let i = 0; i < count; i++) {
+    const angle = run.rng() * TURN;
+    const distance = r + MONSTER_RADIUS + SPAWN_GAP;
+    const enemy = spawnMonster(run, x + Math.cos(angle) * distance, y + Math.sin(angle) * distance, run.stats['shell.hp']);
+    if (!enemy) continue;
+    enemy.fromShell = true;
+    enemy.vx = Math.cos(angle) * 3;
+    enemy.vy = Math.sin(angle) * 3;
   }
 }
 
@@ -242,6 +277,7 @@ export function step(run) {
     if (Math.abs(enemy.vx) + Math.abs(enemy.vy) < 0.01) enemy.vx = enemy.vy = 0;
   }
   walk(run);
+  cool(run);
   appear(run);
   spawn(run);
   approach(run);
@@ -283,6 +319,7 @@ function bite(run, rush) {
   const interval = Math.round(stats['bite.interval']);
   let hurt = 0;
   let swarm = 0;
+  let bites = 0;
   for (const enemy of enemies) {
     if (!enemy.alive) continue;
     if (enemy.kind === 'monster') {
@@ -292,19 +329,40 @@ function bite(run, rush) {
     if (enemy.biteWait > 0) enemy.biteWait -= 1;
     if (enemy.biteWait > 0 || !touches(enemy, hero)) continue;
     enemy.biteWait = interval;
+    bites += 1;
     hurt += (enemy.kind === 'boss' ? stage.bossBite : stage.bite * WALL_BITE_RATIO) * rush;
   }
   if (run.swarmWait > 0) run.swarmWait -= 1;
   if (swarm > 0 && run.swarmWait === 0) {
     run.swarmWait = interval;
+    bites += 1;
     hurt += stage.bite * swarm * rush;
   }
+  if (bites > 0) anger(run, bites);
   hurt *= 1 - stats.armor;
   if (run.tick >= FATIGUE_START_TICKS && run.tick % TICKS_PER_SECOND === 0) hurt += hero.maxHp * FATIGUE_RATIO;
   if (hurt === 0) return;
   const damage = Math.min(hero.hp, toCents(hurt));
   hero.hp = toCents(hero.hp - damage);
   if (damage > 0) run.events.push({ type: 'hurt', damage });
+}
+
+function anger(run, bites) {
+  if (!(run.stats['rage.damage'] > 0)) return;
+  run.rageMax = Math.round(run.stats['rage.max']);
+  const rage = Math.min(run.rageMax, run.rage + bites * Math.round(run.stats['rage.gain']));
+  if (rage <= run.rage) return;
+  run.rage = rage;
+  run.events.push({ type: 'rage', n: rage });
+}
+
+// 怒りは歩いている間に冷める
+function cool(run) {
+  if (run.rage === 0 || !run.walking) return;
+  run.rageTicks += 1;
+  if (run.rageTicks < run.stats['rage.decay']) return;
+  run.rageTicks = 0;
+  run.rage -= 1;
 }
 
 // モンスターは主人公へ歩き、体が触れる所で止まる
@@ -344,6 +402,11 @@ function walk(run) {
   run.dashing = dashing && run.walking;
   run.walked += move;
   if (run.blow) run.blow.y += move;
+  for (const star of run.stars) {
+    star.y += move;
+    star.ty += move;
+  }
+  for (const ball of run.hane) ball.y += move;
   const bottom = view.y0 + view.h + DESPAWN_MARGIN;
   // 歩く速さの強化で寄ってくる敵に早くぶつかると弱くなるので、増えた分はモンスターを流さない
   const drift = dashing ? move : Math.min(move, run.pace);
@@ -405,7 +468,11 @@ function attack(run, rush) {
   if (stats['wave.damage'] > 0) wave(run);
   if (stats['stomp.damage'] > 0) stomp(run);
   if (stats['bump.damage'] > 0) bump(run);
+  if (stats['hane.damage'] > 0) bounce(run);
+  if (stats['star.damage'] > 0) starfall(run);
   explode(run);
+  for (const shell of run.shellQueue) spawnShell(run, shell);
+  run.shellQueue.length = 0;
   if (run.healed > 0) run.events.push({ type: 'heal', amount: run.healed });
 }
 
@@ -415,7 +482,8 @@ function sweep(run, rush) {
   const before = run.angle;
   const spin = (TURN * stats['ball.spin']) / TICKS_PER_SECOND;
   run.angle += run.lastStandTicks > 0 ? spin * stats['lastStand.spin'] : spin;
-  const range = stats.reach + stats['ball.radius'];
+  const radius = stats['ball.radius'] * (1 + run.rage * stats['rage.size']);
+  const range = stats.reach + radius;
   for (const enemy of run.enemies) {
     if (!enemy.alive) continue;
     const ox = enemy.x - hero.x;
@@ -432,9 +500,10 @@ function sweep(run, rush) {
     if (passes === 0 || !hittable(run, enemy)) continue;
     const distance = Math.sqrt(ox * ox + oy * oy);
     if (distance - enemy.r > range) continue;
-    const ball = enemy.kind !== 'monster' || distance + enemy.r >= stats.reach - stats['ball.radius'];
+    const ball = enemy.kind !== 'monster' || distance + enemy.r >= stats.reach - radius;
     const dx = distance > 0 ? ox / distance : 0;
     const dy = distance > 0 ? oy / distance : -1;
+    if (ball && stats['hane.damage'] > 0) run.haneCharge += passes;
     hit(run, enemy, dx, dy, rush, ball, passes);
   }
 }
@@ -479,6 +548,7 @@ function hit(run, enemy, dx, dy, rush, ball, passes) {
 const BY_BOLT = { by: 'critPower' };
 const BY_BUMP = { by: 'bump' };
 const BY_BURST = { by: 'burst' };
+const BY_HANE = { by: 'hane' };
 const away = { distance: 0, dx: 0, dy: 0 };
 
 // 外向きの向き。主人公に重なる敵は上へ。返す物は使い回すので、その場で値を取り出す
@@ -498,7 +568,7 @@ function damage(run, enemy, amount, dx, dy, extra, hits = 1) {
   const { stats } = run;
   const big = enemy.kind !== 'monster';
   if (big) healByBigHit(run);
-  let ratio = stats.damage;
+  let ratio = stats.damage * (1 + run.rage * stats['rage.damage']) * (1 + enemy.cracks * stats['shell.weaken']);
   if (big) ratio *= stats['big.damage'] * bonus(run, enemy.kind, 'damage');
   else if (enemy.gold) ratio *= bonus(run, 'gold', 'damage');
   const before = enemy.hp;
@@ -526,7 +596,21 @@ function damage(run, enemy, amount, dx, dy, extra, hits = 1) {
     if (extra.crit) event.crit = true;
     if (extra.by && !event.by) event.by = extra.by;
   }
+  if (big && stats['shell.weaken'] > 0) crack(run, enemy);
   if (killed) kill(run, enemy, event);
+}
+
+// 残りの HP が区切りを下回るたびに割れる
+function crack(run, enemy) {
+  const count = Math.round(run.stats['shell.count']);
+  const first = run.stats['shell.first'] >= 1;
+  const lost = 1 - enemy.hp / enemy.maxHp;
+  while (enemy.cracks < count && lost >= (first ? enemy.cracks / count : (enemy.cracks + 1) / (count + 1))) {
+    enemy.cracks += 1;
+    const { x, y, r } = enemy;
+    run.events.push({ type: 'shellBreak', x, y, r, boss: enemy.kind === 'boss' });
+    run.shellQueue.push({ x, y, r });
+  }
 }
 
 function heal(run, amount) {
@@ -555,7 +639,7 @@ function kill(run, enemy, event) {
     } else bursts.extra += 1;
   }
   if (enemy.kind === 'wall') run.events.push({ type: 'wall', x: enemy.x, y: enemy.y, r: enemy.r });
-  heal(run, stats['heal.kill'] * enemy.stack);
+  heal(run, stats['heal.kill'] * enemy.stack * (enemy.fromShell ? stats['shell.heal'] : 1));
 }
 
 // かべ・ボスの前で止まっている間も回復する。上限が無いと耐え続けられる
@@ -776,4 +860,122 @@ function explode(run) {
     }
     area(run, x, y, r, share(run, stats['burst.damage'] * over), 'burst');
   }
+}
+
+function launch(run, x, y, angle, life, power) {
+  const speed = run.stats['hane.speed'] / run.view.scale;
+  run.hane.push({
+    id: run.nextId++, x, y, r: HANE_RADIUS, vx: Math.cos(angle) * speed, vy: Math.sin(angle) * speed, life, power, last: null,
+  });
+}
+
+// 鉄球の当たりがたまると小さい玉が飛び出し、見える範囲と敵で跳ね回る
+function bounce(run) {
+  const { stats, hero, view, hane } = run;
+  const limit = Math.min(HANE_MAX, Math.round(stats['hane.count']));
+  const every = stats['hane.every'];
+  if (run.haneCharge >= every) {
+    let n = Math.floor(run.haneCharge / every);
+    run.haneCharge -= n * every;
+    for (; n > 0 && hane.length < limit; n--) launch(run, hero.x, hero.y, run.rng() * TURN, stats['hane.life'], 1);
+    if (n > 0) hane[hane.length - 1].power += n / limit;
+  }
+  const amount = share(run, stats['hane.damage']);
+  const moving = hane.length;
+  for (let i = 0; i < moving; i++) {
+    const ball = hane[i];
+    ball.life -= 1;
+    ball.x += ball.vx;
+    ball.y += ball.vy;
+    let bounced = false;
+    if ((ball.x < view.x0 && ball.vx < 0) || (ball.x > view.x0 + view.w && ball.vx > 0)) {
+      ball.vx = -ball.vx;
+      bounced = true;
+    }
+    if ((ball.y < view.y0 && ball.vy < 0) || (ball.y > view.y0 + view.h && ball.vy > 0)) {
+      ball.vy = -ball.vy;
+      bounced = true;
+    }
+    let target = null;
+    around(run, ball.x, ball.y, ball.r, (enemy) => {
+      if (enemy !== ball.last) target = enemy;
+      return target !== null;
+    });
+    if (target) {
+      ball.last = target;
+      const nx = ball.x - target.x;
+      const ny = ball.y - target.y;
+      const length = lengthOf(nx, ny) || 1;
+      const toward = (ball.vx * nx + ball.vy * ny) / length;
+      if (toward < 0) {
+        ball.vx -= (2 * toward * nx) / length;
+        ball.vy -= (2 * toward * ny) / length;
+      }
+      const { dx, dy } = outward(run, target);
+      damage(run, target, amount * ball.power, dx, dy, BY_HANE);
+      bounced = true;
+      if (hane.length < limit && run.rng() < stats['hane.split']) {
+        launch(run, ball.x, ball.y, Math.atan2(ball.vy, ball.vx) + Math.PI / 3, ball.life, ball.power);
+      }
+    }
+    if (bounced) run.events.push({ type: 'haneHit', x: ball.x, y: ball.y });
+  }
+  run.hane = hane.filter((ball) => ball.life > 0);
+}
+
+// 落ちる先は、かべかボス。いなければ敵のどれか
+function aim(run) {
+  const big = run.bigs.find((e) => e.alive && hittable(run, e));
+  if (big) return { x: big.x, y: big.y };
+  const from = Math.floor(run.rng() * run.enemies.length);
+  for (let n = 0; n < run.enemies.length; n++) {
+    const enemy = run.enemies[(from + n) % run.enemies.length];
+    if (enemy.alive && hittable(run, enemy)) return { x: enemy.x, y: enemy.y };
+  }
+  return { x: run.hero.x, y: run.hero.y - run.stats.reach };
+}
+
+function drop(run, tx, ty, total, power, child) {
+  const limit = child ? STARS_MAX : Math.min(STARS_MAX, Math.round(run.stats['star.max']));
+  if (run.stars.length >= limit) {
+    run.stars[run.stars.length - 1].power += power;
+    return;
+  }
+  run.stars.push({
+    id: run.nextId++, x: tx, y: ty - run.view.h * STAR_DROP, r: run.stats['star.radius'], tx, ty, ticks: 0, total, power, child,
+  });
+}
+
+// かけらがたまるたびに星が落ちる。ticks は落ち始めてからの tick で、total で着く
+function starfall(run) {
+  const { stats, stage } = run;
+  const falling = run.stars;
+  run.stars = [];
+  const landed = [];
+  for (const star of falling) {
+    star.ticks += 1;
+    if (star.ticks >= star.total) landed.push(star);
+    else {
+      star.y = star.ty - run.view.h * STAR_DROP * (1 - star.ticks / star.total);
+      run.stars.push(star);
+    }
+  }
+  for (const star of landed) {
+    run.events.push({ type: 'star', x: star.tx, y: star.ty, r: star.r });
+    area(run, star.tx, star.ty, star.r, share(run, stats['star.damage']) * star.power, 'star');
+    if (star.child || stats['star.split'] < 1) continue;
+    for (const side of [-1, 1]) {
+      drop(run, star.tx + side * star.r * 1.5, star.ty, STAR_CHILD_TICKS, star.power * stats['star.splitDamage'], true);
+    }
+  }
+  const every = stats['star.every'] * stage.shardsPerKill * stats.shards;
+  let n = Math.floor((run.earned - run.starSpent) / every);
+  if (n <= 0) return;
+  run.starSpent += n * every;
+  const limit = Math.min(STARS_MAX, Math.round(stats['star.max']));
+  for (; n > 0 && run.stars.length < limit; n--) {
+    const { x, y } = aim(run);
+    drop(run, x, y, STAR_TICKS, 1, false);
+  }
+  if (n > 0) run.stars[run.stars.length - 1].power += n;
 }

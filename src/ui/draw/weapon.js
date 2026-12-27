@@ -5,6 +5,7 @@ import { placeAt, stamp } from './base.js';
 import { heroScale, scaleOf, shownWeapon } from './camera.js';
 import { burstOf } from './sweep.js';
 import { drawBeams, drawDisc, speedTier } from './whirl.js';
+import { drawRage, rageBallScale } from './skills2.js';
 
 // 鎖を握る手の位置（主人公の中心から）
 export const GRIP = 15;
@@ -13,6 +14,8 @@ const TURN = Math.PI * 2;
 // 威力の段は上限が無いので、色はこの段で金に届いて止まる
 export const FULL_POWER = 12;
 const GHOSTS = 4;
+const RAGE_CAP = 6;
+const MIN_RAGE_R = 9;
 // 長い鎖でも円盤の縁が画面に見える半径（画面の論理 px）
 const DISC_REACH = 172;
 const CLOTH_GOLD_POWER = 0.5;
@@ -373,6 +376,25 @@ export function drawWhirl(ctx, base, fx, run, look, calm) {
   if (tier >= 2) drawDisc(ctx, base, fx.clock, Math.min(weapon.reach + weapon.ballRadius, DISC_REACH / s), rainbow ? 'rainbow' : look.glow);
 }
 
+// 円盤の速さで鉄球を描かないときも、怒りは鉄球の位置に出す
+export function drawRageBalls(ctx, base, fx, run) {
+  if (fx.defeatAge >= 0 || !(run.rage > 0)) return;
+  const s = scaleOf(run);
+  const { count, reach, ballRadius } = drawnWeapon(run, s);
+  const { hero, angle } = run;
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  placeAt(ctx, base, 0, 0);
+  for (let k = 0; k < Math.min(count, RAGE_CAP); k += 1) {
+    const at = angle + (k * TURN) / count;
+    drawRage(ctx, {
+      x: hero.x + Math.cos(at) * reach, y: hero.y + Math.sin(at) * reach, r: Math.max(ballRadius, MIN_RAGE_R / s),
+      ratio: run.rage / run.rageMax, pulse: fx.skills.rageAge, clock: fx.clock,
+    });
+  }
+  ctx.globalAlpha = 1;
+}
+
 export function drawWeapon(ctx, base, fx, run, look) {
   if (fx.defeatAge >= 0) return;
   const { hero, angle } = run;
@@ -408,6 +430,7 @@ export function drawWeapon(ctx, base, fx, run, look) {
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
   for (let k = 0; k < count; k += 1) drawChain(ctx, base, run, weapon, look, angle + k * spacing);
+  const swollen = run.rage > 0 ? { ...weapon, ballRadius: ballRadius * rageBallScale(fx.skills.rageAge) } : weapon;
   for (let k = 0; k < count; k += 1) {
     if (fast) {
       const gap = Math.min(spin * 0.7, spacing / (GHOSTS + 1));
@@ -415,7 +438,7 @@ export function drawWeapon(ctx, base, fx, run, look) {
         drawBall(ctx, base, run, weapon, look, angle + k * spacing - ghost * gap, 0.5 * (1 - ghost / (GHOSTS + 1)));
       }
     }
-    drawBall(ctx, base, run, weapon, look, angle + k * spacing);
+    drawBall(ctx, base, run, swollen, look, angle + k * spacing);
   }
   ctx.globalCompositeOperation = 'lighter';
   for (let k = 0; k < count; k += 1) drawEmbers(ctx, base, fx, run, weapon, look, angle + k * spacing, span, k);

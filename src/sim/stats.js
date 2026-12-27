@@ -61,6 +61,34 @@ export const STATS = {
   'stomp.damage': { init: 0 },                // power の何倍か
   'stomp.radius': { init: 70, max: 400 },
   'stomp.interval': { init: 60, min: 15, down: true },
+  // 怒りの鉄球（噛まれるとたまる）
+  'rage.damage': { init: 0 },                 // 怒り 1 つで増えるダメージの割合
+  'rage.max': { init: 6 },                    // ためられる怒り
+  'rage.size': { init: 0.08 },                // 怒り 1 つで増える鉄球の半径の割合
+  'rage.decay': { init: 20 },                 // 歩いている間、怒りが 1 減るまでの tick
+  'rage.gain': { init: 1 },                   // 1 回噛まれて増える怒り
+  'rage.start': { init: 0 },                  // 挑戦の初めの怒り
+  // から割り（かべ・ボスが割れて中身が出る）
+  'shell.weaken': { init: 0 },                // 1 回割れるごとに増える、その相手へのダメージの割合
+  'shell.count': { init: 3, max: 12 },        // 割れる回数
+  'shell.spawn': { init: 4, max: 20 },        // 1 回で出る小さい敵の数
+  'shell.first': { init: 0, max: 1 },         // 1 なら、初めて当たったときに 1 回目が割れる
+  'shell.hp': { init: 0.3, min: 0.02, down: true }, // 小さい敵の HP（群れの何倍か）
+  'shell.heal': { init: 1 },                  // 小さい敵を倒したときの回復の倍率
+  // かけら星
+  'star.damage': { init: 0 },                 // power の何倍か
+  'star.every': { init: 13, min: 1, down: true }, // 星 1 つに要るかけら（群れ何体分か）
+  'star.radius': { init: 45 },
+  'star.max': { init: 6, max: 24 },           // 同時に落ちる星の数
+  'star.split': { init: 0, max: 1 },
+  'star.splitDamage': { init: 0.5 },          // 割れた星の威力（元の何倍か）
+  // はね玉
+  'hane.damage': { init: 0 },                 // power の何倍か
+  'hane.count': { init: 3, max: 12 },         // 同時に跳ねる数
+  'hane.life': { init: 180 },                 // 寿命（tick）
+  'hane.speed': { init: 6, max: 20 },
+  'hane.every': { init: 6, min: 1, down: true },  // 1 つ出すのに要る鉄球の当たり
+  'hane.split': { init: 0, max: 1 },          // 当たったときに分かれる確率
 };
 
 // 主人公の状態の条件。どの stat にも使える（reach・ball.count・hp は挑戦の始めの値のまま）

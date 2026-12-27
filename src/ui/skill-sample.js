@@ -4,6 +4,7 @@ import { createMonsterSprites, drawMonster } from './draw/monsters.js';
 import {
   drawBurst, drawChainHit, drawChargeBlow, drawGoldAura, drawLastStand, drawLightning, drawStomp, drawWave,
 } from './draw/skills.js';
+import { SKILL2_SAMPLES } from './draw/skills2.js';
 import { weaponLook } from './draw/weapon.js';
 import { rimOf } from './palette.js';
 import { BURST_COLOR } from './skill-effects.js';
@@ -24,6 +25,7 @@ function ball(ctx, base, look, x, y, size) {
 
 // still は、最初の 1 コマと「揺れを弱める」の止め絵にする tick
 const SAMPLES = {
+  ...SKILL2_SAMPLES,
   burst: { loop: 48, still: 16, foes: [{ x: 26, y: 62 }], draw: (ctx, age) => drawBurst(ctx, { x: 26, y: 62, r: 9, shards: [{ x: 76, y: 26 }, { x: 88, y: 48 }, { x: 62, y: 16 }], age, rim: BURST_COLOR }) },
   blades: {
     loop: LONG_LOOP,
@@ -60,6 +62,7 @@ export function createSample(canvas, id, stage) {
   const base = { k: ratio, x: 0, y: 0 };
   const foe = stageAt(stage);
   const art = createMonsterSprites(foe.monsterIndex, rimOf(foe));
+  art.stage = foe.monsterIndex;
   const look = weaponLook({ power: 2 });
   const { loop, still, foes, draw } = SAMPLES[id];
   let clock = still;
@@ -72,7 +75,7 @@ export function createSample(canvas, id, stage) {
       drawMonster(ctx, art, 'monster');
     }
     placeAt(ctx, base, 0, 0);
-    draw(ctx, age, base, look);
+    draw(ctx, age, base, look, art);
     ctx.globalAlpha = 1;
   }
 

@@ -134,7 +134,7 @@ export function createEffects(seed, shardTarget, { calm = false, powerRatio = 0 
     popTicks: 0,
     breakAge: -1,
     breakY: 0,
-    enemyViews: pool(ENEMY_CAP, () => ({ alive: false, hp: 0, flash: 0, swept: false })),
+    enemyViews: pool(ENEMY_CAP, () => ({ alive: false, hp: 0, flash: 0, swept: false, born: -Infinity })),
     recentKills: 0,
     lastHealAt: -Infinity,
     shake: 0,
@@ -308,8 +308,10 @@ export function playEvents(fx, run, events, look) {
       shatter(fx, event.x, event.y, art, 90, 9, 0, -0.4, event.r * 2);
       emit(fx, sprites.flash, event.x, event.y, 0, 0, 12, 2.4);
       emitShards(fx, event.x, event.y, WALL_SHARD_PIECES, 8, s);
+    } else if (event.type === 'rage') {
+      fx.skills.rageAge = 0;
     } else if (event.type in fx.skills.lists) {
-      addSkill(fx.skills, event.r ? { ...event, r: Math.min(event.r, 700 / s) } : event, event.type === 'chargeBlow' ? look : undefined);
+      addSkill(fx.skills, event.r ? { ...event, r: Math.min(event.r, 700 / s), stage: run.stage.monsterIndex } : event, event.type === 'chargeBlow' ? look : undefined);
     } else if (event.type === 'heal') {
       healGlow(fx);
     } else if (event.type === 'boss') {
@@ -466,6 +468,7 @@ export function updateEffects(fx, run, pace) {
       seen.flash = 0;
       seen.hp = enemy.maxHp;
       seen.swept = false;
+      seen.born = fx.wallTicks;
     }
     seen.alive = enemy.alive;
     if (!enemy.alive) continue;
