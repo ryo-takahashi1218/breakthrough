@@ -7,6 +7,8 @@ import { createEffects, updateEffects, playEvents, DEFEAT_TICKS } from './effect
 
 const SLOW_TICKS = Math.round(0.7 * TICKS_PER_SECOND);
 const SLOW_PACE = 0.3;
+// 駆け抜けるときは、倒した手ごたえだけ見せてすぐ次へ進む
+const DASH_VICTORY_TICKS = Math.round(0.5 * TICKS_PER_SECOND);
 const VICTORY_TICKS = Math.round(1.8 * TICKS_PER_SECOND);
 
 // 1 回の挑戦。ルールの 1 tick と、決着のあとの演出を進める
@@ -34,11 +36,11 @@ export function createAttempt({ stageIndex, levels, rebirths, seed, shardTarget,
     playTick,
     aimShards,
     // ヒットストップと決着の演出を含めた 1 tick。演出まで終わったら true
-    showTick() {
+    showTick(dashing) {
       if (run.ended) {
         updateEffects(effects, run, run.won && endingTicks < SLOW_TICKS ? SLOW_PACE : 1);
         endingTicks += 1;
-        return endingTicks >= (run.won ? VICTORY_TICKS : DEFEAT_TICKS);
+        return endingTicks >= (!run.won ? DEFEAT_TICKS : dashing ? DASH_VICTORY_TICKS : VICTORY_TICKS);
       }
       if (effects.hitStop > 0) {
         effects.hitStop -= 1;

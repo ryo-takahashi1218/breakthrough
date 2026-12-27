@@ -62,6 +62,9 @@ export const RESONANCE = {
   },
 };
 
+// この時間以内に越えたら、前に越えたステージは止まらずに次へ進む（駆け抜け）
+export const DASH_TICKS = 10 * TICKS_PER_SECOND;
+
 // 転生 1 回ぶんの倍率。速さは足し算
 export const REBIRTH_BONUS = { damage: 3, shards: 3, hp: 1.5, walk: 0.1, walkMax: 2 };
 // 転生する前の最後のステージの数と、2 回目からの間隔

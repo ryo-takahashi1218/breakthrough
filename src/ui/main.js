@@ -1,5 +1,5 @@
 import { HERO, TICKS_PER_SECOND } from '../sim/data.js';
-import { applyResult, buyCheapest, buyMax, buyUpgrade, newSave, rebirth, rebirthInfo } from '../sim/meta.js';
+import { applyResult, buyCheapest, canDash, buyMax, buyUpgrade, newSave, rebirth, rebirthInfo } from '../sim/meta.js';
 import { resultOf } from '../sim/run.js';
 import { createAttempt } from './attempt.js';
 import { weaponLook } from './draw/weapon.js';
@@ -22,7 +22,8 @@ const GUIDE_TICKS = 4 * TICKS_PER_SECOND;
 const PREVIEW_SCALE = 0.48;
 const AUTO_RETRY_TICKS = 3 * TICKS_PER_SECOND;
 // 開くのに要る転生の回数
-const AUTO = { buy: 2, retry: 3 };
+const AUTO = { dash: 1, buy: 2, retry: 3 };
+const NO_DASH = { count: 0, shards: 0 };
 const params = new URLSearchParams(location.search);
 const fixedSeed = params.has('seed') ? Number(params.get('seed')) : null;
 const speed = Math.max(1, Math.floor(Number(params.get('speed'))) || 1);
@@ -58,6 +59,8 @@ let lastLoss = null;
 let chosen = null;
 let opened = false;
 let firstClear = false;
+// 続けて駆け抜けたステージの数と、その間のかけら
+let dash = NO_DASH;
 // 0 は数え下げていない
 let retryIn = 0;
 const loaded = loadSave();
@@ -141,8 +144,25 @@ function showEnding() {
   ending.show(game.save, settings.isCalm());
 }
 
+// 古いステージを自分で選んだときは、駆け抜けない
+const dashing = () => autoOn('dash') && chosen === null && canDash(game.save, resultOf(attempt.run));
+
+function dashOn() {
+  dash = { count: dash.count + 1, shards: dash.shards + earned };
+  buyCheapest(game.save);
+  storeSave(game.save);
+  toast(`${attempt.run.stage.name} 突破！`);
+  startAttempt();
+}
+
+const boughtText = ({ kinds, levels }) => `${kinds} 種 ＋${formatNumber(levels)} 段！`;
+
 function finishAttempt() {
   settleAttempt();
+  if (dashing()) {
+    dashOn();
+    return;
+  }
   const result = resultOf(attempt.run);
   if (result.won) lastLoss = null;
   if (firstClear) {
@@ -157,10 +177,12 @@ function finishAttempt() {
     const bought = buyCheapest(game.save);
     if (bought.levels) {
       storeSave(game.save);
-      toast(bought);
+      toast(boughtText(bought));
     }
   }
-  showResult({ ...result, shards: earned, foe, last, opened });
+  if (dash.count) toast(`${dash.count} ステージ突破！`);
+  showResult({ ...result, shards: earned + dash.shards, foe, last, opened });
+  dash = NO_DASH;
   if (autoOn('retry')) countDown(AUTO_RETRY_TICKS);
 }
 
@@ -168,7 +190,7 @@ const autoOn = (kind) => game.save.rebirths >= AUTO[kind] && byId(`auto-${kind}`
 
 function showAutos() {
   for (const [kind, need] of Object.entries(AUTO)) byId(`auto-${kind}-label`).hidden = game.save.rebirths < need;
-  byId('autos').hidden = game.save.rebirths < AUTO.buy;
+  byId('autos').hidden = game.save.rebirths < AUTO.dash;
 }
 
 function countDown(ticks) {
@@ -182,9 +204,9 @@ function stopCountdown() {
   if (retryIn > 0) countDown(0);
 }
 
-function toast({ kinds, levels }) {
+function toast(text) {
   const element = byId('bulk-toast');
-  element.textContent = `${kinds} 種 ＋${formatNumber(levels)} 段！`;
+  element.textContent = text;
   element.hidden = false;
   element.getAnimations().forEach((animation) => animation.cancel());
   const animation = element.animate(
@@ -254,7 +276,7 @@ function buyInBulk() {
   if (!bought.levels) return;
   storeSave(game.save);
   showUpgrades(game.save);
-  toast(bought);
+  toast(boughtText(bought));
   preview.upgrade(game.save.levels, settings.isCalm());
 }
 
@@ -275,8 +297,10 @@ byId('bulk-button').addEventListener('click', buyInBulk);
 byId('result-screen').addEventListener('pointerdown', stopCountdown);
 for (const kind of Object.keys(AUTO)) {
   const box = byId(`auto-${kind}`);
-  box.checked = settings.flag(`auto-${kind}`);
-  box.addEventListener('change', () => settings.setFlag(`auto-${kind}`, box.checked));
+  // 駆け抜けだけは、初めから入れておく
+  const [flag, on] = kind === 'dash' ? ['auto-dash-off', false] : [`auto-${kind}`, true];
+  box.checked = settings.flag(flag) === on;
+  box.addEventListener('change', () => settings.setFlag(flag, box.checked === on));
 }
 for (const id of ['start-button', 'retry-button']) byId(id).addEventListener('click', startAttempt);
 byId('choose-stage-button').addEventListener('click', () => showResult(null));
@@ -314,7 +338,7 @@ startLoop(speed, (ticks) => {
   passGuide(ticks);
   let over = false;
   for (let i = 0; i < ticks && !over; i += 1) {
-    over = attempt.showTick();
+    over = attempt.showTick(attempt.run.ended && settled && dashing());
     if (attempt.run.ended) settleAttempt();
   }
   draw();

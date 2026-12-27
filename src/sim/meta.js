@@ -1,6 +1,6 @@
 import {
   STAGES, UPGRADES, UNLOCKS, WEAPON, OLD_UPGRADES, OLD_COST_BASE, OLD_COST_GROWTH, TICKS_PER_SECOND,
-  V2_MAX, V3_MAX, LOSS_SHARE, REBIRTH_BONUS, RESONANCE, REBIRTH_STAGE, REBIRTH_STEP,
+  V2_MAX, V3_MAX, DASH_TICKS, LOSS_SHARE, REBIRTH_BONUS, RESONANCE, REBIRTH_STAGE, REBIRTH_STEP,
 } from './data.js';
 import { STATS, WHEN_STATE } from './stats.js';
 
@@ -212,7 +212,10 @@ function bonusOf(rebirths) {
   };
 }
 
-const FEATURES = { 1: '星の城', 2: '自動でまとめ買い', 3: '自動でもう一度' };
+// 転生したあとの戻り道で、強化の画面を挟まずに次へ進むか。一番先のステージの前では止まり、強化を選べるようにする
+export const canDash = (save, { won, ticks }) => save.rebirths > 0 && won && ticks <= DASH_TICKS && save.stage < save.best;
+
+const FEATURES = { 1: ['星の城', '駆け抜け'], 2: ['自動でまとめ買い'], 3: ['自動でもう一度'] };
 
 // 今転生したらどうなるか。gains は転生したあとの倍率
 export function rebirthInfo(save) {
@@ -224,7 +227,7 @@ export function rebirthInfo(save) {
     count,
     needStage: need,
     gains: bonusOf(next),
-    opens: [...(FEATURES[next] ? [FEATURES[next]] : []), ...UPGRADES.filter((u) => u.needs.rebirths === next).map((u) => u.name)],
+    opens: [...(FEATURES[next] ?? []), ...UPGRADES.filter((u) => u.needs.rebirths === next).map((u) => u.name)],
   };
 }
 

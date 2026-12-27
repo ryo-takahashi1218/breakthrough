@@ -280,10 +280,12 @@ button {
 .upgrade { content-visibility: auto; contain-intrinsic-size: auto 92px; }
 .upgrade-name { overflow-wrap: anywhere; }
 .list-note { grid-column: 1 / -1; padding: 8px; font-size: 13px; text-align: center; color: #9aa2c8; }
-#autos { display: flex; flex: none; justify-content: center; gap: 16px; font-size: 12px; font-weight: 800; }
+#autos { display: flex; flex: none; justify-content: center; gap: 10px; white-space: nowrap; font-size: 12px; font-weight: 800; }
 #autos label { display: flex; align-items: center; gap: 6px; min-height: 32px; }
 #auto-count { flex: none; font-size: 12px; font-weight: 900; color: #7dffb0; }
 #bulk-toast { position: fixed; top: 40%; left: 0; right: 0; z-index: 3; font-size: 34px; font-weight: 900; text-align: center; color: #ffd76a; text-shadow: 0 0 6px #0a0a18, 0 0 16px #ff9f3a; pointer-events: none; }
+/* 挑戦の画面では、決着の大きな文字と重ならない下のほうに出す */
+#run-screen:not([hidden]) ~ #bulk-toast { top: 86%; font-size: 26px; }
 #rebirth-dialog, #rebirth-flash { position: fixed; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; background: rgb(6 6 18 / 92%); text-align: center; }
 #rebirth-dialog > div { display: flex; flex-direction: column; gap: 4px; width: min(340px, 100%); max-height: 100%; overflow-y: auto; touch-action: pan-y; }
 #rebirth-dialog { background: #070714; }

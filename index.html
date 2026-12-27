@@ -80,6 +80,7 @@
     </div>
     <div id="upgrades" data-testid="upgrades"></div>
     <div id="autos" hidden>
+      <label id="auto-dash-label"><input type="checkbox" id="auto-dash">駆け抜け</label>
       <label id="auto-buy-label"><input type="checkbox" id="auto-buy">自動でまとめ買い</label>
       <label id="auto-retry-label"><input type="checkbox" id="auto-retry">自動でもう一度</label>
     </div>
@@ -89,7 +90,6 @@
       <button type="button" id="retry-button" data-testid="retry">もう一度</button>
       <button type="button" id="rebirth-button" data-testid="rebirth" hidden>転生する</button>
     </div>
-    <p id="bulk-toast" data-testid="bulk-toast" hidden></p>
   </section>
 
   <section id="ending-screen" data-testid="ending" class="screen" hidden>
@@ -113,6 +113,7 @@
       <button type="button" id="rebirth-cancel">やめる</button>
     </div>
   </div>
+  <p id="bulk-toast" data-testid="bulk-toast" hidden></p>
   <div id="rebirth-flash" data-testid="rebirth-flash" hidden>
     <p id="rebirth-flash-count"></p>
     <ul id="rebirth-flash-gains"></ul>
