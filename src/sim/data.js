@@ -50,27 +50,38 @@ export const REBIRTH_BONUS = { damage: 3, shards: 3, hp: 1.5, walk: 0.1, walkMax
 // 転生する前の最後のステージの数と、2 回目からの間隔
 export const REBIRTH_STAGE = 8;
 export const REBIRTH_STEP = 5;
+// 星の城から先で負けたとき、持っている強化の値段の合計に掛ける割合
+export const LOSS_SHARE = 3;
 
 // ステージの式の係数
 export const STAGE_CURVE = {
   length: 1500, lengthStep: 0, lengthCap: 2600,
   spawn: 3, spawnStep: 0.4, spawnCapStage: 20, spawnRampTicks: 25 * TICKS_PER_SECOND, spawnCap: 40,
   hp: 14, hpGrowth: 10, hpCurve: 1.75,
-  // 星の城から先で掛ける倍率。技どうしの掛け算で強くなる分に合わせる
-  lateGrowth: 45,
+  // 星の城から先で HP に掛ける 10 の累乗（lateExponent）。技どうしの掛け算で、強さは初めに急に、あとはゆっくり伸びるため
+  late: 6.2, lateBend: 0.62, lateBendStages: 20, lateStep: 0.3,
   bite: 1.3, biteGrowth: 1.3,
+  // 星の城から先で、噛む力が上がり始めるまでと、疲れ始めるまでの時間に掛ける。届かない挑戦を長く待たせないため
+  lateHurry: 0.5,
   shards: 1, shardsGrowth: 7,
   wallHp: 14, bossHp: 40, castleHp: 3, bossShards: 10, bossBite: 3,
 };
 
 const MONSTERS = ['こだま', 'トゲきのこ', 'ランタンムシ', 'いわガニ', 'ツボのぞき', 'はりカブト', 'かまどん', 'ほしクイ'];
 
+// n は、星の城を 1 とした番号
+function lateExponent(n) {
+  if (n <= 0) return 0;
+  const c = STAGE_CURVE;
+  return c.late * Math.min(n, c.lateBendStages) ** c.lateBend + c.lateStep * Math.max(0, n - c.lateBendStages);
+}
+
 export function stageAt(index) {
   const c = STAGE_CURVE;
   // 伸び率は段々大きくなるが、ステージ 9 から先は一定にする（二乗で伸び続けると詰むため）
   const m = Math.min(index, REBIRTH_STAGE);
   const curve = (m * (m - 1)) / 2 + (index - m) * m;
-  const late = c.lateGrowth ** Math.max(0, index - REBIRTH_STAGE + 1);
+  const late = 10 ** lateExponent(index - REBIRTH_STAGE + 1);
   // 遠いステージで無限大になると計算が壊れるので、上限を置く
   const hp = Math.min(1e290, Math.round(c.hp * c.hpGrowth ** index * c.hpCurve ** curve * late));
   const shardsPerKill = Math.round(c.shards * c.shardsGrowth ** index);
@@ -89,6 +100,7 @@ export function stageAt(index) {
     spawn: c.spawn + c.spawnStep * Math.min(index, c.spawnCapStage),
     hp,
     bite,
+    hurry: index < REBIRTH_STAGE ? 1 : c.lateHurry,
     shardsPerKill,
     wallHp: hp * c.wallHp,
     bossHp: hp * c.bossHp * (castle ? c.castleHp : 1),

@@ -1,6 +1,6 @@
 import {
   STAGES, UPGRADES, UNLOCKS, WEAPON, OLD_UPGRADES, OLD_COST_BASE, OLD_COST_GROWTH, TICKS_PER_SECOND,
-  V2_MAX, V3_MAX, REBIRTH_BONUS, REBIRTH_STAGE, REBIRTH_STEP,
+  V2_MAX, V3_MAX, LOSS_SHARE, REBIRTH_BONUS, REBIRTH_STAGE, REBIRTH_STEP,
 } from './data.js';
 import { STATS, WHEN_STATE } from './stats.js';
 
@@ -163,10 +163,25 @@ export function buyCheapest(save) {
   }
 }
 
+// 持っている強化の値段の合計
+function spent(save) {
+  let sum = 0;
+  for (const u of UPGRADES) {
+    const level = save.levels[u.id] ?? 0;
+    for (let i = 0; i < level; i += 1) sum += Math.round(u.cost * u.growth ** i);
+  }
+  return sum;
+}
+
+// 星の城から先の一番先のステージでは、負けてもこれだけは入る。
+// 敵の HP が桁で増えるので、買い方が悪いと何も倒せず、かけらが入らないまま抜け出せなくなるため
+const consolation = (save, stage) =>
+  (stage === save.stage && stage >= REBIRTH_STAGE ? Math.round(spent(save) * LOSS_SHARE) : 0);
+
 // 実際に増えたかけらの数を返す
 export function applyResult(save, result) {
   const before = save.shards;
-  save.shards += result.shards;
+  save.shards += result.won ? result.shards : Math.max(result.shards, consolation(save, result.stage));
   save.attempts += 1;
   // 負けて何も買えないと、強くなる遊びに入れない
   if (!result.won) {

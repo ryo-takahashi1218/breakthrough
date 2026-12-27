@@ -300,7 +300,7 @@ export function step(run) {
     events.push({ type: 'boss' });
   }
 
-  const rush = 2 ** (Math.max(0, run.tick - run.stats['rush.start']) / RUSH_DOUBLE_TICKS);
+  const rush = 2 ** (Math.max(0, run.tick - run.stats['rush.start'] * run.stage.hurry) / RUSH_DOUBLE_TICKS);
   if (run.lastStandTicks === 0 && !run.rushing) bite(run, rush);
 
   if (hero.hp === 0 && run.stats['lastStand.ticks'] > 0 && !run.lastStandUsed) {
@@ -363,7 +363,7 @@ function bite(run, rush) {
   }
   if (bites > 0) anger(run, bites);
   hurt *= 1 - stats.armor;
-  if (run.tick >= FATIGUE_START_TICKS && run.tick % TICKS_PER_SECOND === 0) hurt += hero.maxHp * FATIGUE_RATIO;
+  if (run.tick >= FATIGUE_START_TICKS * stage.hurry && run.tick % TICKS_PER_SECOND === 0) hurt += hero.maxHp * FATIGUE_RATIO;
   if (hurt === 0) return;
   const damage = Math.min(hero.hp, toCents(hurt));
   hero.hp = toCents(hero.hp - damage);
