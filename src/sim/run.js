@@ -38,6 +38,15 @@ const STAR_DROP = 0.6;
 const HANE_RADIUS = 6;
 const NEAR_RANGE = 40;
 const RUSHING_SPEED = 2;
+// 技の威力が回る速さについて上がり始める回転数
+const TEMPO_SPIN = 6;
+// 星を落とすときに、ボスを群れ何体分と数えるか
+const BOSS_UNITS = 80;
+// ダメージの出どころ。鉄球そのものは ball、ほかは強化の id
+const SOURCES = [
+  'ball', 'lastStand', 'critPower', 'bump', 'burst', 'hane', 'star', 'chargeBlow', 'stomp', 'wave', 'bind', 'lifeOrb', 'boulder', 'burn', 'burnBlast',
+  'iceShard', 'startBoom', 'revive',
+];
 const ECHO_TICKS = 30;
 const BACK_SHIFT = 7;
 
@@ -73,7 +82,7 @@ export function createRun(stageIndex, levels, seed, rebirths = 0) {
     hero: { x: HERO.x, y: HERO.y, hp: weapon.maxHp, maxHp: weapon.maxHp },
     enemies: Array.from({ length: ENEMY_CAP }, () => ({
       x: 0, y: 0, angle: 0, seen: null, r: 0, hp: 0, maxHp: 0, kind: 'monster', alive: false, vx: 0, vy: 0, biteWait: 0,
-      stack: 1, worth: 0, gold: false, flying: false, chain: 0, event: null, eventTick: -1, cracks: 0, fromShell: false,
+      stack: 1, worth: 0, units: 0, gold: false, flying: false, chain: 0, event: null, eventTick: -1, cracks: 0, fromShell: false,
       ...enemySkillState(),
     })),
     plan,
@@ -111,6 +120,7 @@ export function createRun(stageIndex, levels, seed, rebirths = 0) {
     aliveCount: 0,
     shards: 0,
     earned: 0,
+    dealt: Object.fromEntries(SOURCES.map((id) => [id, 0])),
     killed: 0,
     total: 0,
     ended: false,
@@ -121,7 +131,7 @@ export function createRun(stageIndex, levels, seed, rebirths = 0) {
     rageTicks: 0,
     shellQueue: [],
     stars: [],
-    starSpent: 0,
+    starUnits: 0,
     hane: [],
     haneCharge: 0,
     nextId: 1,
@@ -185,6 +195,7 @@ function spawnMonster(run, x, y, size = 1) {
     slot.r = MONSTER_RADIUS;
     slot.hp = slot.maxHp = hp;
     slot.worth = worth;
+    slot.units = size;
     slot.gold = gold;
     run.monsterCount += 1;
     return slot;
@@ -198,6 +209,7 @@ function spawnMonster(run, x, y, size = 1) {
     enemy.hp += hp;
     enemy.maxHp += hp;
     enemy.worth += worth;
+    enemy.units += size;
     enemy.gold ||= gold;
     return null;
   }
@@ -257,6 +269,7 @@ function appear(run) {
       ? stage.bossShards * stats['shards.boss']
       : stage.shardsPerKill * WALL_SHARD_RATIO * scale * stats['shards.wall']
         * (1 + (stats['shards.boss'] - 1) * WEAPON.wallTreasureShare));
+    enemy.units = boss ? BOSS_UNITS : WALL_SHARD_RATIO;
     run.bigs.push(enemy);
     run.total += 1;
     if (boss) run.boss = enemy;
@@ -463,6 +476,7 @@ function enemyNear({ hero, stats, enemies }) {
 export function resultOf(run) {
   return {
     stage: run.stageIndex, won: run.won, shards: run.shards, killed: run.killed, total: run.total, ticks: run.tick,
+    dealt: run.dealt,
     progress: run.won ? 1 : Math.min(1, run.walked / run.length),
   };
 }
@@ -609,12 +623,16 @@ export function damage(run, enemy, amount, dx, dy, extra, hits = 1) {
   const raw = Math.max(1, Math.round(amount * ratio));
   const dealt = Math.min(before, raw);
   const single = Math.max(1, Math.round(raw / hits));
+  run.dealt[extra.by ?? 'ball'] += dealt;
   let left = before - dealt;
   if (left < enemy.maxHp * 1e-12) left = 0;
   enemy.hp = left;
   const killed = left === 0;
   const part = killed ? enemy.worth : (enemy.worth * dealt) / before;
   enemy.worth -= part;
+  const units = killed ? enemy.units : (enemy.units * dealt) / before;
+  enemy.units -= units;
+  run.starUnits += units;
   const gained = pay(run, extra.crit ? part * bonus(run, 'crit', 'shards') : part);
   let event = enemy.event;
   if (enemy.eventTick !== run.tick) {
@@ -696,6 +714,9 @@ function healByBigHit(run) {
 
 export const share = (run, ratio) => Math.max(1, Math.round(run.stats.power * ratio * run.stats['tech.damage']));
 
+// 回る速さで回数が増えない技の威力。稲妻・衝撃波・はね玉・巻きつく鎖だけが回る速さで何千倍にもなり、ほかの技が効かなくなるのを防ぐ
+export const steady = (run, ratio) => share(run, ratio * Math.max(1, run.stats['ball.spin'] / TEMPO_SPIN));
+
 // 鉄球が 1 回転するごとに 1 回。1 tick に何回転もしたら、その回数ぶんをまとめる
 function wave(run) {
   const turns = Math.floor((run.angle - START_ANGLE) / TURN);
@@ -742,7 +763,7 @@ function stomp(run) {
   if (run.stoppedTicks < stats['stomp.interval']) return;
   run.stoppedTicks = 0;
   run.events.push({ type: 'stomp', x: hero.x, y: hero.y, r: stats['stomp.radius'] });
-  ring(run, stats['stomp.radius'], share(run, stats['stomp.damage']), 'stomp');
+  ring(run, stats['stomp.radius'], steady(run, stats['stomp.damage']), 'stomp');
 }
 
 function chargeBlow(run) {
@@ -750,7 +771,7 @@ function chargeBlow(run) {
   if (blow) {
     if (run.tick < blow.tick) return;
     run.blow = null;
-    area(run, blow.x, blow.y, stats['blow.radius'], share(run, stats['blow.damage']), 'chargeBlow');
+    area(run, blow.x, blow.y, stats['blow.radius'], steady(run, stats['blow.damage']), 'chargeBlow');
     if (stats['blow.again'] >= 1 && !blow.again) dropBlow(run, blow, true);
     return;
   }
@@ -883,7 +904,7 @@ function lightning(run, from, bolts) {
 // 1 回吹っ飛ぶごとに当たるのは 1 体
 function bump(run) {
   const { stats } = run;
-  const amount = share(run, stats['bump.damage']);
+  const amount = steady(run, stats['bump.damage']);
   for (const enemy of run.enemies) {
     if (!enemy.alive || !enemy.flying) continue;
     if (lengthOf(enemy.vx, enemy.vy) < BUMP_MIN_SPEED) {
@@ -936,14 +957,14 @@ function explode(run) {
     run.events.push({ type: 'burst', x, y, r, shards: targets.map((t) => ({ x: t.x, y: t.y })) });
     // 上限を超えて弾けた分は、威力に足す
     const over = 1 + bursts.extra / BURSTS_PER_TICK;
-    const shard = share(run, stats['burst.shard'] * over);
+    const shard = steady(run, stats['burst.shard'] * over);
     for (const enemy of targets) {
       if (!enemy.alive) continue;
       const { dx, dy } = outward(run, enemy);
       damage(run, enemy, shard, dx, dy, BY_BURST);
       if (stats['burst.again'] > 0 && !bursts.last[k] && run.rng() < stats['burst.again']) addBurst(run, enemy, 1);
     }
-    area(run, x, y, r, share(run, stats['burst.damage'] * over), 'burst');
+    area(run, x, y, r, steady(run, stats['burst.damage'] * over), 'burst');
   }
 }
 
@@ -1033,7 +1054,7 @@ function drop(run, tx, ty, total, power, child) {
 
 // かけらがたまるたびに星が落ちる。ticks は落ち始めてからの tick で、total で着く
 function starfall(run) {
-  const { stats, stage } = run;
+  const { stats } = run;
   const falling = run.stars;
   run.stars = [];
   const landed = [];
@@ -1047,16 +1068,16 @@ function starfall(run) {
   }
   for (const star of landed) {
     run.events.push({ type: 'star', x: star.tx, y: star.ty, r: star.r });
-    area(run, star.tx, star.ty, star.r, share(run, stats['star.damage']) * star.power, 'star');
+    area(run, star.tx, star.ty, star.r, steady(run, stats['star.damage']) * star.power, 'star');
     if (star.child || stats['star.split'] < 1) continue;
     for (const side of [-1, 1]) {
       drop(run, star.tx + side * star.r * 1.5, star.ty, STAR_CHILD_TICKS, star.power * stats['star.splitDamage'], true);
     }
   }
-  const every = stats['star.every'] * stage.shardsPerKill * stats.shards;
-  let n = Math.floor((run.earned - run.starSpent) / every);
+  const every = stats['star.every'];
+  let n = Math.floor(run.starUnits / every);
   if (n <= 0) return;
-  run.starSpent += n * every;
+  run.starUnits -= n * every;
   const limit = Math.min(STARS_MAX, Math.round(stats['star.max']));
   for (; n > 0 && run.stars.length < limit; n--) {
     const { x, y } = aim(run);

@@ -27,6 +27,11 @@
         <button type="button" id="erase-button" hidden>進行を消す</button>
       </div>
     </details>
+    <details id="news" data-testid="news">
+      <summary>アップデート情報</summary>
+      <div id="news-list" data-testid="news-list"></div>
+    </details>
+    <p id="version" data-testid="version"></p>
   </section>
 
   <section id="run-screen" data-testid="run" class="screen" hidden>
@@ -56,9 +61,10 @@
       </div>
       <div id="result-progress" data-testid="result-progress" class="meter"><i id="result-progress-bar"></i><span id="result-progress-mark" data-testid="result-mark" hidden></span><b id="result-progress-label"></b></div>
       <p id="result-counts">
-        <span id="result-earned-row">手に入れたかけら <span id="result-earned" data-testid="result-earned"></span></span>
-        <span>持っているかけら <span id="result-shards" data-testid="result-shards"></span></span>
+        <span id="result-earned-row">今回のかけら <span id="result-earned" data-testid="result-earned"></span></span>
+        <span>合計 <span id="result-shards" data-testid="result-shards"></span></span>
       </p>
+      <p id="result-skills" data-testid="result-skills" hidden></p>
       <p id="rebirth-status" data-testid="rebirth-status"></p>
     </div>
     <canvas id="preview" data-testid="preview" aria-hidden="true"></canvas>

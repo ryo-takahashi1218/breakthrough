@@ -55,12 +55,19 @@ button {
 #title-screen h1 { font-size: min(44px, 11vw); white-space: nowrap; color: var(--line); }
 #title-screen .title-en { font-size: 14px; letter-spacing: 0.3em; }
 #title-screen button { width: min(260px, 80%); }
-#settings { width: min(340px, 92%); font-size: 14px; }
-#settings summary { display: flex; align-items: center; justify-content: center; min-height: var(--tap-size); color: var(--line); font-weight: bold; }
+#settings, #news { width: min(340px, 92%); font-size: 14px; }
+#settings summary, #news summary { display: flex; align-items: center; justify-content: center; min-height: var(--tap-size); color: var(--line); font-weight: bold; }
 #settings ul { list-style: none; line-height: 1.8; }
 #settings-controls { display: flex; flex-direction: column; align-items: center; gap: var(--gap); margin-top: var(--gap); }
 #settings label { display: flex; align-items: center; gap: 10px; min-height: var(--tap-size); padding: 0 12px; font-size: 16px; font-weight: bold; }
 #settings input { width: 22px; height: 22px; accent-color: var(--line); }
+
+#news-list { max-height: 38vh; padding: 0 12px; overflow-y: auto; border: 1px solid #4f8999; border-radius: 10px; text-align: left; line-height: 1.5; touch-action: pan-y; }
+#news-list section { padding: 8px 0; }
+#news-list h3 { display: flex; justify-content: space-between; font-size: 14px; color: #ffd76a; }
+#news-list time { font-size: 12px; color: var(--text); opacity: 0.7; }
+#news-list ul { padding-left: 1.2em; }
+#version { font-size: 12px; opacity: 0.7; font-variant-numeric: tabular-nums; }
 
 #run-screen { gap: 0; background: #060814; }
 
@@ -142,8 +149,10 @@ button {
 #result-progress b { font-size: 13px; line-height: 18px; text-align: center; white-space: pre; }
 #result-counts { display: flex; justify-content: space-around; flex-wrap: wrap; align-items: baseline; column-gap: 8px; font-size: 13px; white-space: nowrap; }
 #result-earned, #result-shards { color: #ffd76a; font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
-#preview { display: block; flex: 0 0 clamp(90px, 15vh, 130px); width: min(360px, 100%); min-height: 0; border-radius: 12px; }
-#result-screen:has(#result-foe:not([hidden]), #result-gain:not([hidden])) #preview { flex-basis: calc(clamp(90px, 15vh, 130px) - 16px); }
+/* 入りきらない技は 2 行目に回して隠す */
+#result-skills { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 8px; height: 16px; overflow: hidden; font-size: 12px; font-weight: 800; line-height: 16px; white-space: nowrap; color: #9fe8ff; }
+#result-skills[hidden] { display: none; }
+#preview { display: block; flex: none; width: min(360px, 100%); min-height: 0; border-radius: 12px; }
 #result-guide { width: min(360px, 100%); text-wrap: balance; font-size: 14px; font-weight: 900; text-align: center; color: #ffd76a; }
 #result-guide span { display: inline-block; }
 #upgrades {
@@ -185,7 +194,7 @@ button {
 .stage-pick.latest span { border-color: #ffd76a; }
 .stage-pick[aria-pressed="true"] span { border-color: #ffffff; background: #2b5d80; box-shadow: 0 0 10px var(--line); }
 .stage-pick:disabled span { border-color: #2c3150; background: #0d0f20; color: #4a5070; }
-#preview { flex-basis: clamp(56px, 10vh, 100px); }
+#result-screen #preview { flex-basis: clamp(56px, 10vh, 100px); }
 #actions { display: flex; flex: none; gap: 8px; width: min(360px, 100%); margin-bottom: var(--gap); }
 #retry-button { flex: 1 1 0; min-width: 0; }
 #rebirth-button { flex: none; padding: 0 14px; border-color: #ff7ae0; background: #3a1c48; }
@@ -225,7 +234,9 @@ button {
 @media (orientation: landscape) and (max-height: 500px) {
   #title-screen { gap: 6px; }
   #title-screen h1 { font-size: 32px; }
-  #settings { width: min(460px, 92%); }
+  #settings, #news { width: min(460px, 92%); }
+  #title-screen:has(details[open]) :is(.title-en, .title-en + p) { display: none; }
+  #version { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); }
   #settings ul { line-height: 1.5; }
   #settings-controls { flex-direction: row; justify-content: center; margin-top: 4px; }
   #title-screen #erase-button { width: auto; padding: 0 20px; }

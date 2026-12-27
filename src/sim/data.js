@@ -45,12 +45,29 @@ export const RUSH_DOUBLE_TICKS = 10 * TICKS_PER_SECOND;
 export const FATIGUE_START_TICKS = 90 * TICKS_PER_SECOND;
 export const FATIGUE_RATIO = 0.2;
 
+// 転生したあとは、技どうしが共鳴して、すべての技の強さが 1 つの和に近づく。どの技を伸ばしても和が上がり、全部の技が強くなる。強化どうしの掛け算の伸び方が技ごとに違い、
+// 放っておくと 1〜2 種だけが何万倍も強くなって、残りが飾りになるため。重みは、同じ値のときに入るダメージの比。ボットで遊ばせて測った
+export const RESONANCE = {
+  share: 0.85,
+  // 小さいほど、弱い技の段も和によく効く
+  power: 0.15,
+  weights: {
+    'bolt.damage': 1, 'stomp.damage': 1e-3, 'bind.damage': 2e-3, 'burn.damage': 1.2e-2, 'boulder.damage': 2.5e-4, 'orb.damage': 6e-6,
+    'hane.damage': 1.6e-3, 'wave.damage': 6e-3, 'blow.damage': 1e-3, 'star.damage': 3e-4, 'burst.shard': 1e-4, 'bump.damage': 1e-3,
+  },
+  // 段の伸びが小さい技の、和への効きを足す倍率
+  voices: {
+    'bolt.damage': 1, 'stomp.damage': 1, 'bind.damage': 100, 'burn.damage': 1e4, 'boulder.damage': 1e4, 'orb.damage': 1e6,
+    'hane.damage': 30, 'wave.damage': 1e3, 'blow.damage': 1, 'star.damage': 1e3, 'burst.shard': 100, 'bump.damage': 30,
+  },
+};
+
 // 転生 1 回ぶんの倍率。速さは足し算
 export const REBIRTH_BONUS = { damage: 3, shards: 3, hp: 1.5, walk: 0.1, walkMax: 2 };
 // 転生する前の最後のステージの数と、2 回目からの間隔
 export const REBIRTH_STAGE = 8;
 export const REBIRTH_STEP = 5;
-// 星の城から先で負けたとき、持っている強化の値段の合計に掛ける割合
+// 転生したあとに負けたときと、越えたステージへ戻る途中で、持っている強化の値段の合計に掛ける割合
 export const LOSS_SHARE = 3;
 
 // ステージの式の係数
@@ -59,7 +76,7 @@ export const STAGE_CURVE = {
   spawn: 3, spawnStep: 0.4, spawnCapStage: 20, spawnRampTicks: 25 * TICKS_PER_SECOND, spawnCap: 40,
   hp: 14, hpGrowth: 10, hpCurve: 1.75,
   // 星の城から先で HP に掛ける 10 の累乗（lateExponent）。技どうしの掛け算で、強さは初めに急に、あとはゆっくり伸びるため
-  late: 6.2, lateBend: 0.62, lateBendStages: 20, lateStep: 0.3,
+  late: 10, lateBend: 0.5, lateBendStages: 20, lateStep: 0.3,
   bite: 1.3, biteGrowth: 1.3,
   // 星の城から先で、噛む力が上がり始めるまでと、疲れ始めるまでの時間に掛ける。届かない挑戦を長く待たせないため
   lateHurry: 0.5,

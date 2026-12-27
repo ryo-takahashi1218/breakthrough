@@ -77,7 +77,7 @@ export const STATS = {
   'shell.heal': { init: 1 },                  // 小さい敵を倒したときの回復の倍率
   // かけら星
   'star.damage': { init: 0 },                 // power の何倍か
-  'star.every': { init: 13, min: 1, down: true }, // 星 1 つに要るかけら（群れ何体分か）
+  'star.every': { init: 13, min: 1, down: true }, // 星 1 つに要る敵の数（群れ何体分か）
   'star.radius': { init: 45 },
   'star.max': { init: 6, max: 24 },           // 同時に落ちる星の数
   'star.split': { init: 0, max: 1 },

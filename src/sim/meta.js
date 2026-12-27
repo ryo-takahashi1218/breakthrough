@@ -1,6 +1,6 @@
 import {
   STAGES, UPGRADES, UNLOCKS, WEAPON, OLD_UPGRADES, OLD_COST_BASE, OLD_COST_GROWTH, TICKS_PER_SECOND,
-  V2_MAX, V3_MAX, LOSS_SHARE, REBIRTH_BONUS, REBIRTH_STAGE, REBIRTH_STEP,
+  V2_MAX, V3_MAX, LOSS_SHARE, REBIRTH_BONUS, RESONANCE, REBIRTH_STAGE, REBIRTH_STEP,
 } from './data.js';
 import { STATS, WHEN_STATE } from './stats.js';
 
@@ -173,15 +173,15 @@ function spent(save) {
   return sum;
 }
 
-// 星の城から先の一番先のステージでは、負けてもこれだけは入る。
-// 敵の HP が桁で増えるので、買い方が悪いと何も倒せず、かけらが入らないまま抜け出せなくなるため
-const consolation = (save, stage) =>
-  (stage === save.stage && stage >= REBIRTH_STAGE ? Math.round(spent(save) * LOSS_SHARE) : 0);
+// 転生したあと、一番先のステージで負けたときと、前の転生までに越えたステージへ戻る途中では、これだけは入る。
+// 強さが桁で伸びるので、買い方が悪いと何も倒せず、かけらが入らないまま抜け出せなくなるため
+const consolation = (save, { stage, won }) =>
+  (save.rebirths > 0 && stage === save.stage && (!won || stage < save.best) ? Math.round(spent(save) * LOSS_SHARE) : 0);
 
 // 実際に増えたかけらの数を返す
 export function applyResult(save, result) {
   const before = save.shards;
-  save.shards += result.won ? result.shards : Math.max(result.shards, consolation(save, result.stage));
+  save.shards += Math.max(result.shards, consolation(save, result));
   save.attempts += 1;
   // 負けて何も買えないと、強くなる遊びに入れない
   if (!result.won) {
@@ -256,7 +256,22 @@ function collect(levels) {
   return { base, cond };
 }
 
-function statsOf(buckets, bonus) {
+const RESONANT = Object.entries(RESONANCE.weights);
+
+function resonate(stats) {
+  let sum = 0;
+  for (const [name, weight] of RESONANT) sum += (stats[name] * weight * RESONANCE.voices[name]) ** RESONANCE.power;
+  const chord = sum ** (1 / RESONANCE.power);
+  for (const [name, weight] of RESONANT) {
+    const own = stats[name] * weight;
+    if (own === 0) continue;
+    const lift = (chord / own) ** RESONANCE.share;
+    stats[name] *= lift;
+    if (name === 'burst.shard') stats['burst.damage'] *= lift;
+  }
+}
+
+function statsOf(buckets, bonus, resonant) {
   const stats = {};
   for (const [name, { init, min = -Infinity, max = Infinity }] of Object.entries(STATS)) {
     let add = 0;
@@ -273,17 +288,19 @@ function statsOf(buckets, bonus) {
   stats.shards *= bonus.shards;
   stats.hp *= bonus.hp;
   stats['walk.speed'] *= bonus.walk;
+  if (resonant) resonate(stats);
   return stats;
 }
 
 export function weaponStats(levels, rebirths = 0) {
   const { base, cond } = collect(levels);
   const bonus = bonusOf(rebirths);
-  const stats = statsOf([base], bonus);
+  const resonant = rebirths > 0;
+  const stats = statsOf([base], bonus, resonant);
   const variants = [stats];
   // mask は WHEN_STATE の順のビット
   const variant = (mask) => (variants[mask] ??=
-    statsOf([base, ...WHEN_STATE.filter((_, i) => mask & (1 << i)).map((when) => cond[when] ?? {})], bonus));
+    statsOf([base, ...WHEN_STATE.filter((_, i) => mask & (1 << i)).map((when) => cond[when] ?? {})], bonus, resonant));
   const level = (id) => levels[id] ?? 0;
   return {
     stats,

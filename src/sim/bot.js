@@ -68,7 +68,7 @@ export function playThrough(seed, buy = buyCheapestWhileAffordable, save = newSa
     const result = playRun(save.stage, save.levels, seed * SEEDS_PER_GAME + save.attempts, save.rebirths);
     // bought は、この挑戦を始めたときに持っていた段の合計
     attempts.push({
-      stage: result.stage, won: result.won, shards: result.shards, ticks: result.ticks, progress: result.progress,
+      stage: result.stage, won: result.won, shards: result.shards, ticks: result.ticks, progress: result.progress, dealt: result.dealt,
       bought: boughtLevels(save),
     });
     applyResult(save, result);

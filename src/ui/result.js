@@ -80,8 +80,8 @@ function showRebirth(save) {
   button.classList.toggle('pulse', info.ready && !save.rebirths);
   const times = formatNumber(POWER_PER_REBIRTH ** save.rebirths);
   const parts = [];
-  if (save.rebirths) parts.push(`転生 ${save.rebirths} 回・攻撃 ${times} 倍・かけら ${times} 倍`);
-  if (!info.ready) parts.push(`ステージ ${info.needStage} を越えると転生できる`);
+  if (save.rebirths) parts.push(`転生 ${save.rebirths} 回・攻撃とかけら ${times} 倍`);
+  if (!info.ready) parts.push(save.rebirths ? `ステージ ${info.needStage} を越えると次の転生` : `ステージ ${info.needStage} を越えると転生できる`);
   byId('rebirth-status').replaceChildren(...parts.map((text) => {
     const span = document.createElement('span');
     span.textContent = text;
@@ -110,16 +110,43 @@ const roadPercent = (progress) => Math.floor(progress * 100);
 // 同じかべで止まると歩いた距離も同じになる
 const SAME_PLACE = 0.005;
 
+// 強さは桁で伸びるので、ほとんど削れないうちは % が動かない。代わりに、あと何倍の強さで倒せるかを出す
+const FAR_REST = 0.98;
+const isFar = (foe) => foe !== null && foe.rest > FAR_REST;
+const powerGap = (foe) => 1 / (1 - foe.rest);
+const farText = (foe) => (foe.rest < 1 ? `あと ${formatNumber(powerGap(foe), 3, Math.ceil)} 倍の強さで倒せる` : 'まだ歯が立たない');
+
 // 前回と同じ相手なら残り HP で、違えば道のりで比べる
 function compare({ progress, foe, last }) {
   if (!last) return { mark: null, gain: 0 };
   const same = foe && last.foe?.kind === foe.kind && (foe.kind === 'boss' || Math.abs(last.progress - progress) < SAME_PLACE);
+  // 前より 2 倍以上近づいたら、倍率で伝える
+  if (same && isFar(foe)) return { mark: null, gain: 0, times: foe.rest < 1 && last.foe.rest < 1 ? powerGap(last.foe) / powerGap(foe) : 1 };
   if (same) return { mark: last.foe.rest, gain: restPercent(last.foe.rest) - restPercent(foe.rest) };
   return { mark: foe ? null : last.progress, gain: roadPercent(progress) - roadPercent(last.progress) };
 }
 
+// どの技を伸ばすと効くかの手がかりに、与えたダメージの多い順に 3 つ出す。鉄球だけのうちは出さない
+const SKILLS_SHOWN = 3;
+const nameOf = (id) => (id === 'ball' ? '鉄球' : UPGRADES.find((each) => each.id === id).name);
+
+function showSkills(dealt) {
+  const line = byId('result-skills');
+  const entries = Object.entries(dealt);
+  const total = entries.reduce((sum, [, value]) => sum + value, 0);
+  const top = entries.map(([id, value]) => [id, Math.round((value / total) * 100)])
+    .filter(([, percent]) => percent >= 1).sort((a, b) => b[1] - a[1]).slice(0, SKILLS_SHOWN);
+  line.hidden = top.length < 2;
+  line.replaceChildren(...['効いた技', ...top.map(([id, percent]) => `${nameOf(id)} ${percent}%`)].map((text) => {
+    const span = document.createElement('span');
+    span.textContent = text;
+    return span;
+  }));
+}
+
 function showOutcome(result) {
   const { won, stage, progress, foe } = result;
+  showSkills(result.dealt);
   const { name } = stageAt(stage);
   const bossName = bossNameOf(stageAt(stage));
   const boss = foe?.kind === 'boss';
@@ -128,15 +155,15 @@ function showOutcome(result) {
   byId('result-progress').classList.toggle('boss', boss);
   byId('result-progress').classList.toggle('wall', foe?.kind === 'wall');
   byId('result-progress-label').textContent = foe
-    ? `${boss ? bossName : 'かべ'}　のこり ${rest}%`
+    ? `${boss ? bossName : 'かべ'}　${isFar(foe) ? farText(foe) : `のこり ${rest}%`}`
     : `${name}　道のり ${roadPercent(progress)}%`;
   byId('result-progress-bar').style.transform = `scaleX(${foe ? foe.rest : progress})`;
-  const { mark, gain } = won ? { mark: null, gain: 0 } : compare(result);
+  const { mark, gain, times = 1 } = won ? { mark: null, gain: 0 } : compare(result);
   const marker = byId('result-progress-mark');
   marker.hidden = mark === null;
   marker.style.left = `${(mark ?? 0) * 100}%`;
-  byId('result-gain').hidden = gain < 1;
-  byId('result-gain').textContent = `前回より ＋${gain}%`;
+  byId('result-gain').hidden = gain < 1 && times < 2;
+  byId('result-gain').textContent = times >= 2 ? `前回より ${formatNumber(times, 3)} 倍 強くなった！` : `前回より ＋${gain}%`;
 }
 
 export function showStage(save, stage, reset = false) {
@@ -157,6 +184,7 @@ export function fillResult(result, save, stage, refunded, calm) {
   byId('result-foe').hidden = !result?.foe;
   if (result === null) {
     byId('result-gain').hidden = true;
+    byId('result-skills').hidden = true;
     byId('result-title').textContent = save.cleared && !save.rebirths ? 'ステージを選ぼう' : '強化を選ぼう';
     setGuide(refunded ? '強化が新しくなりました。使ったかけらは返してあります' : '光っている強化をタップ');
   } else {

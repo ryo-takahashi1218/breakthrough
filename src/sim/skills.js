@@ -1,5 +1,5 @@
 import { HERO } from './data.js';
-import { area, around, damage, lengthOf, nearest, outward, ring, share } from './run.js';
+import { area, around, damage, lengthOf, nearest, outward, ring, share, steady } from './run.js';
 
 // 止められてから、うずと霜が始まるまでの tick と、霜の間隔
 const VORTEX_DELAY = 30;
@@ -57,7 +57,7 @@ const reachOfView = ({ view }) => lengthOf(view.w, view.h);
 // 見える範囲の敵すべてに当てる
 export function boom(run, ratio, by) {
   run.events.push({ type: 'boom', x: run.hero.x, y: run.hero.y, r: reachOfView(run) });
-  ring(run, reachOfView(run), share(run, ratio), by);
+  ring(run, reachOfView(run), steady(run, ratio), by);
 }
 
 export function useSkills(run) {
@@ -155,7 +155,7 @@ export function guard(run, enemy) {
 }
 
 function strikeByOrbs(run) {
-  const amount = share(run, run.stats['orb.damage']);
+  const amount = steady(run, run.stats['orb.damage']);
   for (const enemy of run.orbTargets) strike(run, enemy, amount, BY_ORB);
   run.orbTargets.length = 0;
 }
@@ -171,7 +171,7 @@ export function dropBoulders(run, { x, y }) {
 
 function roll(run) {
   const { view, stats, boulders } = run;
-  const amount = share(run, stats['boulder.damage']);
+  const amount = steady(run, stats['boulder.damage']);
   const top = view.y0 + BOULDER_TOP / view.scale;
   let kept = 0;
   for (const rock of boulders) {
@@ -219,7 +219,7 @@ export function ignite(run, enemy) {
 function burn(run) {
   const { enemies, stats } = run;
   const interval = Math.round(stats['burn.interval']);
-  const amount = share(run, stats['burn.damage']);
+  const amount = steady(run, stats['burn.damage']);
   for (let i = interval - 1 - (run.tick % interval); i < enemies.length; i += interval) {
     const enemy = enemies[i];
     if (enemy.alive && enemy.burn > 0) strike(run, enemy, amount * enemy.burn, BY_BURN);
@@ -263,7 +263,7 @@ export function explodeBlasts(run) {
   for (const { x, y, ratio, type } of blasts) {
     const r = BLAST_RADIUS / run.view.scale;
     run.events.push({ type, x, y, r });
-    area(run, x, y, r, share(run, ratio), type);
+    area(run, x, y, r, steady(run, ratio), type);
   }
 }
 
