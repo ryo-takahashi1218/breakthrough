@@ -1,0 +1,31 @@
+import { REBIRTH_STAGE, REBIRTH_STEP, stageAt } from './data.js';
+
+const owned = (save) => Object.values(save.levels).filter((level) => level > 0);
+
+// 組ごとの、いまの値と、達成に要る値。値は減ることがあるので、達成したものは save.feats に残す
+const KINDS = {
+  stage: { now: (save) => Math.max(save.best, save.stage) + 1, needs: [3, 5, 8, 9, 10, 15, 20, 25, 30, 35, 40, 45, 50, 75, 100, 145] },
+  kills: { now: (save) => save.kills, needs: [100, 1e3, 1e4, 1e5, 1e6, 1e7] },
+  rebirths: { now: (save) => save.rebirths, needs: [1, 3, 5, 10, 15, 20, 27] },
+  kinds: { now: (save) => owned(save).length, needs: [10, 50, 100, 150, 200] },
+  level: { now: (save) => Math.max(0, ...owned(save)), needs: [25, 50, 100, 200, 500] },
+  shards: { now: (save) => save.shards, needs: [1e8, 1e12, 1e16, 1e40, 1e68] },
+};
+
+export const FEATS = Object.entries(KINDS).flatMap(([kind, { needs }]) => needs.map((need) => ({ id: `${kind}-${need}`, kind, need })));
+
+export const featNow = (save, kind) => KINDS[kind].now(save);
+
+// 場所の始まりのステージなら、場所の名前
+export function placeAtStage(stage) {
+  const far = stage - 1 - REBIRTH_STAGE;
+  return far === 0 || (far > 0 && (far - 1) % REBIRTH_STEP === 0) ? stageAt(stage - 1).place : null;
+}
+
+// 新しく達成したものを save に足して返す
+export function collectFeats(save) {
+  const have = new Set(save.feats);
+  const fresh = FEATS.filter(({ id, kind, need }) => !have.has(id) && featNow(save, kind) >= need);
+  save.feats.push(...fresh.map(({ id }) => id));
+  return fresh;
+}

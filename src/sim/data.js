@@ -81,7 +81,7 @@ export const CATCH_UP = { first: 3, after: 4, loss: 3, back: 300 };
 export const STAGE_CURVE = {
   length: 1500, lengthStep: 0, lengthCap: 2600,
   spawn: 3, spawnStep: 0.4, spawnCapStage: 20, spawnRampTicks: 25 * TICKS_PER_SECOND, spawnCap: 40,
-  hp: 16, hpGrowth: 10, hpCurve: 1.75,
+  hp: 18, hpGrowth: 10, hpCurve: 1.75,
   // 星の城から先で HP に掛ける 10 の累乗（lateExponent）。技どうしの掛け算で、強さは初めに急に、あとはゆっくり伸びるため
   late: 10, lateBend: 0.5, lateBendStages: 17, lateStep: 0.3,
   // 転生 6 回目あたり（この番号）から先は、伸びをこれだけ足す。強化が安く感じられて、負けなくなるため

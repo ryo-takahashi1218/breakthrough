@@ -1,3 +1,4 @@
+import { collectFeats } from './feats.js';
 import {
   STAGES, UPGRADES, UNLOCKS, WEAPON, OLD_UPGRADES, OLD_COST_BASE, OLD_COST_GROWTH, TICKS_PER_SECOND,
   V2_MAX, V3_MAX, DASH_TICKS, SHARDS_MAX, CATCH_UP, REBIRTH_BONUS, RESONANCE, REBIRTH_STAGE, REBIRTH_STEP,
@@ -8,7 +9,7 @@ const noLevels = () => Object.fromEntries(UPGRADES.map(({ id }) => [id, 0]));
 const byId = new Map(UPGRADES.map((u) => [u.id, u]));
 
 export function newSave() {
-  return { version: 4, shards: 0, levels: noLevels(), stage: 0, cleared: false, attempts: 0, rebirths: 0, best: 0, seen: [] };
+  return { version: 4, shards: 0, levels: noLevels(), stage: 0, cleared: false, attempts: 0, rebirths: 0, best: 0, seen: [], feats: [], kills: 0 };
 }
 
 // 転生しても、一度開いた技は開いたまま
@@ -36,8 +37,10 @@ export function markSeen(save, ids) {
   save.seen = [...new Set([...save.seen, ...ids])];
 }
 
-// seen の無い古い保存データは、開いているものを全部見たことにする
+// 前の版の保存データに足りないものを補う。seen が無ければ、開いているものを全部見たことにする
 function fillSeen(save) {
+  if (!Array.isArray(save.feats)) save.feats = [];
+  if (!isCount(save.kills)) save.kills = 0;
   save.seen ??= visibleUpgrades(save).map((u) => u.id);
   return save;
 }
@@ -186,8 +189,23 @@ const consolation = (save, { stage, won, ticks }) => {
   return won ? 0 : Math.round(spent(save) * CATCH_UP.loss);
 };
 
-// 実際に増えたかけらの数を返す
+// 記録を 1 つ達成するともらえるかけら。持っている強化の値段の合計に掛ける。転生する前は達成が続くので小さくする。
+// 一度に数えるのは FEAT_MAX 個まで
+const FEAT_REWARD = { first: 0.05, later: 0.5 };
+const FEAT_MAX = 5;
+
+// 実際に増えたかけらの数を返す。新しい記録は save.feats の後ろに足す
 export function applyResult(save, result) {
+  const earned = settle(save, result);
+  save.kills += result.killed ?? 0;
+  const fresh = collectFeats(save).length;
+  if (fresh === 0) return earned;
+  const before = save.shards;
+  save.shards = Math.min(SHARDS_MAX, before + Math.round(spent(save) * (save.rebirths ? FEAT_REWARD.later : FEAT_REWARD.first) * Math.min(FEAT_MAX, fresh)));
+  return earned + save.shards - before;
+}
+
+function settle(save, result) {
   const before = save.shards;
   // 一番先のステージで続けて負けた回数。無い保存データは 0 から数える
   if (result.stage === save.stage) save.losses = result.won ? 0 : (save.losses ?? 0) + 1;
@@ -248,7 +266,9 @@ export function rebirth(save) {
   if (!rebirthInfo(save).ready) return save;
   const next = {
     ...newSave(), rebirths: save.rebirths + 1, best: save.best, attempts: save.attempts, cleared: save.cleared, seen: save.seen,
+    feats: save.feats, kills: save.kills,
   };
+  if (save.unit !== undefined) next.unit = save.unit;
   grantFeatured(next.levels, next.best);
   return next;
 }

@@ -70,6 +70,7 @@
     </div>
     <div id="preview-frame">
       <canvas id="preview" data-testid="preview" aria-hidden="true"></canvas>
+      <button type="button" id="feats-button" data-testid="feats"></button>
       <button type="button" id="sound-button" data-testid="sound" aria-pressed="false"></button>
     </div>
     <p id="result-guide" data-testid="result-guide" hidden></p>
@@ -116,6 +117,15 @@
       <button type="button" id="rebirth-confirm">転生する</button>
       <button type="button" id="rebirth-cancel">やめる</button>
     </div>
+  </div>
+  <div id="feats-dialog" data-testid="feats-dialog" role="dialog" aria-label="記録" hidden>
+    <div>
+      <h2>記録</h2>
+      <p>達成すると、かけらがもらえる。転生しても残る</p>
+      <section id="feats-next-section"><h3>次の目標</h3><ul id="feats-next"></ul></section>
+      <section id="feats-done-section"><h3>達成した記録</h3><ul id="feats-done"></ul></section>
+    </div>
+    <button type="button" id="feats-close">閉じる</button>
   </div>
   <p id="bulk-toast" data-testid="bulk-toast" hidden></p>
   <div id="rebirth-flash" data-testid="rebirth-flash" hidden>

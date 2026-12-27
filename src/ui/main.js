@@ -13,6 +13,8 @@ import { advanceSamples, bindResult, canBuyAny, fillResult, flashBought, isFirst
 import { createRebirth } from './rebirth.js';
 import { createRehearsal } from './rehearsal.js';
 import { showNews } from './news.js';
+import { createFeats, featToast } from './feats.js';
+import { FEATS } from '../sim/feats.js';
 import { createSettings } from './settings.js';
 import { createSound } from './sound.js';
 import { eraseSave, loadSave, storeSave } from './storage.js';
@@ -62,6 +64,7 @@ let chosen = null;
 let opened = false;
 let gift = false;
 let newUnit = null;
+let newFeats = [];
 // 前の挑戦の場所。変わったら、名前を出す
 let lastPlace;
 let hadFirst = false;
@@ -147,8 +150,10 @@ function settleAttempt() {
   const { stage, cleared } = game.save;
   hadFirst = game.save.levels[FIRST_SKILL] > 0;
   const before = game.save.shards;
+  const had = game.save.feats.length;
   earned = applyResult(game.save, resultOf(attempt.run));
   newUnit = reachedUnit(before) ?? newUnit;
+  newFeats = [...newFeats, ...game.save.feats.slice(had)];
   opened = game.save.stage > stage;
   gift = !hadFirst && !opened && game.save.levels[FIRST_SKILL] > 0;
   firstClear = game.save.cleared && !cleared;
@@ -197,7 +202,10 @@ function finishAttempt() {
     }
   }
   if (dash.count) toast(`${dash.count} ステージ突破！`);
-  else if (newUnit !== null) {
+  else if (newFeats.length) {
+    toast(featToast(FEATS.filter(({ id }) => newFeats.includes(id))));
+    newFeats = [];
+  } else if (newUnit !== null) {
     toast(unitText(newUnit));
     newUnit = null;
   }
@@ -235,6 +243,7 @@ function reachedUnit(before) {
 function toast(text) {
   const element = byId('bulk-toast');
   element.textContent = text;
+  element.classList.toggle('long', text.length > 13);
   element.hidden = false;
   element.getAnimations().forEach((animation) => animation.cancel());
   const animation = element.animate(
@@ -257,6 +266,7 @@ function showResult(result) {
   fillResult(result, game.save, stageToPlay(), loaded.refunded, settings.isCalm());
   if (result?.foe) drawFoe(byId('result-foe'), { ...result.foe, stage: result.stage });
   preview.show(stageToPlay(), game.save, settings.isCalm());
+  feats.show(game.save);
 }
 
 function chooseStage(stage) {
@@ -334,6 +344,7 @@ function switchSound() {
 }
 
 const rebirthScreen = createRebirth(doRebirth);
+const feats = createFeats(byId('feats-button'));
 showSound();
 byId('sound-button').addEventListener('click', switchSound);
 byId('sound-input').addEventListener('change', switchSound);

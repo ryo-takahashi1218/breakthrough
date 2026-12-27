@@ -1,0 +1,59 @@
+import { FEATS, featNow, placeAtStage } from '../sim/feats.js';
+import { formatNumber } from './format.js';
+
+const TEXTS = {
+  stage: (need) => (placeAtStage(need) ? `「${placeAtStage(need)}」に着く` : `ステージ ${need} に着く`),
+  kills: (need) => `${formatNumber(need)} 体倒す`,
+  rebirths: (need) => `${need} 回転生する`,
+  kinds: (need) => `強化を ${need} 種そろえる`,
+  level: (need) => `どれかの強化を ${need} 段にする`,
+  shards: (need) => `かけらを ${formatNumber(need)} ためる`,
+};
+const byId = (id) => document.getElementById(id);
+const make = (tag, className, text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
+const textOf = ({ kind, need }) => TEXTS[kind](need);
+
+export const featToast = (fresh) => (fresh.length === 1 ? `記録達成！ ${textOf(fresh[0])}` : `記録を ${fresh.length} 個達成！`);
+
+// 桁で伸びる数は、桁の割合で棒を伸ばす
+function ratio(now, need) {
+  if (now >= need) return 1;
+  return need >= 1e4 ? Math.log10(Math.max(1, now)) / Math.log10(need) : now / need;
+}
+
+function goalRow(save, feat) {
+  const row = make('li', 'feat-goal');
+  const now = featNow(save, feat.kind);
+  const bar = make('span', 'feat-bar');
+  const fill = make('i', '');
+  fill.style.transform = `scaleX(${ratio(now, feat.need)})`;
+  bar.append(fill);
+  row.append(make('span', 'feat-name', textOf(feat)), make('span', 'feat-now', `${formatNumber(now)} / ${formatNumber(feat.need)}`), bar);
+  return row;
+}
+
+export function createFeats(root) {
+  const dialog = byId('feats-dialog');
+  const close = () => { dialog.hidden = true; };
+  let current = null;
+  const list = (id, rows) => {
+    byId(id).replaceChildren(...rows);
+    byId(`${id}-section`).hidden = rows.length === 0;
+  };
+  root.addEventListener('click', () => {
+    const have = new Set(current.feats);
+    const rest = FEATS.filter(({ id }) => !have.has(id));
+    // 組ごとに、次の 1 つだけを目標として見せる
+    list('feats-next', rest.filter((feat, i) => rest.findIndex(({ kind }) => kind === feat.kind) === i).map((feat) => goalRow(current, feat)));
+    list('feats-done', FEATS.filter(({ id }) => have.has(id)).map((feat) => make('li', '', `✓ ${textOf(feat)}`)));
+    dialog.hidden = false;
+    dialog.firstElementChild.scrollTop = 0;
+  });
+  byId('feats-close').addEventListener('click', close);
+  return {
+    show(save) {
+      current = save;
+      root.textContent = `記録 ${save.feats.length}/${FEATS.length}`;
+    },
+  };
+}

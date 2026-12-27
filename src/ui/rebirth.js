@@ -32,7 +32,7 @@ export function createRebirth(confirm) {
     ask(save) {
       info = rebirthInfo(save);
       items('rebirth-lose', ['かけら', '強化の段', 'ステージ']);
-      items('rebirth-keep', ['回数とボーナス', '開いた技', '自動と図鑑']);
+      items('rebirth-keep', ['回数とボーナス', '開いた技', '自動と記録']);
       items('rebirth-get', gainTexts(info.gains));
       items('rebirth-open', info.opens.length ? info.opens : ['次の転生に向けた強さ']);
       dialog.hidden = false;
