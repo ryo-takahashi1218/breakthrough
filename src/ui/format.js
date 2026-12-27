@@ -12,15 +12,23 @@ export function unitOf(value) {
 
 export const unitText = (unit) => (unit < UNITS.length ? `かけらが「${UNITS[unit]}」に届いた！` : 'かけらが、数の単位を超えた！');
 
+const nudgeOf = (round) => (round === Math.ceil ? -1e-6 : 1e-6);
+
+function power(value, round, shift) {
+  const exponent = Math.floor(Math.log10(value));
+  return `${round((value / 10 ** exponent) * 100 + nudgeOf(round)) / 100}e${exponent + shift}`;
+}
+
 // 持っている数は切り捨て（多く見せない）、値段は切り上げ（安く見せない）
-export function formatNumber(value, digits = 4, round = Math.floor) {
+// shift は、value から外してある桁
+export function formatNumber(value, digits = 4, round = Math.floor, shift = 0) {
   if (!Number.isFinite(value)) return '∞';
+  if (shift > 0 && value > 0) return power(value, round, shift);
   if (value < 10000) return Math.round(value).toLocaleString('en-US');
-  const nudge = round === Math.ceil ? -1e-6 : 1e-6;
+  const nudge = nudgeOf(round);
   const unit = unitOf(value);
   if (unit === UNITS.length) {
-    const exponent = Math.floor(Math.log10(value));
-    return `${round((value / 10 ** exponent) * 100 + nudge) / 100}e${exponent}`;
+    return power(value, round, 0);
   }
   const rest = value / 10000 ** unit;
   // 長い単位は、数字を減らして場所を空ける

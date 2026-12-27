@@ -84,6 +84,10 @@ export const STAGE_CURVE = {
   hp: 16, hpGrowth: 10, hpCurve: 1.75,
   // 星の城から先で HP に掛ける 10 の累乗（lateExponent）。技どうしの掛け算で、強さは初めに急に、あとはゆっくり伸びるため
   late: 10, lateBend: 0.5, lateBendStages: 20, lateStep: 0.3,
+  // 転生 10 回目あたり（この番号）から先は、伸びをこれだけ足す。強化が安く感じられて、負けなくなるため
+  farFrom: 48, farStep: 0.15,
+  // かけらが上限に届いて強くなれなくなるので、ここから先は HP も伸ばさない
+  hpLast: 140,
   bite: 1.3, biteGrowth: 1.3,
   // 星の城から先で、噛む力が上がり始めるまでと、疲れ始めるまでの時間に掛ける。届かない挑戦を長く待たせないため
   lateHurry: 0.5,
@@ -97,17 +101,29 @@ const MONSTERS = ['こだま', 'トゲきのこ', 'ランタンムシ', 'いわ�
 function lateExponent(n) {
   if (n <= 0) return 0;
   const c = STAGE_CURVE;
-  return c.late * Math.min(n, c.lateBendStages) ** c.lateBend + c.lateStep * Math.max(0, n - c.lateBendStages);
+  return c.late * Math.min(n, c.lateBendStages) ** c.lateBend + c.lateStep * Math.max(0, n - c.lateBendStages) + c.farStep * Math.max(0, n - c.farFrom);
+}
+
+// HP の桁がこれを超えるステージでは、超えた桁（shift）を HP と攻撃の両方から外して計算する。
+// そのまま計算すると、数の上限（約 1e308）に当たる
+const HP_DIGITS = 200;
+
+function hpOf(index) {
+  const c = STAGE_CURVE;
+  const at = Math.min(index, c.hpLast);
+  // 伸び率は段々大きくなるが、ステージ 9 から先は一定にする（二乗で伸び続けると詰むため）
+  const m = Math.min(at, REBIRTH_STAGE);
+  const curve = (m * (m - 1)) / 2 + (at - m) * m;
+  const late = lateExponent(at - REBIRTH_STAGE + 1);
+  const digits = Math.log10(c.hp) + at * Math.log10(c.hpGrowth) + curve * Math.log10(c.hpCurve) + late;
+  const shift = Math.max(0, Math.floor(digits) - HP_DIGITS);
+  if (shift > 0) return { hp: 10 ** (digits - shift), shift };
+  return { hp: Math.round(c.hp * c.hpGrowth ** at * c.hpCurve ** curve * 10 ** late), shift };
 }
 
 export function stageAt(index) {
   const c = STAGE_CURVE;
-  // 伸び率は段々大きくなるが、ステージ 9 から先は一定にする（二乗で伸び続けると詰むため）
-  const m = Math.min(index, REBIRTH_STAGE);
-  const curve = (m * (m - 1)) / 2 + (index - m) * m;
-  const late = 10 ** lateExponent(index - REBIRTH_STAGE + 1);
-  // 遠いステージで無限大になると計算が壊れるので、上限を置く
-  const hp = Math.min(1e290, Math.round(c.hp * c.hpGrowth ** index * c.hpCurve ** curve * late));
+  const { hp, shift } = hpOf(index);
   const shardsPerKill = Math.round(c.shards * c.shardsGrowth ** index);
   const bite = c.bite * c.biteGrowth ** index;
   // ステージ 9 は、1 回目の転生で開く「星の城」
@@ -123,6 +139,7 @@ export function stageAt(index) {
     walls: 3 + Math.min(2, Math.floor(index / 3)),
     spawn: c.spawn + c.spawnStep * Math.min(index, c.spawnCapStage),
     hp,
+    shift,
     bite,
     hurry: index < REBIRTH_STAGE ? 1 : c.lateHurry,
     shardsPerKill,

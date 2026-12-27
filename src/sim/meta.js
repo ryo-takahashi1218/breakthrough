@@ -287,7 +287,7 @@ function resonate(stats) {
   }
 }
 
-function statsOf(buckets, bonus, resonant) {
+function statsOf(buckets, bonus, resonant, shift) {
   const stats = {};
   for (const [name, { init, min = -Infinity, max = Infinity }] of Object.entries(STATS)) {
     let add = 0;
@@ -305,18 +305,25 @@ function statsOf(buckets, bonus, resonant) {
   stats.hp *= bonus.hp;
   stats['walk.speed'] *= bonus.walk;
   if (resonant) resonate(stats);
+  // 外す桁は、技の量と倍率に分ける。片方だけだと、掛ける前に数の上限か下限に当たる
+  if (shift > 0) {
+    const part = Math.round(shift / 3);
+    stats.power *= 10 ** -part;
+    stats.damage *= 10 ** (part - shift);
+  }
   return stats;
 }
 
-export function weaponStats(levels, rebirths = 0) {
+// shift は、敵の HP から外した桁（stageAt）
+export function weaponStats(levels, rebirths = 0, shift = 0) {
   const { base, cond } = collect(levels);
   const bonus = bonusOf(rebirths);
   const resonant = rebirths > 0;
-  const stats = statsOf([base], bonus, resonant);
+  const stats = statsOf([base], bonus, resonant, shift);
   const variants = [stats];
   // mask は WHEN_STATE の順のビット
   const variant = (mask) => (variants[mask] ??=
-    statsOf([base, ...WHEN_STATE.filter((_, i) => mask & (1 << i)).map((when) => cond[when] ?? {})], bonus, resonant));
+    statsOf([base, ...WHEN_STATE.filter((_, i) => mask & (1 << i)).map((when) => cond[when] ?? {})], bonus, resonant, shift));
   const level = (id) => levels[id] ?? 0;
   return {
     stats,

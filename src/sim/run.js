@@ -63,7 +63,7 @@ function viewFor(reach) {
 
 export function createRun(stageIndex, levels, seed, rebirths = 0) {
   const stage = stageAt(stageIndex);
-  const weapon = weaponStats(levels, rebirths);
+  const weapon = weaponStats(levels, rebirths, stage.shift);
   const rng = createRng(seed);
   const view = viewFor(weapon.reach);
   // 道の先から順に並べる。y は歩き始める前の座標
@@ -186,7 +186,7 @@ function spawnMonster(run, x, y, size = 1) {
   const scale = depthScale(run);
   const hp = Math.max(1, Math.round(stage.hp * scale * size));
   const gold = stats['gold.chance'] > 0 && rng() < stats['gold.chance'];
-  const worth = stage.shardsPerKill * stats.shards * scale * size * (gold ? stats['gold.value'] * bonus(run, 'gold', 'shards') : 1);
+  const worth = Math.min(SHARDS_MAX, stage.shardsPerKill * stats.shards * scale * size * (gold ? stats['gold.value'] * bonus(run, 'gold', 'shards') : 1));
   run.total += 1;
   const slot = run.monsterCount < MONSTER_CAP ? freeSlot(run) : null;
   if (slot) {
@@ -265,10 +265,10 @@ function appear(run) {
     enemy.r = boss ? BOSS_RADIUS : WALL_RADIUS;
     enemy.hp = enemy.maxHp = boss ? stage.bossHp : Math.round(stage.wallHp * scale);
     // かべは前のステージほど壊し切れるので、ボスと同じ割合にすると前のステージのほうが稼げる
-    enemy.worth = stats.shards * bonus(run, item.kind, 'shards') * (boss
+    enemy.worth = Math.min(SHARDS_MAX, stats.shards * bonus(run, item.kind, 'shards') * (boss
       ? stage.bossShards * stats['shards.boss']
       : stage.shardsPerKill * WALL_SHARD_RATIO * scale * stats['shards.wall']
-        * (1 + (stats['shards.boss'] - 1) * WEAPON.wallTreasureShare));
+        * (1 + (stats['shards.boss'] - 1) * WEAPON.wallTreasureShare)));
     enemy.units = boss ? BOSS_UNITS : WALL_SHARD_RATIO;
     run.bigs.push(enemy);
     run.total += 1;

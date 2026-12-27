@@ -213,7 +213,7 @@ export function createScene(view) {
       drawFlying(ctx, world, seen, s);
       drawShards(ctx, world, fx.shards, 1 / s);
       drawHeroHp(ctx, hero, fx, run);
-      drawNumbers(ctx, screen, fx.numbers);
+      drawNumbers(ctx, screen, fx.numbers, run.stage.shift);
       drawBreakText(ctx, screen, fx, s);
       drawBanner(ctx, screen, fx, rim, bossNameOf(run.stage));
       drawScreenLight(ctx, canvas, fx, hurtEdge, calm);
