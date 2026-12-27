@@ -95,6 +95,8 @@ export const STAGE_CURVE = {
   wallHp: 14, bossHp: 40, castleHp: 3, bossShards: 10, bossBite: 3,
 };
 
+// 前の 8 種は初めのステージから、FAR_MONSTERS は PLACES の場所ごとに 1 種ずつ出る
+const FAR_MONSTERS = ['わたドリ', 'きらムシ', 'ゆらクラゲ', 'ぜんまい', 'こおりペン', 'ぷるぷる', 'ちょうちん', 'ひかりだね'];
 const MONSTERS = ['こだま', 'トゲきのこ', 'ランタンムシ', 'いわガニ', 'ツボのぞき', 'はりカブト', 'かまどん', 'ほしクイ'];
 
 // 星の城の先の場所。PLACE_STAGES ごとに変わる（転生できるようになる区切りと同じ）
@@ -110,6 +112,18 @@ function placeOf(index) {
   const round = Math.floor(at / PLACES.length);
   const lord = far % PLACE_STAGES === PLACE_STAGES - 1 ? 1 + (at % PLACES.length) : null;
   return { lord, place: `${'裏・'.repeat(Math.min(1, round))}${PLACES[at % PLACES.length]}`, scene: REBIRTH_STAGE + 1 + (at % PLACES.length) };
+}
+
+// tint は、同じモンスターが何周目か。場所の 1・3・5 番目のステージには、その場所のモンスターが出る
+function monsterOf(index) {
+  const far = index - REBIRTH_STAGE - 1;
+  if (far >= 0 && (far % PLACE_STAGES) % 2 === 0) {
+    const at = Math.floor(far / PLACE_STAGES);
+    const kind = at % PLACES.length;
+    return { monster: FAR_MONSTERS[kind], monsterIndex: MONSTERS.length + kind, tint: Math.floor(at / PLACES.length) };
+  }
+  const kind = index % MONSTERS.length;
+  return { monster: MONSTERS[kind], monsterIndex: kind, tint: Math.floor(index / MONSTERS.length) };
 }
 
 // n は、星の城を 1 とした番号
@@ -148,9 +162,7 @@ export function stageAt(index) {
     name: `ステージ ${index + 1}`,
     ...placeOf(index),
     castle,
-    monster: MONSTERS[index % MONSTERS.length],
-    monsterIndex: index % MONSTERS.length,
-    tint: Math.floor(index / MONSTERS.length),
+    ...monsterOf(index),
     length: Math.min(c.lengthCap, c.length + c.lengthStep * index),
     walls: 3 + Math.min(2, Math.floor(index / 3)),
     spawn: c.spawn + c.spawnStep * Math.min(index, c.spawnCapStage),
