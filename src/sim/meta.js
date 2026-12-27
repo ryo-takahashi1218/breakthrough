@@ -1,6 +1,6 @@
 import {
   STAGES, UPGRADES, UNLOCKS, WEAPON, OLD_UPGRADES, OLD_COST_BASE, OLD_COST_GROWTH, TICKS_PER_SECOND,
-  V2_MAX, V3_MAX, DASH_TICKS, LOSS_SHARE, REBIRTH_BONUS, RESONANCE, REBIRTH_STAGE, REBIRTH_STEP,
+  V2_MAX, V3_MAX, DASH_TICKS, CATCH_UP, REBIRTH_BONUS, RESONANCE, REBIRTH_STAGE, REBIRTH_STEP,
 } from './data.js';
 import { STATS, WHEN_STATE } from './stats.js';
 
@@ -175,8 +175,11 @@ function spent(save) {
 
 // 転生したあと、一番先のステージで負けたときと、前の転生までに越えたステージへ戻る途中では、これだけは入る。
 // 強さが桁で伸びるので、買い方が悪いと何も倒せず、かけらが入らないまま抜け出せなくなるため
-const consolation = (save, { stage, won }) =>
-  (save.rebirths > 0 && stage === save.stage && (!won || stage < save.best) ? Math.round(spent(save) * LOSS_SHARE) : 0);
+const consolation = (save, { stage, won, ticks }) => {
+  if (save.rebirths === 0 || stage !== save.stage) return 0;
+  if (stage < save.best) return Math.round(spent(save) * (won && ticks <= DASH_TICKS ? CATCH_UP.loss : CATCH_UP.back));
+  return won ? 0 : Math.round(spent(save) * CATCH_UP.loss);
+};
 
 // 実際に増えたかけらの数を返す
 export function applyResult(save, result) {

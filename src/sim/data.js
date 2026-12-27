@@ -48,7 +48,7 @@ export const FATIGUE_RATIO = 0.2;
 // 転生したあとは、技どうしが共鳴して、すべての技の強さが 1 つの和に近づく。どの技を伸ばしても和が上がり、全部の技が強くなる。強化どうしの掛け算の伸び方が技ごとに違い、
 // 放っておくと 1〜2 種だけが何万倍も強くなって、残りが飾りになるため。重みは、同じ値のときに入るダメージの比。ボットで遊ばせて測った
 export const RESONANCE = {
-  share: 0.85,
+  share: 0.93,
   // 小さいほど、弱い技の段も和によく効く
   power: 0.15,
   weights: {
@@ -70,8 +70,9 @@ export const REBIRTH_BONUS = { damage: 3, shards: 3, hp: 1.5, walk: 0.1, walkMax
 // 転生する前の最後のステージの数と、2 回目からの間隔
 export const REBIRTH_STAGE = 8;
 export const REBIRTH_STEP = 5;
-// 転生したあとに負けたときと、越えたステージへ戻る途中で、持っている強化の値段の合計に掛ける割合
-export const LOSS_SHARE = 3;
+// 転生したあとに必ず入るかけら。持っている強化の値段の合計に掛ける。
+// back は、越えたステージへ戻る途中で、負けたときと駆け抜けられなかったとき。すぐ越えたときも back にすると、雪だるま式に増える
+export const CATCH_UP = { loss: 3, back: 300 };
 
 // ステージの式の係数
 export const STAGE_CURVE = {
