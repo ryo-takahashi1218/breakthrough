@@ -46,6 +46,7 @@ new ResizeObserver(markMore).observe(scroller);
 
 function setCount(element, value) {
   element.textContent = formatNumber(value);
+  element.classList.toggle('long', element.textContent.length > 6);
   element.setAttribute('aria-label', value);
 }
 

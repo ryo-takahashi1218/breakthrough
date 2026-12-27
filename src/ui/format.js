@@ -1,22 +1,30 @@
-// 𥝱から先は端末の字が無いことがあるので、指数にする
-const UNITS = ['', '万', '億', '兆', '京', '垓'];
+// 「じょ」は、端末に無いことがある𥝱ではなく秭を使う
+const UNITS = [
+  '', '万', '億', '兆', '京', '垓', '秭', '穣', '溝', '澗', '正', '載', '極', '恒河沙', '阿僧祇', '那由他', '不可思議', '無量大数',
+];
+
+// 何番目の単位で出る数か。無量大数を超えると UNITS.length
+export function unitOf(value) {
+  let unit = 0;
+  for (let rest = value; rest >= 10000 && unit < UNITS.length; rest /= 10000) unit += 1;
+  return unit;
+}
+
+export const unitText = (unit) => (unit < UNITS.length ? `かけらが「${UNITS[unit]}」に届いた！` : 'かけらが、数の単位を超えた！');
 
 // 持っている数は切り捨て（多く見せない）、値段は切り上げ（安く見せない）
 export function formatNumber(value, digits = 4, round = Math.floor) {
   if (!Number.isFinite(value)) return '∞';
   if (value < 10000) return Math.round(value).toLocaleString('en-US');
   const nudge = round === Math.ceil ? -1e-6 : 1e-6;
-  let unit = 0;
-  let rest = value;
-  while (rest >= 10000 && unit < UNITS.length) {
-    rest /= 10000;
-    unit += 1;
-  }
+  const unit = unitOf(value);
   if (unit === UNITS.length) {
     const exponent = Math.floor(Math.log10(value));
     return `${round((value / 10 ** exponent) * 100 + nudge) / 100}e${exponent}`;
   }
-  const step = 10 ** Math.max(0, digits - Math.floor(Math.log10(rest)) - 1);
+  const rest = value / 10000 ** unit;
+  // 長い単位は、数字を減らして場所を空ける
+  const step = 10 ** Math.max(0, Math.min(digits, UNITS[unit].length > 2 ? 2 : digits) - Math.floor(Math.log10(rest)) - 1);
   const short = round(rest * step + nudge) / step;
   if (short >= 10000 && unit + 1 < UNITS.length) return `1${UNITS[unit + 1]}`;
   return `${short.toLocaleString('en-US', { maximumFractionDigits: 3 })}${UNITS[unit]}`;

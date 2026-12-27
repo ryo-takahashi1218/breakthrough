@@ -5,7 +5,7 @@ import { createAttempt } from './attempt.js';
 import { weaponLook } from './draw/weapon.js';
 import { createScene, drawFoe } from './draw/scene.js';
 import { createEnding } from './ending.js';
-import { formatNumber } from './format.js';
+import { formatNumber, unitOf, unitText } from './format.js';
 import { createHud } from './hud.js';
 import { startLoop } from './loop.js';
 import { createPreview } from './preview.js';
@@ -61,6 +61,7 @@ let lastLoss = null;
 let chosen = null;
 let opened = false;
 let gift = false;
+let newUnit = null;
 let hadFirst = false;
 let firstClear = false;
 // 続けて駆け抜けたステージの数と、その間のかけら
@@ -140,7 +141,9 @@ function settleAttempt() {
   settled = true;
   const { stage, cleared } = game.save;
   hadFirst = game.save.levels[FIRST_SKILL] > 0;
+  const before = game.save.shards;
   earned = applyResult(game.save, resultOf(attempt.run));
+  newUnit = reachedUnit(before) ?? newUnit;
   opened = game.save.stage > stage;
   gift = !hadFirst && !opened && game.save.levels[FIRST_SKILL] > 0;
   firstClear = game.save.cleared && !cleared;
@@ -189,6 +192,10 @@ function finishAttempt() {
     }
   }
   if (dash.count) toast(`${dash.count} ステージ突破！`);
+  else if (newUnit !== null) {
+    toast(unitText(newUnit));
+    newUnit = null;
+  }
   showResult({ ...result, shards: earned + dash.shards, foe, last, opened, gift, hadFirst });
   dash = NO_DASH;
   if (autoOn('retry')) countDown(AUTO_RETRY_TICKS);
@@ -210,6 +217,14 @@ function countDown(ticks) {
 
 function stopCountdown() {
   if (retryIn > 0) countDown(0);
+}
+
+// 初めての単位に届いたか。前の版からの保存データは、いま持っている数から数える
+function reachedUnit(before) {
+  const { save } = game;
+  const top = save.unit ?? unitOf(before);
+  save.unit = Math.max(top, unitOf(save.shards));
+  return save.unit > top ? save.unit : null;
 }
 
 function toast(text) {

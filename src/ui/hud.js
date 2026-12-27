@@ -57,6 +57,7 @@ export function createHud(root) {
   const applyBossHp = (value) => { bossFill.style.transform = `scaleX(${value})`; };
   const applyShards = (value) => {
     count.textContent = formatNumber(value);
+    wallet.classList.toggle('long', count.textContent.length > 6);
     count.setAttribute('aria-label', value);
   };
   const applyPop = (value) => { wallet.style.transform = value === 0 ? '' : `scale(${1 + POP_SCALE * (value / POP_TICKS)})`; };

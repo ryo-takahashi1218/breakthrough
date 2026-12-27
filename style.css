@@ -115,6 +115,7 @@ button {
 
 /* 左右の余白は、数字が増えて拡大したときに横のバーに触れないため */
 #hud-shards { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; min-width: 82px; padding: 0 8px; line-height: 1; color: #ffd76a; font-size: 18px; font-variant-numeric: tabular-nums; }
+#hud-shards.long { font-size: 14px; }
 .gem { width: 13px; height: 18px; background: linear-gradient(100deg, #fffbe0 30%, #ffd76a 31% 52%, #ff9f3a 53%); clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%); }
 
 #field { position: absolute; top: 0; display: block; }
@@ -149,6 +150,7 @@ button {
 #result-progress b { font-size: 13px; line-height: 18px; text-align: center; white-space: pre; }
 #result-counts { display: flex; justify-content: space-around; flex-wrap: wrap; align-items: baseline; column-gap: 8px; font-size: 13px; white-space: nowrap; }
 #result-earned, #result-shards { color: #ffd76a; font-size: 20px; font-weight: 900; font-variant-numeric: tabular-nums; }
+#result-earned.long, #result-shards.long { font-size: 15px; }
 /* 入りきらない技は 2 行目に回して隠す */
 #result-skills { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 8px; height: 16px; overflow: hidden; font-size: 12px; font-weight: 800; line-height: 16px; white-space: nowrap; color: #9fe8ff; }
 #result-skills[hidden] { display: none; }
