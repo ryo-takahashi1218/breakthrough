@@ -81,6 +81,7 @@ const KINDS = {
   boom: { cap: 2, ticks: BOOM_TICKS, draw: drawBoom },
   revive: { cap: 1, ticks: REVIVE_TICKS, draw: drawRevive },
 };
+export const SKILL_TYPES = Object.keys(KINDS);
 // 地面に寝かせる輪は、モンスターの下に描く
 const GROUND = ['stomp', 'vortex', 'freeze'];
 const AIR = Object.keys(KINDS).filter((type) => !GROUND.includes(type));

@@ -11,6 +11,7 @@ import { startLoop } from './loop.js';
 import { createPreview } from './preview.js';
 import { advanceSamples, bindResult, canBuyAny, fillResult, flashBought, isFirstShopping, rememberUpgrades, showStage, showUpgrades } from './result.js';
 import { createRebirth } from './rebirth.js';
+import { createRehearsal } from './rehearsal.js';
 import { createSettings } from './settings.js';
 import { eraseSave, loadSave, storeSave } from './storage.js';
 import { createView } from './view.js';
@@ -58,6 +59,7 @@ let firstClear = false;
 // 0 は数え下げていない
 let retryIn = 0;
 const loaded = loadSave();
+const rehearsal = createRehearsal();
 
 const game = {
   screen: null,
@@ -105,6 +107,7 @@ function passGuide(ticks) {
 const stageToPlay = () => chosen ?? game.save.stage;
 
 function startAttempt() {
+  rehearsal.finish();
   const { save } = game;
   rememberUpgrades(save);
   const seed = fixedSeed ?? Math.floor(Math.random() * MAX_SEED);
@@ -303,6 +306,7 @@ startLoop(speed, (ticks) => {
       if (retryIn === 0) startAttempt();
     }
   }
+  if (game.screen === 'title') rehearsal.step();
   if (game.screen === 'ending') ending.advance(ticks, settings.isCalm());
   if (game.screen !== 'run') return;
   passGuide(ticks);
