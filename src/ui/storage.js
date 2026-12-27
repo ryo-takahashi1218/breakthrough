@@ -9,6 +9,8 @@ export function loadSave() {
   for (const key of [SAVE_KEY, ...OLD_KEYS]) {
     try {
       const stored = JSON.parse(localStorage.getItem(key));
+      // 1.9.1 までは、遠いステージでかけらが数でなくなることがあり、null で保存された
+      if (stored?.shards === null) stored.shards = 0;
       if (isValidSave(stored)) {
         const refunded = stored.version === 1 && Object.values(stored.levels).some((level) => level > 0);
         return { save: upgradeOldSave(stored), refunded };

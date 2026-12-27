@@ -62,6 +62,9 @@ export const RESONANCE = {
   },
 };
 
+// これより大きい数は、足し引きで数でなくなることがある
+export const SHARDS_MAX = 1e300;
+
 // この時間以内に越えたら、前に越えたステージは止まらずに次へ進む（駆け抜け）
 export const DASH_TICKS = 10 * TICKS_PER_SECOND;
 

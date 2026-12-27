@@ -125,6 +125,7 @@ function startAttempt() {
   guide.hidden = guideTicks === 0;
   passGuide(0);
   showScreen('run');
+  if (!dash.count) byId('bulk-toast').hidden = true;
   fitScreen();
 }
 

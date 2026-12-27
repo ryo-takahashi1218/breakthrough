@@ -1,6 +1,6 @@
 import {
   STAGES, UPGRADES, UNLOCKS, WEAPON, OLD_UPGRADES, OLD_COST_BASE, OLD_COST_GROWTH, TICKS_PER_SECOND,
-  V2_MAX, V3_MAX, DASH_TICKS, CATCH_UP, REBIRTH_BONUS, RESONANCE, REBIRTH_STAGE, REBIRTH_STEP,
+  V2_MAX, V3_MAX, DASH_TICKS, SHARDS_MAX, CATCH_UP, REBIRTH_BONUS, RESONANCE, REBIRTH_STAGE, REBIRTH_STEP,
 } from './data.js';
 import { STATS, WHEN_STATE } from './stats.js';
 
@@ -184,7 +184,7 @@ const consolation = (save, { stage, won, ticks }) => {
 // 実際に増えたかけらの数を返す
 export function applyResult(save, result) {
   const before = save.shards;
-  save.shards += Math.max(result.shards, consolation(save, result));
+  save.shards = Math.min(SHARDS_MAX, save.shards + Math.max(result.shards, consolation(save, result)));
   save.attempts += 1;
   // 負けて何も買えないと、強くなる遊びに入れない
   if (!result.won) {
@@ -196,6 +196,8 @@ export function applyResult(save, result) {
   if (save.stage === REBIRTH_STAGE - 1) save.cleared = true;
   // 転生するまでは、ステージ 8 が最後
   if (save.rebirths === 0 && save.stage === REBIRTH_STAGE - 1) return earned;
+  // 保存データとして読める数を超えると、次に開いたときに最初からになる
+  if (save.stage + 1 >= STAGE_LIMIT) return earned;
   save.stage += 1;
   save.best = Math.max(save.best, save.stage);
   grantFeatured(save.levels, save.stage);

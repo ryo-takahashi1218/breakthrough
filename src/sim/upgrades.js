@@ -16,7 +16,7 @@ const row = (id, name, group, desc, max, cost, growth, needs, effects, free) => 
 const N = Infinity;
 
 export const UPGRADES = [
-  row('reach', '鎖の長さ', '鉄球', '鎖が伸び、遠くの敵まで届く', N, 40, 1.8, { stage: 0 }, [{ stat: 'reach', mul: 1.12 }, { stat: 'damage', mul: 1.03 }]),
+  row('reach', '鎖の長さ', '鉄球', '鎖が伸び、遠くまで届く', N, 40, 1.8, { stage: 0 }, [{ stat: 'reach', mul: 1.12 }, { stat: 'damage', mul: 1.03 }]),
   row('width', '鉄球の大きさ', '鉄球', '鉄球が大きく重くなる', N, 44, 1.8, { stage: 0 }, [{ stat: 'ball.radius', mul: 1.05 }, { stat: 'power', mul: 1.07 }, { stat: 'knockback', mul: 1.04 }]),
   row('spin', '回る速さ', '鉄球', '鉄球が速く回る', N, 50, 1.8, { stage: 0 }, [{ stat: 'ball.spin', mul: 1.15 }]),
   row('power', '威力', '鉄球', '1 回のダメージが増える', N, 40, 1.8, { stage: 0 }, [{ stat: 'power', mul: 1.25 }]),

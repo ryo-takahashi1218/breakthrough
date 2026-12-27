@@ -1,5 +1,5 @@
 import {
-  FIELD, HERO, ENEMY_CAP, MONSTER_CAP, MONSTER_RADIUS, BOSS_RADIUS, WALL_RADIUS, MAX_BITERS, KNOCKBACK_DECAY,
+  SHARDS_MAX,  FIELD, HERO, ENEMY_CAP, MONSTER_CAP, MONSTER_RADIUS, BOSS_RADIUS, WALL_RADIUS, MAX_BITERS, KNOCKBACK_DECAY,
   RUSH_DOUBLE_TICKS, FATIGUE_START_TICKS, FATIGUE_RATIO, KNOCKBACK_POWER_RATIO,
   MONSTER_KNOCKBACK_CAP, WEAPON, BURSTS_PER_TICK, BUMP_CELL, BUMP_MIN_SPEED, BUMP_CARRY, BUMP_CANDIDATES,
   BURST_MONSTER_RANGE, CHARGE_BLOW_IMPACT_TICK, WALK_SPEED, MONSTER_SPEED, HIT_MARGIN, DESPAWN_MARGIN, VIEW_REACH,
@@ -489,7 +489,7 @@ const hittable = (run, enemy) => {
 
 // 増えた整数のかけらの数を返す
 function pay(run, amount) {
-  run.earned += amount;
+  run.earned = Math.min(SHARDS_MAX, run.earned + amount);
   const gained = Math.floor(run.earned + 1e-6) - run.shards;
   run.shards += gained;
   return gained;
@@ -628,9 +628,11 @@ export function damage(run, enemy, amount, dx, dy, extra, hits = 1) {
   if (left < enemy.maxHp * 1e-12) left = 0;
   enemy.hp = left;
   const killed = left === 0;
-  const part = killed ? enemy.worth : (enemy.worth * dealt) / before;
+  // 先に割る。掛けてから割ると、遠いステージで無限大になり、かけらが壊れる
+  const lost = dealt / before;
+  const part = killed ? enemy.worth : enemy.worth * lost;
   enemy.worth -= part;
-  const units = killed ? enemy.units : (enemy.units * dealt) / before;
+  const units = killed ? enemy.units : enemy.units * lost;
   enemy.units -= units;
   run.starUnits += units;
   const gained = pay(run, extra.crit ? part * bonus(run, 'crit', 'shards') : part);

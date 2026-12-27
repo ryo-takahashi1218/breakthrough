@@ -175,7 +175,7 @@ button {
 .upgrade:disabled { border-color: #2c3150; background: #11132a; color: #7a809e; }
 .upgrade.maxed { border-color: #4f8999; color: #b9e9f5; }
 .upgrade-name { font-size: 14px; }
-.upgrade-desc { font-size: 12px; font-weight: normal; line-height: 1.3; }
+.upgrade-desc { text-wrap: balance; font-size: 12px; font-weight: normal; line-height: 1.3; }
 .upgrade-foot { display: flex; justify-content: space-between; align-items: center; gap: 4px; font-size: 12px; white-space: nowrap; }
 .upgrade-price { display: flex; align-items: center; gap: 4px; font-size: 15px; font-variant-numeric: tabular-nums; }
 .upgrade:enabled .upgrade-price { color: #ffd76a; text-shadow: 0 0 8px rgb(255 215 106 / 80%); }
