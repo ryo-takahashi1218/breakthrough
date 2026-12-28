@@ -376,6 +376,13 @@ button {
 #rebirth-flash-opens li { padding: 0 9px; border: 1px solid var(--line); border-radius: 10px; background: rgb(20 23 44 / 80%); line-height: 1.7; }
 #rebirth-flash-next { margin-top: 10px; font-size: 13px; font-weight: 800; color: #cfd6f2; }
 @media (orientation: landscape) and (max-height: 500px) {
+  #rebirth-dialog > div { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; width: min(720px, 100%); }
+  #rebirth-dialog h2, #rebirth-lists { grid-column: 1 / -1; }
+  #rebirth-dialog h2 { font-size: 20px; }
+  #rebirth-lists { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.7fr); }
+  #rebirth-open { columns: 2; }
+  #rebirth-open li:only-child { column-span: all; }
+  #rebirth-confirm { margin-top: 0; }
   #rebirth-flash { flex-direction: row; gap: 28px; }
   #rebirth-flash-hero { width: 62vh; height: 62vh; }
 }

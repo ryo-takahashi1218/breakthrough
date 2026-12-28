@@ -62,6 +62,14 @@ function setGuide(text) {
 // 案内は、強化を 1 つも買っていない状態で来た画面にだけ出し、買ったら再挑戦の文に変える
 function updateResultGuide(save) {
   const guide = byId('result-guide');
+  // 初めての転生は、何が起きるか知らないので、得になることを先に伝える
+  const first = rebirthInfo(save);
+  if (first.count === 0 && first.ready && !canBuyAny(save)) {
+    guide.hidden = false;
+    byId('retry-button').classList.remove('pulse');
+    setGuide(`「転生する」と、攻撃もかけらも ${first.gains.damage} 倍になる！`);
+    return;
+  }
   const choosing = byId('result-screen').dataset.outcome === 'choose';
   // クリア後に選ぶ画面は、買った段があるのが普通なので、「強くなった！」にしない
   const revisit = choosing && save.cleared && !save.rebirths;
