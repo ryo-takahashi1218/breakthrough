@@ -4,7 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>ブレイクスルー</title>
-  <link rel="icon" href="data:,">
+  <meta name="theme-color" content="#0a0b16">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ブレイクスルー">
+  <link rel="icon" type="image/png" href="src/icons/icon-192.png">
+  <link rel="apple-touch-icon" href="src/icons/icon-180.png">
+  <link rel="manifest" href="src/manifest.json">
   <link rel="stylesheet" href="style.css">
   <script type="module" src="src/ui/main.js"></script>
 </head>
@@ -145,6 +152,7 @@
         <textarea id="backup-input" data-testid="backup-input" aria-label="戻すコード" rows="2" placeholder="ここにコードを貼る" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
         <button type="button" id="backup-restore">この進行に戻す</button>
       </section>
+      <p id="backup-home">「ホーム画面に追加」すると、全画面のアプリとして開ける。記録は別になるので、先にコードをコピーして、アプリの側で貼る</p>
       <p id="backup-note" data-testid="backup-note" role="status"></p>
       <button type="button" id="backup-close">閉じる</button>
     </div>

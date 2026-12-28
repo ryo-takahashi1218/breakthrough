@@ -322,10 +322,12 @@ button {
 #backup-dialog button { flex: none; }
 /* 16px より小さいと、iPhone が入力のときに画面を拡大する */
 #backup-dialog textarea { width: 100%; padding: 8px; border: 1px solid #2c3150; border-radius: 10px; background: #14172c; color: var(--text); font: 16px monospace; word-break: break-all; resize: none; -webkit-user-select: text; user-select: text; }
+#backup-home { font-size: 12px; line-height: 1.5; color: #9aa2c8; }
+@media (display-mode: standalone) { #backup-home { display: none; } }
 #backup-note { min-height: 1.5em; font-size: 13px; color: #ffd76a; }
 @media (orientation: landscape) and (max-height: 500px) {
   #backup-dialog > div { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; width: min(640px, 100%); }
-  #backup-dialog h2, #backup-note, #backup-close { grid-column: 1 / -1; }
+  #backup-dialog h2, #backup-home, #backup-note, #backup-close { grid-column: 1 / -1; }
 }
 #feats-dialog { position: fixed; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px; background: #070714; text-align: center; }
 #feats-dialog > div { width: min(360px, 100%); min-height: 0; overflow-y: auto; touch-action: pan-y; }
