@@ -91,8 +91,8 @@ export function rageBallScale(pulse) {
   return 1 + Math.sin(t * Math.PI * 2) * (1 - t) * 0.3;
 }
 
-// 鉄球を描いたあとに重ねる。r はふくらんだあとの半径、pulse は噛まれてからの tick（無ければ -1）
-export function drawRage(ctx, { x, y, r, ratio, pulse = -1, clock = 0 }) {
+// 鉄球を描いたあとに重ねる。veins は、球をおおう赤いひびを描くか。r はふくらんだあとの半径、pulse は噛まれてからの tick（無ければ -1）
+export function drawRage(ctx, { x, y, r, ratio, pulse = -1, clock = 0, veins = true }) {
   const rage = clamp(ratio);
   if (rage <= 0) return;
   const size = r * rageBallScale(pulse);
@@ -107,9 +107,11 @@ export function drawRage(ctx, { x, y, r, ratio, pulse = -1, clock = 0 }) {
     put(ctx, flameTongue(), x + Math.cos(angle) * size * 1.08, y + Math.sin(angle) * size * 1.15 - t * size * 0.9,
       long * 0.67, long, (1 - t) * (0.6 + rage * 0.4));
   }
-  const level = Math.min(2, Math.floor(rage * 3));
-  const box = ((RAGE_UNIT * 2 + 16) / RAGE_UNIT) * size;
-  put(ctx, veinImages[level](), x, y, box, box, 0.6 + rage * 0.25 + throb * 0.15);
+  if (veins) {
+    const level = Math.min(2, Math.floor(rage * 3));
+    const box = ((RAGE_UNIT * 2 + 16) / RAGE_UNIT) * size;
+    put(ctx, veinImages[level](), x, y, box, box, 0.6 + rage * 0.25 + throb * 0.15);
+  }
   if (pulse >= 0 && pulse < RAGE_PULSE_TICKS) {
     const t = pulse / RAGE_PULSE_TICKS;
     ctx.save();

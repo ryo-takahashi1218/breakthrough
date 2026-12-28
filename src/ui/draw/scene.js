@@ -9,7 +9,7 @@ import { drawHero, drawHeroHp, drawReach } from './hero.js';
 import { createBossCracks, createCracks, createMonsterSprites, drawMonster } from './monsters.js';
 import { drawBanner, drawBreakText, drawFinaleText, drawScreenLight, drawShockwaves } from './overlays.js';
 import { drawSweepGround, drawSweepTint } from './sweep.js';
-import { drawRageBalls, drawWeapon, drawWhirl } from './weapon.js';
+import { drawWeapon, drawWhirl } from './weapon.js';
 import { prepareGlows } from './skills.js';
 import { drawShellSpawn, prepareSkills2, spawnOf } from './skills2.js';
 import { prepareSkills3 } from './skills3.js';
@@ -195,7 +195,6 @@ export function createScene(view) {
       drawStates(ctx, world, fx, run, foeBoost(s));
       drawWhirl(ctx, world, fx, seen, look, calm);
       drawWeapon(ctx, world, fx, seen, look);
-      drawRageBalls(ctx, world, fx, seen);
       const boost = foeBoost(s);
       ctx.globalCompositeOperation = 'source-over';
       drawParticles(ctx, world, fx.particles, false, boost);

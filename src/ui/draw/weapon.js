@@ -391,12 +391,16 @@ export function drawWhirl(ctx, base, fx, run, look, calm) {
   if (tier >= 2) drawDisc(ctx, base, fx.clock, Math.min(weapon.reach + weapon.ballRadius, DISC_REACH / s), rainbow ? 'rainbow' : look.glow);
 }
 
-// 円盤の速さで鉄球を描かないときも、怒りは鉄球の位置に出す
-export function drawRageBalls(ctx, base, fx, run) {
-  if (fx.defeatAge >= 0 || !(run.rage > 0)) return;
+// 怒りは、見えている鉄球に重ねる
+function drawRageBalls(ctx, base, fx, run) {
+  if (!(run.rage > 0)) return;
   const s = scaleOf(run);
-  const { count, reach, ballRadius } = drawnWeapon(run, s);
-  const { hero, angle } = run;
+  const drawn = drawnWeapon(run, s);
+  // 円盤の速さになる頃は怒りがほぼ続くので、転生で変わる鉄球の姿を隠さないように、炎と光だけを、鉄球の後ろに描く
+  const orbiting = speedTier(drawn.spin) >= 2;
+  const { count, reach, ballRadius } = orbiting ? orbitOf(run, drawn) : drawn;
+  const { hero } = run;
+  const angle = shownAngle(fx, run);
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
   placeAt(ctx, base, 0, 0);
@@ -404,7 +408,7 @@ export function drawRageBalls(ctx, base, fx, run) {
     const at = angle + (k * TURN) / count;
     drawRage(ctx, {
       x: hero.x + Math.cos(at) * reach, y: hero.y + Math.sin(at) * reach, r: Math.max(ballRadius, MIN_RAGE_R / s),
-      ratio: run.rage / run.rageMax, pulse: fx.skills.rageAge, clock: fx.clock,
+      ratio: run.rage / run.rageMax, pulse: fx.skills.rageAge, clock: fx.clock, veins: !orbiting,
     });
   }
   ctx.globalAlpha = 1;
@@ -413,14 +417,19 @@ export function drawRageBalls(ctx, base, fx, run) {
 // 見えている鉄球の向き
 export const shownAngle = (fx, run) => (speedTier(run.weapon.spin) >= 2 ? fx.clock * ORBIT_TURN : run.angle);
 
-// 円盤に見える速さでは、本当の角度で描くとちらつくので、円盤の縁に載せてゆっくり回す
-function drawOrbit(ctx, base, fx, run, weapon, look) {
+// 円盤の縁に載せて見せる武器の大きさと数
+function orbitOf(run, weapon) {
   const s = scaleOf(run);
   const [least, most] = ORBIT_SIZE;
   const ballRadius = Math.max(least / s, Math.min(most / s, weapon.ballRadius));
   const edge = Math.min(weapon.reach + weapon.ballRadius, DISC_REACH / s);
-  const orbit = { ...weapon, ballRadius, reach: Math.max(weapon.grip + ballRadius, edge - ballRadius * 0.6), spin: 0.3 };
-  const count = Math.min(weapon.count, ORBIT_BALLS);
+  return { ...weapon, ballRadius, reach: Math.max(weapon.grip + ballRadius, edge - ballRadius * 0.6), spin: 0.3, count: Math.min(weapon.count, ORBIT_BALLS) };
+}
+
+// 円盤に見える速さでは、本当の角度で描くとちらつくので、円盤の縁に載せてゆっくり回す
+function drawOrbit(ctx, base, fx, run, weapon, look) {
+  const orbit = orbitOf(run, weapon);
+  const { count } = orbit;
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
   for (let k = 0; k < count; k += 1) {
@@ -436,6 +445,7 @@ export function drawWeapon(ctx, base, fx, run, look) {
   const weapon = drawnWeapon(run, scaleOf(run));
   const { count, reach, ballRadius, visual, grip, spin } = weapon;
   if (speedTier(spin) >= 2) {
+    drawRageBalls(ctx, base, fx, run);
     drawOrbit(ctx, base, fx, run, weapon, look);
     return;
   }
@@ -481,4 +491,5 @@ export function drawWeapon(ctx, base, fx, run, look) {
   for (let k = 0; k < count; k += 1) drawEmbers(ctx, base, fx, run, weapon, look, angle + k * spacing, span, k);
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
+  drawRageBalls(ctx, base, fx, run);
 }

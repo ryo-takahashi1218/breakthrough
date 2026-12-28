@@ -49,6 +49,8 @@ export function createPreview(canvas, scale) {
       run = createRun(stageIndex, levels, SEED, rebirths);
       for (const enemy of run.enemies) enemy.alive = false;
       run.walking = true;
+      // 怒りの赤い光は、鉄球の姿を隠すので見本では出さない
+      run.rage = 0;
       run.weapon = fitted(run.weapon);
       effects = createEffects(SEED, { x: 0, y: 0 });
       look = weaponLook(levels, rebirths);
