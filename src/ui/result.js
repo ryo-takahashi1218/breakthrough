@@ -8,7 +8,7 @@ import { canBuyAny, createUpgradeList, isFirstShopping } from './upgrade-list.js
 
 export { canBuyAny, isFirstShopping };
 
-const CLOSE_BOSS_PERCENT = 25;
+const CLOSE_PERCENT = 25;
 export const POWER_PER_REBIRTH = 3;
 
 const byId = (id) => document.getElementById(id);
@@ -152,7 +152,10 @@ function showOutcome(result) {
   const bossName = bossNameOf(stageAt(stage));
   const boss = foe?.kind === 'boss';
   const rest = foe ? restPercent(foe.rest) : null;
-  byId('result-title').textContent = won ? 'クリア！' : boss && rest <= CLOSE_BOSS_PERCENT ? 'あと少し！' : 'やられた…';
+  // かべの先にはまだ道があるので、ボスとは言葉を変える
+  const close = !won && rest !== null && rest <= CLOSE_PERCENT;
+  byId('result-title').textContent = won ? 'クリア！' : !close ? 'やられた…' : boss ? 'あと少し！' : 'おしい！';
+  byId('result-title').classList.toggle('close', close);
   byId('result-progress').classList.toggle('boss', boss);
   byId('result-progress').classList.toggle('wall', foe?.kind === 'wall');
   byId('result-progress-label').textContent = foe

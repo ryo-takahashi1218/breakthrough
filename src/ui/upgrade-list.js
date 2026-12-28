@@ -13,6 +13,15 @@ const tabOf = (upgrade) => (TABS.includes(upgrade.group) ? upgrade.group : 'そ�
 // 開いた時点で 1 段目が付く技
 const freeLevel = (upgrade) => (upgrade.free ? 1 : 0);
 
+// 1 段で伸びる量（いくつかあれば一番大きいもの）。何度も重ねる強化にだけ出す。
+// 説明に量があるもの、条件やほかの強化の段で変わるものは、この数だけでは表せない。転生したあとの共鳴も同じ
+const STEP_LEVELS = 10;
+export function stepText({ desc, effects, max }, level) {
+  if (max < STEP_LEVELS || /倍|%/.test(desc) || effects.some((e) => e.when || e.per)) return '';
+  const most = Math.max(1, ...effects.filter((e) => e.mul && !(e.first !== undefined && level === 0)).map((e) => e.mul));
+  return most > 1 ? `＋${Math.round((most - 1) * 100)}%` : '';
+}
+
 export const isFirstShopping = (save) => Object.entries(save.levels)
   .every(([id, level]) => level <= (byId.has(id) ? freeLevel(byId.get(id)) : 0));
 
@@ -59,7 +68,7 @@ export function createUpgradeList({ list, tabs, buy }) {
     card.className = 'upgrade';
     card.dataset.upgrade = upgrade.id;
     card.innerHTML = '<span class="upgrade-head"><span class="upgrade-name"></span><em class="upgrade-new" hidden>新</em></span>'
-      + '<span class="upgrade-desc"></span><span class="upgrade-foot"><span class="upgrade-level"></span>'
+      + '<span class="upgrade-desc"></span><span class="upgrade-foot"><span class="upgrade-level"></span><em class="upgrade-step"><i></i></em>'
       + '<span class="upgrade-price"><span class="gem"></span><span></span></span></span><span class="upgrade-bar"><i></i></span>';
     card.querySelector('.upgrade-name').textContent = upgrade.name;
     card.querySelector('.upgrade-desc').textContent = upgrade.desc;
@@ -78,6 +87,9 @@ export function createUpgradeList({ list, tabs, buy }) {
     card.classList.toggle('maxed', cost === null);
     card.querySelector('.upgrade-new').hidden = save.seen.includes(id) || level > freeLevel(upgrade);
     card.querySelector('.upgrade-level').textContent = endless ? `段 ${formatNumber(level)}` : `段 ${level} / ${upgrade.max}`;
+    const step = save.rebirths || cost === null ? '' : stepText(upgrade, level);
+    card.querySelector('.upgrade-step').hidden = !step;
+    card.querySelector('.upgrade-step i').textContent = step;
     card.querySelector('.upgrade-bar').style.visibility = endless ? 'hidden' : '';
     card.querySelector('.upgrade-bar i').style.transform = `scaleX(${endless ? 0 : level / upgrade.max})`;
     card.querySelector('.upgrade-price .gem').hidden = cost === null;
