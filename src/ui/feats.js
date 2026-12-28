@@ -1,5 +1,6 @@
 import { FEATS, featNow, placeAtStage } from '../sim/feats.js';
 import { formatNumber } from './format.js';
+import { createGallery } from './gallery.js';
 
 const TEXTS = {
   stage: (need) => (placeAtStage(need) ? `「${placeAtStage(need)}」に着く` : `ステージ ${need} に着く`),
@@ -35,6 +36,7 @@ function goalRow(save, feat) {
 export function createFeats(root) {
   const dialog = byId('feats-dialog');
   const close = () => { dialog.hidden = true; };
+  const gallery = createGallery(byId('gallery'));
   let current = null;
   const list = (id, rows) => {
     byId(id).replaceChildren(...rows);
@@ -46,6 +48,7 @@ export function createFeats(root) {
     // 組ごとに、次の 1 つだけを目標として見せる
     list('feats-next', rest.filter((feat, i) => rest.findIndex(({ kind }) => kind === feat.kind) === i).map((feat) => goalRow(current, feat)));
     list('feats-done', FEATS.filter(({ id }) => have.has(id)).map((feat) => make('li', '', `✓ ${textOf(feat)}`)));
+    gallery.show(current);
     dialog.hidden = false;
     dialog.firstElementChild.scrollTop = 0;
   });

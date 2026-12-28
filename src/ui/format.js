@@ -31,6 +31,8 @@ export function formatNumber(value, digits = 4, round = Math.floor, shift = 0) {
   if (!Number.isFinite(value)) return '∞';
   if (value < 10000 && shift === 0) return Math.round(value).toLocaleString('en-US');
   if (value <= 0) return '0';
+  // 外してある桁のほうが多い小さい数は、桁を戻して読む
+  if (value < 1) return formatNumber(value * 10 ** Math.min(4, shift), digits, round, Math.max(0, shift - 4));
   // 外してある桁も合わせて、4 桁ごとの単位に分ける
   const ahead = shift % 4;
   const inner = unitOf(value * 10 ** ahead);

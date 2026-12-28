@@ -320,6 +320,9 @@ button {
 .feat-bar { grid-column: 1 / -1; height: 6px; overflow: hidden; border-radius: 3px; background: #343a5c; }
 .feat-bar i { display: block; height: 100%; background: #ffd76a; transform-origin: left; }
 #feats-done { color: #ffd76a; }
+#gallery canvas { display: block; width: 100%; }
+#gallery b { color: #ffd76a; }
+#gallery p { color: #9aa2c8; }
 #rebirth-lists { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 #rebirth-lists section { padding: 6px 4px; border: 1px solid #2c3150; border-radius: 10px; background: #14172c; }
 #rebirth-dialog h3 { font-size: 13px; color: var(--line); }
