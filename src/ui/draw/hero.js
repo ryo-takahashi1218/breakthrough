@@ -3,7 +3,7 @@ import { DEFEAT_TICKS, HURT_TICKS } from '../effects.js';
 import { BLADE_CYAN, HURT, INK } from '../palette.js';
 import { sprites } from '../sprites.js';
 import { placeAt, stamp } from './base.js';
-import { GRIP } from './weapon.js';
+import { GRIP, shownAngle } from './weapon.js';
 
 const WHITE = '#f6faff';
 const SHADE = '#b9c8ec';
@@ -146,7 +146,7 @@ export function drawHero(ctx, base, fx, run, look) {
   const { hero, weapon, walking } = run;
   const vanish = fx.defeatAge < 0 ? 0 : Math.min(1, fx.defeatAge / VANISH_TICKS);
   if (vanish === 1) return;
-  const facing = run.angle;
+  const facing = shownAngle(fx, run);
   const faceX = Math.cos(facing);
   const faceY = Math.sin(facing);
   const dashing = Boolean(run.dashing);

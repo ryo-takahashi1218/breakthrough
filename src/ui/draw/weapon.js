@@ -410,6 +410,9 @@ export function drawRageBalls(ctx, base, fx, run) {
   ctx.globalAlpha = 1;
 }
 
+// 見えている鉄球の向き
+export const shownAngle = (fx, run) => (speedTier(run.weapon.spin) >= 2 ? fx.clock * ORBIT_TURN : run.angle);
+
 // 円盤に見える速さでは、本当の角度で描くとちらつくので、円盤の縁に載せてゆっくり回す
 function drawOrbit(ctx, base, fx, run, weapon, look) {
   const s = scaleOf(run);
@@ -421,7 +424,7 @@ function drawOrbit(ctx, base, fx, run, weapon, look) {
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
   for (let k = 0; k < count; k += 1) {
-    const angle = fx.clock * ORBIT_TURN + (k * TURN) / count;
+    const angle = shownAngle(fx, run) + (k * TURN) / count;
     drawChain(ctx, base, run, orbit, look, angle);
     drawBall(ctx, base, run, orbit, look, angle);
   }

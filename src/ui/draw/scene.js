@@ -194,7 +194,6 @@ export function createScene(view) {
       drawMonsters(ctx, world, fx, seen, order);
       drawStates(ctx, world, fx, run, foeBoost(s));
       drawWhirl(ctx, world, fx, seen, look, calm);
-      drawHero(ctx, hero, fx, run, look);
       drawWeapon(ctx, world, fx, seen, look);
       drawRageBalls(ctx, world, fx, seen);
       const boost = foeBoost(s);
@@ -208,6 +207,8 @@ export function createScene(view) {
       drawHeroSkills(ctx, hero, fx, { ...run, weapon: { ...run.weapon, reach: (shown.reach * s) / heroScale(s), ballRadius: shown.ball } });
       drawAirSkills(ctx, world, fx, s);
       drawFlying(ctx, world, seen, s);
+      // 噛みつく敵への火花や稲妻が主人公に重なるので、技より手前に描く
+      drawHero(ctx, hero, fx, run, look);
       drawShards(ctx, world, fx.shards, 1 / s);
       drawHeroHp(ctx, hero, fx, run);
       drawNumbers(ctx, screen, fx.numbers, run.stage.shift);
