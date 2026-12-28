@@ -4,7 +4,7 @@ import {
   MONSTER_KNOCKBACK_CAP, WEAPON, BURSTS_PER_TICK, BUMP_CELL, BUMP_MIN_SPEED, BUMP_CARRY, BUMP_CANDIDATES,
   BURST_MONSTER_RANGE, CHARGE_BLOW_IMPACT_TICK, WALK_SPEED, MONSTER_SPEED, HIT_MARGIN, DESPAWN_MARGIN, VIEW_REACH,
   VIEW_EXPONENT, VIEW_MIN_SCALE, DASH_MARGIN, DEPTH_GROWTH, WALL_SHARD_RATIO, WALL_BITE_RATIO, STAGE_CURVE,
-  TICKS_PER_SECOND, stageAt,
+  TICKS_PER_SECOND, REBIRTH_STAGE, stageAt,
 } from './data.js';
 import { LOW_HP } from './stats.js';
 import { weaponStats } from './meta.js';
@@ -61,6 +61,13 @@ function viewFor(reach) {
   return { scale, w: FIELD.w / scale, h: FIELD.h / scale, x0: HERO.x - HERO.x / scale, y0: HERO.y - HERO.y / scale };
 }
 
+// 強くなると、攻撃が奥のかべまで同時に届く。同じ重さで並べると 1 枚目の前で止まり続けるので、手前を軽く、奥を重くする
+function wallWeight(stage, k) {
+  if (stage.index < REBIRTH_STAGE) return 1 + (DEPTH_GROWTH * k) / (stage.walls + 1);
+  const { wallFirst, wallLast } = STAGE_CURVE;
+  return wallFirst + ((wallLast - wallFirst) * (k - 1)) / (stage.walls - 1);
+}
+
 export function createRun(stageIndex, levels, seed, rebirths = 0) {
   const stage = stageAt(stageIndex);
   const weapon = weaponStats(levels, rebirths, stage.shift);
@@ -68,7 +75,7 @@ export function createRun(stageIndex, levels, seed, rebirths = 0) {
   const view = viewFor(weapon.reach);
   // 道の先から順に並べる。y は歩き始める前の座標
   const plan = [];
-  for (let k = 1; k <= stage.walls; k++) plan.push({ kind: 'wall', depth: (k * stage.length) / (stage.walls + 1) });
+  for (let k = 1; k <= stage.walls; k++) plan.push({ kind: 'wall', depth: (k * stage.length) / (stage.walls + 1), weight: wallWeight(stage, k) });
   plan.push({ kind: 'boss', depth: stage.length + 80 });
   for (const item of plan) item.y = FIRST_Y - item.depth;
   const gridW = Math.ceil((view.w + GRID_PAD * 2) / BUMP_CELL);
@@ -258,16 +265,15 @@ function appear(run) {
     if (!enemy) return;
     const item = plan[run.next++];
     const boss = item.kind === 'boss';
-    const scale = 1 + (DEPTH_GROWTH * Math.min(item.depth, stage.length)) / stage.length;
     put(run, enemy, HERO.x, item.y + run.walked);
     enemy.kind = item.kind;
     enemy.gold = false;
     enemy.r = boss ? BOSS_RADIUS : WALL_RADIUS;
-    enemy.hp = enemy.maxHp = boss ? stage.bossHp : Math.round(stage.wallHp * scale);
+    enemy.hp = enemy.maxHp = boss ? stage.bossHp : Math.round(stage.wallHp * item.weight);
     // かべは前のステージほど壊し切れるので、ボスと同じ割合にすると前のステージのほうが稼げる
     enemy.worth = Math.min(SHARDS_MAX, stats.shards * bonus(run, item.kind, 'shards') * (boss
       ? stage.bossShards * stats['shards.boss']
-      : stage.shardsPerKill * WALL_SHARD_RATIO * scale * stats['shards.wall']
+      : stage.shardsPerKill * WALL_SHARD_RATIO * item.weight * stats['shards.wall']
         * (1 + (stats['shards.boss'] - 1) * WEAPON.wallTreasureShare)));
     enemy.units = boss ? BOSS_UNITS : WALL_SHARD_RATIO;
     run.bigs.push(enemy);

@@ -92,6 +92,8 @@ export const STAGE_CURVE = {
   // 星の城から先で、噛む力が上がり始めるまでと、疲れ始めるまでの時間に掛ける。届かない挑戦を長く待たせないため
   lateHurry: 0.5,
   shards: 1, shardsGrowth: 7,
+  // 星の城から先の、1 枚目と最後のかべの重さ（wallHp の何倍か。間は等しい幅で重くなる）
+  wallFirst: 0.1, wallLast: 3,
   wallHp: 14, bossHp: 40, castleHp: 3, bossShards: 10, bossBite: 3,
 };
 
