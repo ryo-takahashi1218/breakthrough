@@ -406,6 +406,8 @@ function countDrop(fx, { x, y, damage }) {
 function startFinale(fx, x, y) {
   const { finale, rng } = fx;
   finale.age = 0;
+  // 出てすぐに倒すと、ボスの名前の帯が「ブレイクスルー！」に重なる
+  fx.bannerTicks = 0;
   finale.x = x;
   finale.y = y;
   fx.shake = MAX_SHAKE;
