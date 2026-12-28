@@ -97,8 +97,9 @@ export const STAGE_CURVE = {
   wallHp: 14, bossHp: 40, castleHp: 3, bossShards: 10, bossBite: 3,
 };
 
-// 転生 1 回目から順に変わる、鉄球の姿の名前。最後まで来たらそのまま
-export const BALL_NAMES = ['星の鉄球', '氷の鉄球', '溶岩の鉄球', '雷の鉄球', '金の鉄球', '毒の鉄球', '月の鉄球', '花の鉄球', '闇の鉄球', '歯車の鉄球', '太陽の鉄球', '虹の鉄球'];
+// 転生 1 回目から順に変わる、鉄球の姿の名前。12 種を一巡するごとに「真」「極」が付く。最後まで来たらそのまま
+const BALL_KINDS = ['星', '氷', '溶岩', '雷', '金', '毒', '月', '花', '闇', '歯車', '太陽', '虹'];
+export const BALL_NAMES = ['', '真・', '極・'].flatMap((rank) => BALL_KINDS.map((kind) => `${rank}${kind}の鉄球`));
 
 // 前の 8 種は初めのステージから、FAR_MONSTERS は PLACES の場所ごとに 1 種ずつ出る
 const FAR_MONSTERS = ['わたドリ', 'きらムシ', 'ゆらクラゲ', 'ぜんまい', 'こおりペン', 'ぷるぷる', 'ちょうちん', 'ひかりだね'];

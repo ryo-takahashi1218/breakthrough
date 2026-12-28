@@ -120,6 +120,65 @@ export const BALL_FORMS = [
   { dark: '#241c40', mid: '#8a86b8', light: '#ffffff', glow: '#ff9aee', emblem: 'prism', ink: '#ffffff', spikes: 12, tip: 1.42, half: 0.26, rainbow: true },
 ];
 
+const GOLD = { dark: '#7a3a04', mid: '#f0a820', light: '#fff8d0' };
+const WHITE = { dark: '#7a4ab0', mid: '#e0d0ff', light: '#ffffff' };
+
+// 一巡するごとに足す飾り。もとのとげの後ろに、長い刃を blades 枚足す。metal は刃と鎖の色、gem は刃の付け根の宝石
+export const BALL_RANKS = [
+  null,
+  { metal: GOLD, blades: 6, tip: 1.78, wide: 0.3, gem: null },
+  { metal: WHITE, blades: 10, tip: 1.86, wide: 0.27, gem: '#ff5ad8' },
+];
+export const RANK_REACH = 1.86;
+
+// とげより先に描く。刃は回る向きへ反る
+export function paintBlades(ctx, { metal, blades, tip, wide }, r) {
+  ctx.lineJoin = 'round';
+  for (let i = 0; i < blades; i += 1) {
+    ctx.save();
+    ctx.rotate(((i + 0.5) / blades) * TURN);
+    const edge = (middle) => {
+      ctx.beginPath();
+      ctx.moveTo(r * 0.8, -r * wide);
+      ctx.quadraticCurveTo(r * 1.35, -r * wide * 0.7, r * tip, r * 0.26);
+      ctx.quadraticCurveTo(r * 1.25, r * middle, r * 0.8, r * middle);
+      ctx.closePath();
+    };
+    edge(wide);
+    ctx.strokeStyle = INK;
+    ctx.lineWidth = 9;
+    ctx.stroke();
+    ctx.fillStyle = metal.mid;
+    ctx.fill();
+    edge(0);
+    ctx.fillStyle = metal.light;
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+// とげの上に描く、球の縁の金具
+export function paintRim(ctx, { metal, blades, gem }, r) {
+  for (const [width, ink] of [[0.2, INK], [0.11, metal.mid]]) {
+    ctx.lineWidth = r * width;
+    ctx.strokeStyle = ink;
+    ctx.beginPath();
+    ctx.arc(0, 0, r * 1.04, 0, TURN);
+    ctx.stroke();
+  }
+  if (!gem) return;
+  ctx.lineWidth = r * 0.08;
+  ctx.strokeStyle = INK;
+  ctx.fillStyle = gem;
+  for (let i = 0; i < blades; i += 1) {
+    const at = ((i + 0.5) / blades) * TURN;
+    ctx.beginPath();
+    ctx.arc(Math.cos(at) * r * 1.1, Math.sin(at) * r * 1.1, r * 0.1, 0, TURN);
+    ctx.stroke();
+    ctx.fill();
+  }
+}
+
 export function paintEmblem(ctx, form, r) {
   ctx.save();
   ctx.lineJoin = ctx.lineCap = 'round';

@@ -1,7 +1,7 @@
 import { WEAPON } from '../../sim/data.js';
 import { BLADE_CYAN, BLADE_LIGHT, GOLD, INK } from '../palette.js';
 import { sprites } from '../sprites.js';
-import { BALL_FORMS, paintEmblem } from './ball-forms.js';
+import { BALL_FORMS, BALL_RANKS, RANK_REACH, paintBlades, paintEmblem, paintRim } from './ball-forms.js';
 import { placeAt, stamp } from './base.js';
 import { heroScale, scaleOf, shownWeapon } from './camera.js';
 import { burstOf } from './sweep.js';
@@ -38,6 +38,7 @@ const SPIKE_REACH = 1.42;
 const BALL_BODY = 0.96;
 const BALL_HALF = Math.ceil(BALL_UNIT * SPIKE_REACH) + 4;
 const SPIKES = 8;
+const RANK_HALF = Math.ceil(BALL_UNIT * RANK_REACH) + 8;
 const HALO_REACH = 1.9;
 const LINK_W = 48;
 const LINK_H = 32;
@@ -246,8 +247,10 @@ const looks = new Map();
 
 // 転生前は威力の段で熱くなり、転生したあとは回数で姿が変わる
 export function weaponLook(levels, rebirths = 0) {
-  const form = BALL_FORMS[Math.min(rebirths, BALL_FORMS.length) - 1];
-  const key = form ? `form ${BALL_FORMS.indexOf(form)}` : Math.min(levels.power, FULL_POWER);
+  const at = Math.min(rebirths, BALL_FORMS.length * BALL_RANKS.length) - 1;
+  const form = BALL_FORMS[at % BALL_FORMS.length];
+  const rank = BALL_RANKS[Math.floor(at / BALL_FORMS.length)];
+  const key = form ? `form ${at}` : Math.min(levels.power, FULL_POWER);
   let look = looks.get(key);
   if (look) return look;
   const power = form ? 1 : Math.min(1, levels.power / FULL_POWER);
@@ -257,11 +260,15 @@ export function weaponLook(levels, rebirths = 0) {
     power,
     cloth: form ? form.glow : power >= CLOTH_GOLD_POWER ? GOLD : BLADE_CYAN,
     glow: heat.glow,
-    spikes: square(BALL_HALF, (ctx) => paintSpikes(ctx, heat)),
+    spikes: square(rank ? RANK_HALF : BALL_HALF, (ctx) => {
+      if (rank) paintBlades(ctx, rank, BALL_UNIT);
+      paintSpikes(ctx, heat);
+      if (rank) paintRim(ctx, rank, BALL_UNIT);
+    }),
     body: square(BALL_UNIT + 6, (ctx) => paintBody(ctx, heat, power)),
     halo: square(Math.ceil(BALL_UNIT * HALO_REACH), (ctx) => paintHalo(ctx, heat)),
-    ring: paint(LINK_W, LINK_H, (ctx) => paintRing(ctx, heat)),
-    bar: paint(LINK_W, LINK_H, (ctx) => paintBar(ctx, heat)),
+    ring: paint(LINK_W, LINK_H, (ctx) => paintRing(ctx, rank?.metal ?? heat)),
+    bar: paint(LINK_W, LINK_H, (ctx) => paintBar(ctx, rank?.metal ?? heat)),
   };
   looks.set(key, look);
   return look;
