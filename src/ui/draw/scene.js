@@ -1,9 +1,9 @@
 import { ENEMY_CAP, HERO, stageAt } from '../../sim/data.js';
 import { HIT_FLASH_TICKS, crackStage } from '../effects.js';
-import { INK, bossNameOf, rimOf } from '../palette.js';
+import { GOLD, HURT, INK, bossNameOf, rimOf } from '../palette.js';
 import { BURST_COLOR, drawAirSkills, drawFlying, drawGoldAuras, drawGroundSkills, drawHeroSkills, drawStates, drawStormTint } from '../skill-effects.js';
 import { sprites } from '../sprites.js';
-import { paintBackground, paintHurtEdge } from './background.js';
+import { paintBackground, paintEdge } from './background.js';
 import { placeAt, stamp } from './base.js';
 import { CREST_WIDTH, crestOf, drawCrest } from './crest.js';
 import { drawHero, drawHeroHp, drawReach } from './hero.js';
@@ -11,6 +11,7 @@ import { createBossCracks, createCracks, createMonsterSprites, drawMonster } fro
 import { drawBanner, drawBreakText, drawFinaleText, drawScreenLight, drawShockwaves } from './overlays.js';
 import { drawSweepGround, drawSweepTint } from './sweep.js';
 import { drawWeapon, drawWhirl } from './weapon.js';
+import { paint } from './paint-kit.js';
 import { prepareGlows } from './skills.js';
 import { drawShellSpawn, prepareSkills2, spawnOf } from './skills2.js';
 import { prepareSkills3 } from './skills3.js';
@@ -28,6 +29,7 @@ const WALL_SCALE = 1.25;
 const LORD_SCALE = 1.8;
 const WALL_DROP = 23;
 const SPAWN_SCALE = 0.74;
+const GILD_ALPHA = 0.48;
 
 const monsterArt = {};
 let cracks = null;
@@ -65,7 +67,22 @@ export function drawFoe(canvas, { kind, stage, rest }) {
   if (crack) drawMonster(ctx, { wall: crack }, 'wall');
 }
 
-const artOf = (stage) => (monsterArt[`${stage.monsterIndex} ${rimOf(stage)} ${stage.lord}`] ??= createMonsterSprites(stage.monsterIndex, rimOf(stage), stage.lord));
+const artOf = (stage, golden = false) => (monsterArt[`${stage.monsterIndex} ${rimOf(stage)} ${stage.lord} ${golden}`] ??= golden
+  ? gild(artOf(stage)) : createMonsterSprites(stage.monsterIndex, rimOf(stage), stage.lord));
+
+// お宝ラッシュの、金色の姿
+function gild(art) {
+  return Object.fromEntries(Object.entries(art).map(([name, sprite]) => {
+    const { width, height } = sprite.image;
+    return [name, { ...sprite, image: paint(width, height, (ctx) => {
+      ctx.drawImage(sprite.image, -width / 2, -height / 2);
+      ctx.globalCompositeOperation = 'source-atop';
+      ctx.globalAlpha = GILD_ALPHA;
+      ctx.fillStyle = GOLD;
+      ctx.fillRect(-width / 2, -height / 2, width, height);
+    }) }];
+  }));
+}
 
 // 前の並びがほぼそのまま使えるので、挿入ソートが速い
 function sortByY(order, enemies) {
@@ -104,7 +121,7 @@ function bossLift(enemy, scale) {
 // bosses が false ならボスのほかを、true ならボスだけを描く
 function drawMonsters(ctx, base, fx, run, order, bosses) {
   const { enemies } = run;
-  const art = artOf(run.stage);
+  const art = artOf(run.stage, run.treasure);
   const boost = foeBoost(scaleOf(run));
   if (!bosses) sortByY(order, enemies);
   for (const i of order) {
@@ -167,6 +184,7 @@ export function createScene(view) {
   const screen = { k: 1, x: 0, y: 0 };
   let background = null;
   let hurtEdge = null;
+  let treasureEdge = null;
   const order = Int16Array.from({ length: ENEMY_CAP }, (_, i) => i);
   // 見本は、挑戦のカメラに関係なく決まった大きさで描く
   const cameraOf = (run) => (view.fixed ? 1 : scaleOf(run));
@@ -177,11 +195,12 @@ export function createScene(view) {
       const originX = view.originX + HERO.x * (view.k / view.pixelRatio) * (1 - back);
       const originY = view.originY + HERO.y * (view.k / view.pixelRatio) * (1 - back);
       background = paintBackground({ ...view, k: view.k * back, originX, originY }, run.stage.scene, run.stage.round);
-      hurtEdge = paintHurtEdge(view);
+      hurtEdge = paintEdge(view, HURT);
+      treasureEdge = run.treasure ? paintEdge(view, GOLD) : null;
       prepareGlows(BURST_COLOR);
       prepareSkills3();
       prepareSkills2(run.stage.monsterIndex);
-      spawnOf(artOf(run.stage));
+      spawnOf(artOf(run.stage, run.treasure));
       crestOf(run.stage.round);
     },
     // calm のときは、揺れと全画面の光を出さない
@@ -202,6 +221,12 @@ export function createScene(view) {
       ctx.globalAlpha = 1;
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       background.draw(ctx, (run.walked * s) / backScale(s), shakeX, shakeY);
+      // 手前に描くと敵も鉄球もくすむので、背景のすぐ上に置く
+      if (treasureEdge) {
+        ctx.globalAlpha = calm ? 0.42 : 0.42 + Math.sin(fx.clock * 0.08) * 0.1;
+        ctx.drawImage(treasureEdge, 0, 0, canvas.width, canvas.height);
+        ctx.globalAlpha = 1;
+      }
       if (!calm) drawSweepTint(ctx, canvas, fx, rim);
       if (!calm) drawStormTint(ctx, canvas, fx, run);
       if ((run.weapon.reach + run.weapon.ballRadius) * s < 400) drawReach(ctx, world, run);

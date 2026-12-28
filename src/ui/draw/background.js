@@ -1,6 +1,6 @@
 import { HERO } from '../../sim/data.js';
 import { createRng } from '../../sim/rng.js';
-import { HURT, STAGE_SKIES, withAlpha } from '../palette.js';
+import { STAGE_SKIES, withAlpha } from '../palette.js';
 
 const SCENERY_SEED = 20;
 const SHAKE_MARGIN = 10;
@@ -625,7 +625,8 @@ export function paintBackground(view, scene, round = 0) {
   return { draw };
 }
 
-export function paintHurtEdge(view) {
+// 画面の縁の光
+export function paintEdge(view, color) {
   const image = document.createElement('canvas');
   image.width = Math.ceil(view.canvas.width / 4);
   image.height = Math.ceil(view.canvas.height / 4);
@@ -634,8 +635,8 @@ export function paintHurtEdge(view) {
   const reach = width * 0.28;
   for (const [x0, y0, x1, y1] of [[0, 0, reach, 0], [width, 0, width - reach, 0], [0, 0, 0, reach], [0, height, 0, height - reach]]) {
     const edge = ctx.createLinearGradient(x0, y0, x1, y1);
-    edge.addColorStop(0, HURT);
-    edge.addColorStop(1, withAlpha(HURT, 0));
+    edge.addColorStop(0, color);
+    edge.addColorStop(1, withAlpha(color, 0));
     ctx.fillStyle = edge;
     ctx.fillRect(0, 0, width, height);
   }

@@ -1,4 +1,5 @@
 import { collectFeats } from './feats.js';
+import { createRng } from './rng.js';
 import {
   STAGES, UPGRADES, UNLOCKS, WEAPON, OLD_UPGRADES, OLD_COST_BASE, OLD_COST_GROWTH, TICKS_PER_SECOND,
   V2_MAX, V3_MAX, DASH_TICKS, SHARDS_MAX, CATCH_UP, REBIRTH_BONUS, RESONANCE, REBIRTH_STAGE, REBIRTH_STEP, BALL_NAMES, OUTFITS,
@@ -290,6 +291,14 @@ function bonusOf(rebirths) {
 }
 
 // 転生したあとの戻り道で、強化の画面を挟まずに次へ進むか。一番先のステージの前では止まり、強化を選べるようにする
+// お宝ラッシュ。chance の割合で起き、かけらが shards 倍になる
+export const TREASURE = { chance: 0.2, shards: 5 };
+// 挑戦の中の乱数と同じ並びにならないように、種をずらす
+const TREASURE_SALT = 0x7ea68;
+
+export const hasTreasure = (save, stage, seed) => save.rebirths > 0 && stage === save.stage && save.stage >= save.best
+  && createRng((seed ^ TREASURE_SALT) >>> 0)() < TREASURE.chance;
+
 export const canDash = (save, { won }) => save.rebirths > 0 && won && save.stage < save.best;
 
 // 続けて passed ステージ駆け抜けたあと、一度にまとめて越えてよいステージの数。一番先の手前の 1 つは、必ず見せる

@@ -49,6 +49,7 @@
     <canvas id="field" data-testid="field"></canvas>
     <header id="hud" data-testid="hud">
       <span id="hud-stage"></span>
+      <span id="hud-treasure" data-testid="hud-treasure" hidden></span>
       <span id="hud-rate" data-testid="hud-rate"></span>
       <div id="hud-hp" class="meter"><i></i><b>HP</b></div>
       <div id="hud-shards"><span class="gem"></span><span id="hud-shard-count">0</span></div>
@@ -75,7 +76,7 @@
       </div>
       <div id="result-progress" data-testid="result-progress" class="meter"><i id="result-progress-bar"></i><span id="result-progress-mark" data-testid="result-mark" hidden></span><b id="result-progress-label"></b></div>
       <p id="result-counts">
-        <span id="result-earned-row">今回のかけら <span id="result-earned" data-testid="result-earned"></span></span>
+        <span id="result-earned-row"><span id="result-earned-name"></span> <span id="result-earned" data-testid="result-earned"></span></span>
         <span>合計 <span id="result-shards" data-testid="result-shards"></span></span>
       </p>
       <p id="result-skills" data-testid="result-skills" hidden></p>

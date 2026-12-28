@@ -1,5 +1,5 @@
 import { HERO, TICKS_PER_SECOND } from '../sim/data.js';
-import { FIRST_SKILL, applyResult, leapSize, buyCheapest, canDash, buyMax, buyUpgrade, newSave, rebirth, rebirthInfo } from '../sim/meta.js';
+import { FIRST_SKILL, TREASURE, applyResult, leapSize, buyCheapest, canDash, hasTreasure, buyMax, buyUpgrade, newSave, rebirth, rebirthInfo } from '../sim/meta.js';
 import { quickWin, resultOf } from '../sim/run.js';
 import { createAttempt } from './attempt.js';
 import { weaponLook } from './draw/weapon.js';
@@ -142,7 +142,8 @@ function startAttempt() {
   rememberUpgrades(save);
   const seed = newSeed();
   look = weaponLook(save.levels, save.rebirths);
-  attempt = createAttempt({ stageIndex: stageToPlay(), levels: save.levels, rebirths: save.rebirths, seed, shardTarget, calm: settings.isCalm(), look, sound });
+  const treasure = hasTreasure(save, stageToPlay(), seed);
+  attempt = createAttempt({ stageIndex: stageToPlay(), levels: save.levels, rebirths: save.rebirths, seed, shardTarget, calm: settings.isCalm(), look, sound, treasure });
   shardsBefore = { shards: save.shards, purse: save.purse ?? 0 };
   settled = false;
   game.run = attempt.run;
@@ -153,7 +154,10 @@ function startAttempt() {
   showSpeed();
   if (!dash.count) byId('bulk-toast').hidden = true;
   const { place } = attempt.run.stage;
-  if (place && place !== lastPlace && !dash.count) toast(place);
+  if (treasure) {
+    toast(`お宝ラッシュ！ かけら ${TREASURE.shards} 倍`);
+    sound.play('star');
+  } else if (place && place !== lastPlace && !dash.count) toast(place);
   lastPlace = place;
   fitScreen();
 }
@@ -267,7 +271,7 @@ function finishAttempt() {
     toast(unitText(newUnit));
     newUnit = null;
   }
-  showResult({ ...result, shards: dashShards(), foe, last, opened, gift, hadFirst });
+  showResult({ ...result, shards: dashShards(), foe, last, opened, gift, hadFirst, treasure: attempt.run.treasure });
   dash = NO_DASH;
   if (autoOn('retry')) countDown(AUTO_RETRY_TICKS);
 }

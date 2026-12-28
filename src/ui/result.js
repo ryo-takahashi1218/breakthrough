@@ -1,5 +1,5 @@
 import { stageAt } from '../sim/data.js';
-import { STAGE_LIMIT, rebirthInfo } from '../sim/meta.js';
+import { STAGE_LIMIT, TREASURE, rebirthInfo } from '../sim/meta.js';
 import { UPGRADES } from '../sim/upgrades.js';
 import { formatNumber } from './format.js';
 import { bossNameOf } from './palette.js';
@@ -206,6 +206,7 @@ export function fillResult(result, save, stage, refunded, calm) {
     setGuide(refunded ? '強化が新しくなりました。使ったかけらは返してあります' : canBuyAny(save) ? '光っている強化をタップ' : READY_GUIDE);
   } else {
     showOutcome(result);
+    byId('result-earned-name').textContent = result.treasure ? `お宝 ${TREASURE.shards} 倍！` : '今回のかけら';
     setCount(byId('result-earned'), result.shards, save.purse);
   }
   showCounts(save);
