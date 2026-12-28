@@ -16,12 +16,11 @@ export const FEATS = Object.entries(KINDS).flatMap(([kind, { needs }]) => needs.
 
 export const featNow = (save, kind) => KINDS[kind].now(save);
 
-// 場所の始まりのステージなら、場所の名前。「裏」の 2 周目からは同じ名前になるので出さない
+// 場所の始まりのステージなら、場所の名前
 export function placeAtStage(stage) {
   const far = stage - 1 - REBIRTH_STAGE;
   if (far !== 0 && (far < 0 || (far - 1) % REBIRTH_STEP !== 0)) return null;
-  const { place, round } = stageAt(stage - 1);
-  return round > 1 ? null : place;
+  return stageAt(stage - 1).place;
 }
 
 // 新しく達成したものを save に足して返す

@@ -34,9 +34,19 @@ const THEMES = [
 const CRYSTALS = ['#6fd0ff', '#a08aff', '#ff8ae0'];
 const CANDIES = ['#ff6f9f', '#ffd76a', '#7ae0c0'];
 
-// 「裏」の場所は、同じ景色の色相を周ごとにこの角度だけ回し、空に欠けた月を浮かべる
-const ROUND_TURNS = [140, 220, 300, 70];
-const MOONS = [[0.8, 0.2, 46], [0.16, 0.34, 26], [0.72, 0.42, 17]];
+// 2 周目からの場所は、同じ景色の色相を周ごとにこの角度だけ回し、空に周ごとのものを浮かべる
+const ROUND_TURNS = [140, 220, 300, 70, 180, 260, 30, 110, 330, 200, 90, 280];
+const MOONS = [[paintMoon, 0.8, 0.2, 46], [paintMoon, 0.16, 0.34, 26], [paintMoon, 0.72, 0.42, 17]];
+const PLANETS = [[paintPlanet, 0.8, 0.2, 38], [paintPlanet, 0.17, 0.36, 22], [paintPlanet, 0.7, 0.43, 14]];
+const ECLIPSES = [[paintEclipse, 0.78, 0.21, 42], [paintEclipse, 0.17, 0.35, 23], [paintEclipse, 0.72, 0.43, 15]];
+const ROUND_SKIES = [
+  ...[1, 2, 3].map((n) => MOONS.slice(0, n)),
+  ...[1, 2, 3].map((n) => PLANETS.slice(0, n)),
+  ...[1, 2, 3].map((n) => ECLIPSES.slice(0, n)),
+  [ECLIPSES[0], MOONS[1]],
+  [ECLIPSES[0], PLANETS[1]],
+  [ECLIPSES[0], PLANETS[1], MOONS[2]],
+];
 
 // 明るさを保ったまま色相を回す。色は #rrggbb か rgba(...) で渡る
 function turnHue(color, degrees) {
@@ -84,6 +94,51 @@ function paintMoon(ctx, x, y, r, light) {
   ctx.arc(0, 0, r, -Math.PI / 2, Math.PI / 2);
   ctx.ellipse(0, 0, r * 0.45, r, 0, Math.PI / 2, -Math.PI / 2, true);
   ctx.fill();
+  ctx.restore();
+}
+
+// 輪のある星
+function paintPlanet(ctx, x, y, r, light) {
+  glow(ctx, x, y, r * 2.2, light, 0.26);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-0.35);
+  ctx.fillStyle = withAlpha(light, 0.5);
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = withAlpha('#0a1030', 0.22);
+  for (const at of [-0.4, 0.2]) ctx.fillRect(-r * 0.9, r * at, r * 1.8, r * 0.2);
+  ctx.strokeStyle = withAlpha(light, 0.75);
+  ctx.lineWidth = r * 0.13;
+  ctx.beginPath();
+  ctx.ellipse(0, 0, r * 1.75, r * 0.42, 0, -0.15 * Math.PI, 1.15 * Math.PI);
+  ctx.stroke();
+  ctx.restore();
+}
+
+// 黒く欠けた太陽。縁だけが光る
+function paintEclipse(ctx, x, y, r, light) {
+  glow(ctx, x, y, r * 2.8, light, 0.5);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.strokeStyle = withAlpha(light, 0.45);
+  ctx.lineWidth = r * 0.06;
+  ctx.beginPath();
+  for (let i = 0; i < 16; i += 1) {
+    const angle = (i / 16) * Math.PI * 2;
+    const to = r * (i % 2 ? 1.45 : 1.8);
+    ctx.moveTo(Math.cos(angle) * r * 1.15, Math.sin(angle) * r * 1.15);
+    ctx.lineTo(Math.cos(angle) * to, Math.sin(angle) * to);
+  }
+  ctx.stroke();
+  ctx.fillStyle = withAlpha('#05060f', 0.85);
+  ctx.strokeStyle = withAlpha(light, 0.85);
+  ctx.lineWidth = r * 0.09;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.stroke();
   ctx.restore();
 }
 
@@ -536,8 +591,8 @@ export function paintBackground(view, scene, round = 0) {
   veil.ctx.fillStyle = haze;
   veil.ctx.fillRect(left, top, right - left, 300);
   const reach = height / view.k;
-  for (const [x, y, r] of MOONS.slice(0, round)) {
-    paintMoon(veil.ctx, left + (right - left) * x, top + reach * y, (r * reach) / 700, THEMES[scene].light);
+  for (const [paint, x, y, r] of round > 0 ? ROUND_SKIES[Math.min(round, ROUND_SKIES.length) - 1] : []) {
+    paint(veil.ctx, left + (right - left) * x, top + reach * y, (r * reach) / 700, THEMES[scene].light);
   }
   glow(veil.ctx, HERO.x, HERO.y, 230, '#5a6cff', 0.2);
 

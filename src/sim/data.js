@@ -106,17 +106,19 @@ const MONSTERS = ['こだま', 'トゲきのこ', 'ランタンムシ', 'いわ�
 // 星の城の先の場所。PLACE_STAGES ごとに変わる（転生できるようになる区切りと同じ）
 export const PLACES = ['雲の上', '水晶の谷', '海の底', '歯車の都', '氷の原', 'お菓子の森', '千の鳥居', '光の庭'];
 const PLACE_STAGES = REBIRTH_STEP;
+// PLACES の 2 周目から、名前の前に付ける。ステージの上限までの周の数だけある
+export const ROUND_NAMES = ['裏', '霧', '幻', '夢', '嵐', '焔', '影', '虹', '星', '刻', '無限', '果て'];
 
 // scene は背景の番号（モンスター 8 種の道、星の城、PLACES の順）。
 // lord は、場所の最後のステージで待つ主の番号（星の城、PLACES の順）で、いなければ null。
-// round は PLACES を何周したか（1 からが「裏」）
+// round は PLACES を何周したか（1 から ROUND_NAMES が付く）
 function placeOf(index) {
   const far = index - REBIRTH_STAGE - 1;
   if (far < 0) return index === REBIRTH_STAGE ? { place: '星の城', scene: REBIRTH_STAGE, lord: 0, round: 0 } : { scene: index, lord: null, round: 0 };
   const at = Math.floor(far / PLACE_STAGES);
   const round = Math.floor(at / PLACES.length);
   const lord = far % PLACE_STAGES === PLACE_STAGES - 1 ? 1 + (at % PLACES.length) : null;
-  return { lord, round, place: `${'裏・'.repeat(Math.min(1, round))}${PLACES[at % PLACES.length]}`, scene: REBIRTH_STAGE + 1 + (at % PLACES.length) };
+  return { lord, round, place: `${round ? `${ROUND_NAMES[Math.min(round, ROUND_NAMES.length) - 1]}・` : ''}${PLACES[at % PLACES.length]}`, scene: REBIRTH_STAGE + 1 + (at % PLACES.length) };
 }
 
 // tint は、同じモンスターが何周目か。場所の 1・3・5 番目のステージには、その場所のモンスターが出る
