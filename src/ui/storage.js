@@ -1,6 +1,8 @@
 import { isValidSave, newSave, upgradeOldSave } from '../sim/meta.js';
 
 const SAVE_KEY = 'breakthrough-save-v4';
+// 最後に保存した時刻（ミリ秒）
+const TIME_KEY = 'breakthrough-saved-at';
 // 版を戻せるように、古いキーは残す
 const OLD_KEYS = ['breakthrough-save-v3', 'breakthrough-save-v1'];
 
@@ -22,9 +24,20 @@ export function loadSave() {
   return { save: newSave(), refunded: false };
 }
 
+// 最後に保存してからの分。時刻が無いときと、時計が戻ったときは 0
+export function minutesAway() {
+  try {
+    const at = Number(localStorage.getItem(TIME_KEY));
+    return at > 0 ? Math.max(0, (Date.now() - at) / 60000) : 0;
+  } catch {
+    return 0;
+  }
+}
+
 export function storeSave(save) {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(save));
+    localStorage.setItem(TIME_KEY, String(Date.now()));
   } catch {
     // 保存の禁止や容量超過でも遊べるようにする
   }
@@ -32,7 +45,7 @@ export function storeSave(save) {
 
 export function eraseSave() {
   try {
-    for (const key of [SAVE_KEY, ...OLD_KEYS]) localStorage.removeItem(key);
+    for (const key of [SAVE_KEY, TIME_KEY, ...OLD_KEYS]) localStorage.removeItem(key);
   } catch {
     // 保存の禁止でも最初からにできる
   }

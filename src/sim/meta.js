@@ -231,6 +231,19 @@ export function applyResult(save, result) {
   return save.shards - Math.round(shards * 10 ** (purse - (save.purse ?? 0)));
 }
 
+// 閉じていた間のかけら。AWAY.full 分で満ち、持っている強化の値段の合計に掛ける。満ちても、進むのは 1〜2 ステージほど
+export const AWAY = { least: 10, full: 480, first: 1.5, later: 12 };
+
+// 増えたかけらの数（save.purse の桁を外してある）を返す。短い間と、何も買っていないときは 0
+export function welcomeBack(save, minutes) {
+  if (!(minutes >= AWAY.least)) return 0;
+  const gain = Math.floor(spent(save) * (save.rebirths ? AWAY.later : AWAY.first) * Math.min(1, minutes / AWAY.full));
+  if (gain < 1) return 0;
+  const { shards, purse = 0 } = save;
+  addShards(save, gain, purse);
+  return save.shards - shards * 10 ** (purse - (save.purse ?? 0));
+}
+
 function settle(save, result) {
   // 一番先のステージで続けて負けた回数。無い保存データは 0 から数える
   if (result.stage === save.stage) save.losses = result.won ? 0 : (save.losses ?? 0) + 1;

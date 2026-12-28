@@ -8,6 +8,7 @@ import { createEnding } from './ending.js';
 import { formatNumber, unitOf, unitText } from './format.js';
 import { createHud } from './hud.js';
 import { startLoop } from './loop.js';
+import { createAway } from './away.js';
 import { createPreview } from './preview.js';
 import { createTitle } from './title.js';
 import { advanceSamples, bindResult, canBuyAny, fillResult, flashBought, isFirstShopping, rememberUpgrades, showStage, showUpgrades } from './result.js';
@@ -399,6 +400,9 @@ function switchSpeed() {
 byId('speed-button').addEventListener('click', switchSpeed);
 const rebirthScreen = createRebirth(doRebirth);
 const feats = createFeats(byId('feats-button'));
+const away = createAway(() => {
+  if (game.screen === 'result') showUpgrades(game.save);
+});
 showSound();
 byId('sound-button').addEventListener('click', switchSound);
 byId('sound-input').addEventListener('change', switchSound);
@@ -436,13 +440,20 @@ new ResizeObserver(() => {
   if (game.screen === 'title') title.refit(settings.isCalm());
 }).observe(title.canvas);
 showTitle();
+away.greet(game.save);
+// 閉じずに別のアプリへ移っていた間も数える。離れるときに保存すると、別のタブで進めた保存データを消すので、時刻だけ覚える
+let leftAt = Date.now();
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) leftAt = Date.now();
+  else away.greet(game.save, (Date.now() - leftAt) / 60000);
+});
 startLoop(speed, (ticks) => {
   if (paused || ticks === 0) return;
   if (game.screen === 'result') {
     preview.advance(ticks, settings.isCalm());
     rebirthScreen.advance(ticks, settings.isCalm());
     advanceSamples(ticks, settings.isCalm());
-    if (retryIn > 0 && byId('rebirth-dialog').hidden) {
+    if (retryIn > 0 && byId('rebirth-dialog').hidden && byId('away-dialog').hidden) {
       countDown(Math.max(0, retryIn - ticks));
       if (retryIn === 0) startAttempt();
     }
