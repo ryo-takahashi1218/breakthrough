@@ -8,6 +8,7 @@ import { createEnding } from './ending.js';
 import { formatNumber, unitOf, unitText } from './format.js';
 import { createHud } from './hud.js';
 import { startLoop } from './loop.js';
+import { createAwake } from './awake.js';
 import { createAway } from './away.js';
 import { createBackup } from './backup.js';
 import { createPreview } from './preview.js';
@@ -451,7 +452,10 @@ document.addEventListener('visibilitychange', () => {
   else away.greet(game.save, (Date.now() - leftAt) / 60000);
 });
 window.addEventListener('load', keepForOffline);
+const awake = createAwake();
 startLoop(speed, (ticks) => {
+  // 「自動でもう一度」を待つ間も消さない
+  awake.keep(game.screen === 'run' || retryIn > 0);
   if (paused || ticks === 0) return;
   if (game.screen === 'result') {
     preview.advance(ticks, settings.isCalm());
