@@ -79,6 +79,7 @@ let newFeats = [];
 let lastPlace;
 let hadFirst = false;
 let firstClear = false;
+let conquered = false;
 // 続けて駆け抜けたステージの数と、その間のかけら
 let dash = NO_DASH;
 // 0 は数え下げていない
@@ -170,18 +171,21 @@ function receive(result) {
 function settleAttempt() {
   if (settled) return;
   settled = true;
-  const { stage, cleared } = game.save;
+  const { stage, cleared, conquests } = game.save;
   hadFirst = game.save.levels[FIRST_SKILL] > 0;
   receive(resultOf(attempt.run));
   opened = game.save.stage > stage;
   gift = !hadFirst && !opened && game.save.levels[FIRST_SKILL] > 0;
   firstClear = game.save.cleared && !cleared;
+  conquered = !conquests && game.save.conquests > 0;
   storeSave(game.save);
 }
 
 function showEnding() {
   showScreen('ending');
-  ending.show(game.save, settings.isCalm());
+  // すぐに勝つと、挑戦の始めに出した場所の名前がまだ残っている
+  byId('bulk-toast').hidden = true;
+  ending.show(game.save, conquered, settings.isCalm());
 }
 
 // 古いステージを自分で選んだときは、駆け抜けない
@@ -221,6 +225,12 @@ const boughtText = ({ kinds, levels }) => `${kinds} 種 ＋${formatNumber(levels
 
 function finishAttempt() {
   settleAttempt();
+  if (conquered) {
+    dash = NO_DASH;
+    lastLoss = null;
+    showEnding();
+    return;
+  }
   // 前のステージを自分で選んで遊んでいるときは、転生させない
   if (autoOn('rebirth') && chosen === null && rebirthInfo(game.save).ready) {
     dash = NO_DASH;

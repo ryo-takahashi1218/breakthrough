@@ -1,4 +1,6 @@
 import { STAGES, TICKS_PER_SECOND } from '../sim/data.js';
+import { STAGE_LIMIT, rebirthInfo } from '../sim/meta.js';
+import { formatNumber } from './format.js';
 import { createPreview } from './preview.js';
 
 const BURST_INTERVAL_TICKS = TICKS_PER_SECOND;
@@ -9,13 +11,20 @@ const SCALE = 0.54;
 
 export function createEnding(root) {
   const preview = createPreview(root.querySelector('canvas'), SCALE);
+  const heading = root.querySelector('h2');
+  const rebirth = root.querySelector('#ending-rebirth');
   const summary = root.querySelector('#ending-summary');
   let wait = 0;
   let spot = 0;
 
   return {
-    show(save, calm) {
-      summary.textContent = `ステージ ${STAGES.length} 突破 ／ 挑戦 ${save.attempts} 回`;
+    // conquered は、最後のステージを越えたとき。そうでなければ、転生前の最後のステージを初めて越えたとき
+    show(save, conquered, calm) {
+      heading.replaceChildren(...(conquered ? [`全 ${STAGE_LIMIT} ステージ`, document.createElement('br'), '制覇！'] : ['この先は', document.createElement('br'), '無限に続く']));
+      summary.textContent = conquered
+        ? `転生 ${save.rebirths} 回 ／ 挑戦 ${formatNumber(save.attempts)} 回 ／ ${formatNumber(save.kills)} 体`
+        : `ステージ ${STAGES.length} 突破 ／ 挑戦 ${save.attempts} 回`;
+      rebirth.hidden = !rebirthInfo(save).ready;
       wait = 0;
       preview.show(save.stage, save, calm);
     },

@@ -1,4 +1,4 @@
-import { newSave } from '../sim/meta.js';
+import { STAGE_LIMIT, newSave } from '../sim/meta.js';
 import { createPreview } from './preview.js';
 
 const SCALE = 1;
@@ -11,6 +11,7 @@ const SHOWCASE = { power: 14, blades: 2, reach: 3, width: 4, spin: 2 };
 export function createTitle(root) {
   const canvas = root.querySelector('#title-preview');
   const preview = createPreview(canvas, SCALE, placeOf);
+  const crown = root.querySelector('#title-crown');
   const folds = [...root.querySelectorAll('details')];
   // 開いた文字が長いので、読めるように絵を暗くする
   for (const fold of folds) fold.addEventListener('toggle', () => root.classList.toggle('reading', folds.some(({ open }) => open)));
@@ -18,6 +19,8 @@ export function createTitle(root) {
   return {
     show(save, calm) {
       const played = save.attempts > 0 || save.rebirths > 0;
+      crown.hidden = !save.conquests;
+      crown.textContent = `★ 全 ${STAGE_LIMIT} ステージ制覇 ★`;
       const first = newSave();
       preview.show(save.stage, played ? save : { ...first, levels: { ...first.levels, ...SHOWCASE } }, calm);
     },

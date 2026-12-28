@@ -94,7 +94,7 @@ function showRebirth(save) {
   const parts = [];
   if (save.rebirths) parts.push(`転生 ${save.rebirths} 回・攻撃とかけら ${times} 倍`);
   // 次の転生に要るステージが無い所まで来たら、届かない目標は出さない
-  if (info.needStage >= STAGE_LIMIT) parts.push(`ここが最後の転生。ステージ ${STAGE_LIMIT} を目指そう`);
+  if (info.needStage >= STAGE_LIMIT) parts.push(save.conquests ? `全 ${STAGE_LIMIT} ステージ制覇！` : `ここが最後の転生。ステージ ${STAGE_LIMIT} を目指そう`);
   else if (!info.ready) parts.push(save.rebirths ? `ステージ ${info.needStage} を越えると次の転生` : `ステージ ${info.needStage} を越えると転生できる`);
   byId('rebirth-status').replaceChildren(...parts.map((text) => {
     const span = document.createElement('span');

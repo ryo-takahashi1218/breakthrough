@@ -1,5 +1,6 @@
 import { FEATS, featNow, placeAtStage } from '../sim/feats.js';
 import { stageAt } from '../sim/data.js';
+import { STAGE_LIMIT } from '../sim/meta.js';
 import { formatNumber, formatPower } from './format.js';
 import { createGallery } from './gallery.js';
 
@@ -9,8 +10,11 @@ const TEXTS = {
   rebirths: (need) => `${need} 回転生する`,
   kinds: (need) => `強化を ${need} 種そろえる`,
   level: (need) => `どれかの強化を ${need} 段にする`,
+  conquests: (need) => (need === 1 ? `全 ${STAGE_LIMIT} ステージを制覇する` : `ステージ ${STAGE_LIMIT} を ${need} 回越える`),
   shards: (need) => `かけらを ${formatNumber(need)} ためる`,
 };
+// 最後のステージは、近づくまで目標に出さない
+const NEAR_LAST = 400;
 const byId = (id) => document.getElementById(id);
 const make = (tag, className, text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
 const textOf = ({ kind, need }) => TEXTS[kind](need);
@@ -44,6 +48,7 @@ function statRows(save) {
     ['挑戦', `${formatNumber(save.attempts)} 回`],
     ['転生', `${save.rebirths} 回`],
   ];
+  if (save.conquests) rows.push(['全ステージ制覇', `${formatNumber(save.conquests)} 回`]);
   return rows.map(([name, value]) => {
     const row = make('li', '');
     row.append(make('span', '', name), make('b', '', value));
@@ -62,7 +67,7 @@ export function createFeats(root) {
   };
   root.addEventListener('click', () => {
     const have = new Set(current.feats);
-    const rest = FEATS.filter(({ id }) => !have.has(id));
+    const rest = FEATS.filter(({ id, kind }) => !have.has(id) && (kind !== 'conquests' || current.best + 1 >= NEAR_LAST));
     list('feats-stats', statRows(current));
     // 組ごとに、次の 1 つだけを目標として見せる
     list('feats-next', rest.filter((feat, i) => rest.findIndex(({ kind }) => kind === feat.kind) === i).map((feat) => goalRow(current, feat)));

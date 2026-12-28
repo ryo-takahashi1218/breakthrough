@@ -87,6 +87,7 @@ export function isValidSave(value) {
       if (level === undefined && (value.version >= 3 || (value.version === 2 && !FIRST_IDS.has(id)))) return true;
       return isCount(level) && level <= Math.min(max, LEVEL_LIMIT);
     }) &&
+    (value.conquests === undefined || isCount(value.conquests)) &&
     (value.topHit === undefined || (Number.isFinite(value.topHit) && value.topHit >= 0)) &&
     isCount(value.stage) &&
     value.stage < (value.version === 4 ? STAGE_LIMIT : STAGES.length) &&
@@ -265,7 +266,11 @@ function settle(save, result) {
   // 転生するまでは、ステージ 8 が最後
   if (save.rebirths === 0 && save.stage === REBIRTH_STAGE - 1) return;
   // 保存データとして読める数を超えると、次に開いたときに最初からになる
-  if (save.stage + 1 >= STAGE_LIMIT) return;
+  if (save.stage + 1 >= STAGE_LIMIT) {
+    // 最後のステージを越えた回数。まだの保存データには無い
+    save.conquests = (save.conquests ?? 0) + 1;
+    return;
+  }
   save.stage += 1;
   save.best = Math.max(save.best, save.stage);
   grantFeatured(save.levels, save.stage);
@@ -316,6 +321,7 @@ export function rebirth(save) {
   };
   if (save.unit !== undefined) next.unit = save.unit;
   if (save.topHit !== undefined) next.topHit = save.topHit;
+  if (save.conquests !== undefined) next.conquests = save.conquests;
   grantFeatured(next.levels, next.best);
   return next;
 }

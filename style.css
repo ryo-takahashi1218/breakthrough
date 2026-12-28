@@ -60,6 +60,7 @@ button {
 #title-screen.reading::after { background: rgb(10 11 22 / 88%); }
 #title-screen h1 { font-size: min(44px, 11vw); white-space: nowrap; color: var(--line); }
 #title-screen .title-en { font-size: 14px; letter-spacing: 0.3em; }
+#title-crown { font-size: 16px; font-weight: 900; color: #ffd76a; text-shadow: 0 0 12px rgb(255 215 106 / 60%); }
 #title-screen button { width: min(260px, 80%); }
 #settings, #news { width: min(340px, 92%); font-size: 14px; }
 #settings summary, #news summary { display: flex; align-items: center; justify-content: center; min-height: var(--tap-size); color: var(--line); font-weight: bold; }
@@ -264,7 +265,7 @@ button {
   #title-screen::after { background: linear-gradient(90deg, rgb(10 11 22 / 0%) 24%, rgb(10 11 22 / 82%) 40%); }
   #title-screen h1 { font-size: 32px; }
   #settings, #news { width: min(460px, 92%); }
-  #title-screen:has(details[open]) :is(.title-en, .title-en + p) { display: none; }
+  #title-screen:has(details[open]) :is(.title-en, .title-en + p, #title-crown) { display: none; }
   #version { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); }
   #settings ul { line-height: 1.5; }
   #settings-controls { grid-template-columns: repeat(4, auto); margin-top: 4px; }

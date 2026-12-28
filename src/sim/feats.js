@@ -10,6 +10,7 @@ const KINDS = {
   kinds: { now: (save) => owned(save).length, needs: [10, 50, 100, 150, 200] },
   level: { now: (save) => Math.max(0, ...owned(save)), needs: [25, 50, 100, 200, 300, 400, 500, 600, 700, 800, 1000, 1200, 1500, 2000, 2500] },
   shards: { now: (save) => Math.min(SHARDS_MAX, save.shards * 10 ** (save.purse ?? 0)), needs: [1e8, 1e12, 1e16, 1e40, 1e68, 1e72, 1e100, 1e144, 1e180, 1e216, 1e252, 1e288] },
+  conquests: { now: (save) => save.conquests ?? 0, needs: [1, 10, 100] },
 };
 
 export const FEATS = Object.entries(KINDS).flatMap(([kind, { needs }]) => needs.map((need) => ({ id: `${kind}-${need}`, kind, need })));
