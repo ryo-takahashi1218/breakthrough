@@ -1,0 +1,31 @@
+import { newSave } from '../sim/meta.js';
+import { createPreview } from './preview.js';
+
+const SCALE = 1;
+// 名前とボタンに重ならない所。縦の画面では上、横の画面では左
+const placeOf = (width, height) => (width > height ? [0.17, 0.5, Math.min(1, width / 844)] : [0.5, 0.19, Math.min(1, height / 780)]);
+// まだ何も持っていない人には、少し育った姿を見せる
+const SHOWCASE = { power: 14, blades: 2, reach: 3, width: 4, spin: 2 };
+
+// タイトルの後ろで、いまの姿の主人公が鉄球を回し続ける
+export function createTitle(root) {
+  const canvas = root.querySelector('#title-preview');
+  const preview = createPreview(canvas, SCALE, placeOf);
+  const folds = [...root.querySelectorAll('details')];
+  // 開いた文字が長いので、読めるように絵を暗くする
+  for (const fold of folds) fold.addEventListener('toggle', () => root.classList.toggle('reading', folds.some(({ open }) => open)));
+
+  return {
+    show(save, calm) {
+      const played = save.attempts > 0 || save.rebirths > 0;
+      const first = newSave();
+      preview.show(save.stage, played ? save : { ...first, levels: { ...first.levels, ...SHOWCASE } }, calm);
+    },
+    advance: preview.advance,
+    refit(calm) {
+      preview.fit();
+      preview.draw(calm);
+    },
+    canvas,
+  };
+}

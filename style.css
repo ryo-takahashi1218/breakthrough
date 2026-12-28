@@ -51,7 +51,13 @@ button {
   touch-action: none;
 }
 
-#title-screen { justify-content: center; text-align: center; }
+#title-screen { justify-content: center; text-align: center; text-shadow: 0 0 6px #0a0b16, 0 0 12px #0a0b16; }
+#title-preview { position: absolute; inset: 0; z-index: -1; width: 100%; height: 100%; }
+/* 鉄球の絵のために空ける所。遊び方などを開いて中身が長くなったら縮む */
+#title-screen::before { content: ""; flex: 0 1000 34vh; min-height: 0; }
+/* 名前から下は、文字が読めるように暗くする */
+#title-screen::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(rgb(10 11 22 / 0%) 26%, rgb(10 11 22 / 82%) 44%); }
+#title-screen.reading::after { background: rgb(10 11 22 / 88%); }
 #title-screen h1 { font-size: min(44px, 11vw); white-space: nowrap; color: var(--line); }
 #title-screen .title-en { font-size: 14px; letter-spacing: 0.3em; }
 #title-screen button { width: min(260px, 80%); }
@@ -218,17 +224,17 @@ button {
 }
 
 @media (orientation: landscape) and (max-height: 500px) {
-  #result-screen:not([hidden]) { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 460px); grid-template-rows: auto auto minmax(0, 1fr) auto auto; justify-content: center; column-gap: 16px; }
+  #result-screen:not([hidden]) { display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 460px); grid-template-rows: 48px 48px auto minmax(0, 1fr) auto auto; justify-content: center; column-gap: 16px; }
   #result-screen > * { grid-column: 1; width: 100%; }
-  #result-summary { grid-row: 1 / 3; }
-  #preview-frame { grid-row: 3; height: 100%; contain: size; }
-  #result-guide { grid-row: 4; }
-  #result-screen #actions { grid-row: 5; }
+  #result-summary { grid-row: 1 / 4; }
+  #preview-frame { grid-row: 4; height: 100%; contain: size; }
+  #result-guide { grid-row: 5; }
+  #result-screen #actions { grid-row: 6; }
   #result-screen #tabs { grid-column: 2; grid-row: 1; margin-top: 4px; }
   #result-screen #toolbar { grid-column: 2; grid-row: 2; }
-  #result-screen #upgrades { grid-column: 2; grid-row: 3; align-self: stretch; }
-  #result-screen #autos, #result-screen #auto-count { grid-column: 2; grid-row: 4; }
-  #result-screen #stage-picker { grid-column: 2; grid-row: 5; width: min(360px, 100%); margin: 0 0 var(--gap); }
+  #result-screen #upgrades { grid-column: 2; grid-row: 3 / 5; align-self: stretch; }
+  #result-screen #autos, #result-screen #auto-count { grid-column: 2; grid-row: 5; }
+  #result-screen #stage-picker { grid-column: 2; grid-row: 6; width: min(360px, 100%); margin: 0 0 var(--gap); }
   #result-screen:has(#stage-picker[hidden]):has(#autos[hidden]) #upgrades { grid-row: 3 / -1; margin-bottom: var(--gap); }
 }
 
@@ -241,6 +247,8 @@ button {
 
 @media (orientation: landscape) and (max-height: 500px) {
   #title-screen { gap: 6px; }
+  #title-screen::before { display: none; }
+  #title-screen::after { background: linear-gradient(90deg, rgb(10 11 22 / 0%) 24%, rgb(10 11 22 / 82%) 40%); }
   #title-screen h1 { font-size: 32px; }
   #settings, #news { width: min(460px, 92%); }
   #title-screen:has(details[open]) :is(.title-en, .title-en + p) { display: none; }
@@ -323,3 +331,7 @@ button {
 #rebirth-flash p { font-size: 40px; font-weight: 900; color: #ffd76a; }
 #rebirth-flash ul { font-size: 18px; font-weight: 900; line-height: 1.9; }
 @keyframes rebirth-in { from { opacity: 0; scale: 1.4; } }
+
+@media (max-width: 340px) {
+  #collected { display: none; }
+}

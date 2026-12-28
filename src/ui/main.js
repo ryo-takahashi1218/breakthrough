@@ -9,6 +9,7 @@ import { formatNumber, unitOf, unitText } from './format.js';
 import { createHud } from './hud.js';
 import { startLoop } from './loop.js';
 import { createPreview } from './preview.js';
+import { createTitle } from './title.js';
 import { advanceSamples, bindResult, canBuyAny, fillResult, flashBought, isFirstShopping, rememberUpgrades, showStage, showUpgrades } from './result.js';
 import { createRebirth } from './rebirth.js';
 import { createRehearsal } from './rehearsal.js';
@@ -49,6 +50,7 @@ const preview = createPreview(previewCanvas, PREVIEW_SCALE);
 showNews(screens.title);
 const settings = createSettings(byId('settings'));
 const sound = createSound({ isOn: () => settings.flag('sound'), setOn: (on) => settings.setFlag('sound', on) });
+const title = createTitle(byId('title-screen'));
 const endingCanvas = byId('ending-preview');
 const ending = createEnding(screens.ending);
 const shardTarget = { x: 0, y: 0 };
@@ -324,6 +326,7 @@ function showTitle() {
   byId('continue-button').hidden = !hasProgress;
   byId('erase-button').hidden = !hasProgress;
   showScreen('title');
+  title.show(game.save, settings.isCalm());
 }
 
 function eraseProgress() {
@@ -429,6 +432,9 @@ new ResizeObserver(() => {
 new ResizeObserver(() => {
   if (game.screen === 'ending') ending.refit(settings.isCalm());
 }).observe(endingCanvas);
+new ResizeObserver(() => {
+  if (game.screen === 'title') title.refit(settings.isCalm());
+}).observe(title.canvas);
 showTitle();
 startLoop(speed, (ticks) => {
   if (paused || ticks === 0) return;
@@ -440,7 +446,10 @@ startLoop(speed, (ticks) => {
       if (retryIn === 0) startAttempt();
     }
   }
-  if (game.screen === 'title') rehearsal.step();
+  if (game.screen === 'title') {
+    rehearsal.step();
+    title.advance(ticks, settings.isCalm());
+  }
   if (game.screen === 'ending') ending.advance(ticks, settings.isCalm());
   if (game.screen !== 'run') return;
   passGuide(ticks);

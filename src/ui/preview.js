@@ -11,7 +11,9 @@ const DRIFT = 0.4;
 
 // 強化の今の見た目で鉄球が回り続ける見本。モンスターを出さないので run は step せず、角度と道のりだけ進める。
 // scale は段が上がって大きくなるのが分かるように固定する（フィールドの 1 単位あたりの CSS px）
-export function createPreview(canvas, scale) {
+// place は、主人公を置く所（canvas に対する割合）と、縮める割合
+export function createPreview(canvas, baseScale, place = () => [0.5, 0.5, 1]) {
+  let scale = baseScale;
   const view = { canvas, fixed: true, ctx: canvas.getContext('2d', { alpha: false }), scale, k: scale, originX: 0, originY: 0, pixelRatio: 1 };
   const scene = createScene(view);
   let run = null;
@@ -24,10 +26,12 @@ export function createPreview(canvas, scale) {
     const { width, height } = canvas.getBoundingClientRect();
     ready = width > 0 && height > 0;
     if (!ready || run === null) return;
+    const [atX, atY, shrink] = place(width, height);
+    scale = view.scale = baseScale * shrink;
     view.pixelRatio = Math.min(MAX_PIXEL_RATIO, window.devicePixelRatio || 1);
     view.k = scale * view.pixelRatio;
-    view.originX = width / 2 - run.hero.x * scale;
-    view.originY = height / 2 - run.hero.y * scale;
+    view.originX = width * atX - run.hero.x * scale;
+    view.originY = height * atY - run.hero.y * scale;
     canvas.width = Math.round(width * view.pixelRatio);
     canvas.height = Math.round(height * view.pixelRatio);
     scene.prepare(run);
