@@ -25,6 +25,13 @@ const CLOTH_GOLD_POWER = 0.5;
 const ORBIT_TURN = 0.055;
 const ORBIT_BALLS = 4;
 const ORBIT_SIZE = [17, 25];
+// 円盤の内側を回る、これまでの転生の鉄球。from 回目の転生で first 個から始まり、every 回ごとに 1 個、KIN_MOST 個まで増える。
+// at は円盤の縁までの割合、size は画面の論理 px、turn は大きい鉄球の何倍の速さで回るか
+const KIN_MOST = 8;
+const KIN_RINGS = [
+  { from: 3, first: 2, every: 4, at: 0.64, size: 12, turn: -1.5 },
+  { from: 31, first: 2, every: 6, at: 0.4, size: 9, turn: 2.2 },
+];
 
 // 鉄の色：冷たい鉄 → 赤熱 → 金
 const HEATS = [
@@ -282,6 +289,29 @@ export function weaponLook(levels, rebirths = 0) {
   return look;
 }
 
+// 小さく描くので、縮めた 1 枚の絵にしておく。大きい絵を毎回縮めると重い
+const KIN_UNIT = 30;
+let kin = { rebirths: 0, images: [] };
+
+function kinImage(rebirths) {
+  const { spikes, body } = weaponLook(null, rebirths);
+  const half = Math.ceil(KIN_UNIT * RANK_REACH) + 4;
+  return paint(half * 2, half * 2, (ctx) => {
+    ctx.scale(KIN_UNIT / BALL_UNIT, KIN_UNIT / BALL_UNIT);
+    for (const image of [spikes, body]) ctx.drawImage(image, -image.width / 2, -image.height / 2);
+  });
+}
+
+// いまの姿の 1 つ前から、さかのぼって KIN_MOST 種。挑戦の前に描いておく
+export function warmKin(rebirths) {
+  if (kin.rebirths === rebirths) return;
+  const newest = Math.min(rebirths, BALL_FORMS.length * BALL_RANKS.length);
+  const kinds = rebirths < KIN_RINGS[0].from ? 0 : Math.min(KIN_MOST, newest - 1);
+  kin = { rebirths, images: Array.from({ length: kinds }, (_, i) => kinImage(newest - 1 - i)) };
+}
+
+export const kinCounts = (rebirths) => KIN_RINGS.map(({ from, first, every }) => (rebirths < from ? 0 : Math.min(KIN_MOST, first + Math.floor((rebirths - from) / every))));
+
 // 原点まわりの弧の帯。扇は重ならないので、切れ目ごとに濃さを変えて 1 回ずつ塗る
 function fillBand(ctx, from, to, fromOuter, fromInner, toOuter, toInner) {
   const fromCos = Math.cos(from);
@@ -442,12 +472,33 @@ function orbitOf(run, weapon) {
   return { ...weapon, ballRadius, reach: Math.max(weapon.grip + ballRadius, edge - ballRadius * 0.6), spin: 0.3, count: Math.min(weapon.count, ORBIT_BALLS) };
 }
 
+function drawKin(ctx, base, fx, run, orbit) {
+  const { hero } = run;
+  const s = scaleOf(run);
+  const { images } = kin;
+  if (images.length === 0) return;
+  const counts = kinCounts(kin.rebirths);
+  for (let ring = 0; ring < KIN_RINGS.length; ring += 1) {
+    const { at, size, turn } = KIN_RINGS[ring];
+    const count = counts[ring];
+    const reach = orbit.reach * at;
+    const scale = size / s / KIN_UNIT;
+    for (let k = 0; k < count; k += 1) {
+      const angle = fx.clock * ORBIT_TURN * turn + (k * TURN) / count;
+      const image = images[k % images.length];
+      placeAt(ctx, base, hero.x + Math.cos(angle) * reach, hero.y + Math.sin(angle) * reach, angle, scale);
+      ctx.drawImage(image, -image.width / 2, -image.height / 2);
+    }
+  }
+}
+
 // 円盤に見える速さでは、本当の角度で描くとちらつくので、円盤の縁に載せてゆっくり回す
 function drawOrbit(ctx, base, fx, run, weapon, look) {
   const orbit = orbitOf(run, weapon);
   const { count } = orbit;
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
+  drawKin(ctx, base, fx, run, orbit);
   for (let k = 0; k < count; k += 1) {
     const angle = shownAngle(fx, run) + (k * TURN) / count;
     drawChain(ctx, base, run, orbit, look, angle);

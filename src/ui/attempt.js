@@ -1,6 +1,6 @@
 import { HERO, TICKS_PER_SECOND } from '../sim/data.js';
 import { scaleOf } from './draw/camera.js';
-import { FULL_POWER } from './draw/weapon.js';
+import { FULL_POWER, warmKin } from './draw/weapon.js';
 import { warmDiscs } from './draw/whirl.js';
 import { createRun, step } from '../sim/run.js';
 import { createEffects, updateEffects, playEvents, DEFEAT_TICKS } from './effects.js';
@@ -16,6 +16,7 @@ export function createAttempt({ stageIndex, levels, rebirths, seed, shardTarget,
   const run = createRun(stageIndex, levels, seed, rebirths);
   const effects = createEffects(seed, shardTarget, { calm, powerRatio: Math.min(1, levels.power / FULL_POWER) });
   warmDiscs(look);
+  warmKin(rebirths);
   let endingTicks = 0;
   // かけらの飛び先は画面の位置なので、引いた世界の座標に直す
   function aimShards(target) {

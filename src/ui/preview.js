@@ -1,6 +1,6 @@
 import { weaponStats } from '../sim/meta.js';
 import { createRun } from '../sim/run.js';
-import { weaponLook } from './draw/weapon.js';
+import { warmKin, weaponLook } from './draw/weapon.js';
 import { createScene } from './draw/scene.js';
 import { celebrate, createEffects, updateEffects } from './effects.js';
 
@@ -59,6 +59,7 @@ export function createPreview(canvas, baseScale, place = () => [0.5, 0.5, 1]) {
       run.weapon = fitted(run.weapon);
       effects = createEffects(SEED, { x: 0, y: 0 });
       look = weaponLook(levels, rebirths);
+      warmKin(rebirths);
       fit();
       draw(calm);
     },
