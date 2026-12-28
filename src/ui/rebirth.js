@@ -1,12 +1,18 @@
+import { OUTFITS } from '../sim/data.js';
 import { rebirthInfo } from '../sim/meta.js';
 import { formatNumber } from './format.js';
+import { createPreview } from './preview.js';
 
-const FLASH_MS = 2600;
+const FLASH_MS = 5000;
+const HERO_SCALE = 1.45;
+// style.css の丸の、一番大きいときの幅
+const HERO_SIZE = 260;
 const byId = (id) => document.getElementById(id);
 
 export function createRebirth(confirm) {
   const dialog = byId('rebirth-dialog');
   const flash = byId('rebirth-flash');
+  const preview = createPreview(byId('rebirth-flash-hero'), HERO_SCALE, (width) => [0.5, 0.5, width / HERO_SIZE]);
   let info = null;
 
   const items = (id, texts) => byId(id).replaceChildren(...texts.map((text) => {
@@ -40,11 +46,20 @@ export function createRebirth(confirm) {
     // 新しく開いたものと倍率を見せる。calm のときは全画面の光を出さない
     celebrate(save, calm) {
       byId('rebirth-flash-count').textContent = `転生 ${save.rebirths} 回`;
-      items('rebirth-flash-gains', [...gainTexts(info.gains), ...info.opens.map((name) => `解放：${name}`)]);
+      items('rebirth-flash-looks', info.looks);
+      items('rebirth-flash-gains', gainTexts(info.gains));
+      items('rebirth-flash-opens', info.opens.filter((name) => !info.looks.includes(name)));
+      const next = OUTFITS.find(({ rebirths }) => rebirths > save.rebirths);
+      byId('rebirth-flash-next').textContent = next ? `あと ${next.rebirths - save.rebirths} 回の転生で「${next.name}」` : '';
       flash.classList.toggle('calm', calm);
       flash.hidden = false;
+      preview.show(save.stage, save, calm);
+      if (!calm) preview.burst(0.5, 0.5);
       clearTimeout(timer);
       timer = setTimeout(() => { flash.hidden = true; }, FLASH_MS);
+    },
+    advance(ticks, calm) {
+      if (!flash.hidden) preview.advance(ticks, calm);
     },
   };
 }

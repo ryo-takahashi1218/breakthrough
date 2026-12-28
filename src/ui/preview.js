@@ -23,7 +23,8 @@ export function createPreview(canvas, baseScale, place = () => [0.5, 0.5, 1]) {
   let ready = false;
 
   function fit() {
-    const { width, height } = canvas.getBoundingClientRect();
+    // 出るときに拡大する画面でも正しく測れるように、変形の前の大きさを使う
+    const { clientWidth: width, clientHeight: height } = canvas;
     ready = width > 0 && height > 0;
     if (!ready || run === null) return;
     const [atX, atY, shrink] = place(width, height);

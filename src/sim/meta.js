@@ -282,12 +282,14 @@ export function rebirthInfo(save) {
   const count = save.rebirths;
   const need = needStage(count);
   const next = count + 1;
+  const looks = [...BALL_NAMES.slice(count, next), ...OUTFITS.filter((o) => o.rebirths === next).map((o) => o.name)];
   return {
     ready: count === 0 ? save.cleared : save.stage >= need,
     count,
     needStage: need,
     gains: bonusOf(next),
-    opens: [...BALL_NAMES.slice(count, next), ...OUTFITS.filter((o) => o.rebirths === next).map((o) => o.name), ...(FEATURES[next] ?? []), ...UPGRADES.filter((u) => u.needs.rebirths === next).map((u) => u.name)],
+    looks,
+    opens: [...looks, ...(FEATURES[next] ?? []), ...UPGRADES.filter((u) => u.needs.rebirths === next).map((u) => u.name)],
   };
 }
 

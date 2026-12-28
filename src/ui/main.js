@@ -440,6 +440,7 @@ startLoop(speed, (ticks) => {
   if (paused || ticks === 0) return;
   if (game.screen === 'result') {
     preview.advance(ticks, settings.isCalm());
+    rebirthScreen.advance(ticks, settings.isCalm());
     advanceSamples(ticks, settings.isCalm());
     if (retryIn > 0 && byId('rebirth-dialog').hidden) {
       countDown(Math.max(0, retryIn - ticks));

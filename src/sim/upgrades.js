@@ -79,7 +79,7 @@ export const UPGRADES = [
   row('techSense', '技の心得', 'その他', 'すべての技の威力が上がる', 25, 1200000000, 2.2, { stage: 8 }, [{ stat: 'tech.damage', mul: 1.2 }]),
   row('techPeak', '技のきわみ', 'その他', 'すべての技の威力が 5 倍になる', 1, 340000000000000000000, 1, { stage: 21 }, [{ stat: 'tech.damage', mul: 5 }]),
   row('starChain', '星の鎖', 'その他', '鎖が 2 倍に伸び、画面が引く', 1, 300, 1, { rebirths: 1 }, [{ stat: 'reach', mul: 2 }]),
-  row('starBall', '月の鉄球', 'その他', '鉄球の大きさが 2 倍になる', 1, 300, 1, { rebirths: 1 }, [{ stat: 'ball.radius', mul: 2 }]),
+  row('starBall', '満月の鉄球', 'その他', '鉄球の大きさが 2 倍になる', 1, 300, 1, { rebirths: 1 }, [{ stat: 'ball.radius', mul: 2 }]),
   row('festival', 'お祭り騒ぎ', 'その他', 'モンスターがどっと押し寄せる', 1, 200, 1, { rebirths: 1 }, [{ stat: 'spawn', add: 0.6 }]),
   row('quake', '大地震', 'その他', '足ぶみの輪が 2 倍に広がる', 1, 960000, 1, { rebirths: 1, stage: 4 }, [{ stat: 'stomp.radius', mul: 2 }, { stat: 'stomp.damage', mul: 2 }]),
   row('windFoot', '風の足', 'その他', '歩きも走りも目に見えて速い', 1, 200, 1, { rebirths: 1 }, [{ stat: 'walk.speed', add: 0.3 }, { stat: 'dash.speed', add: 0.5 }]),
