@@ -97,9 +97,11 @@
     </div>
     <div id="upgrades" data-testid="upgrades"></div>
     <div id="autos" hidden>
+      <span aria-hidden="true">自動</span>
       <label id="auto-dash-label"><input type="checkbox" id="auto-dash">駆け抜け</label>
-      <label id="auto-buy-label"><input type="checkbox" id="auto-buy">自動でまとめ買い</label>
-      <label id="auto-retry-label"><input type="checkbox" id="auto-retry">自動でもう一度</label>
+      <label id="auto-buy-label"><input type="checkbox" id="auto-buy" aria-label="自動でまとめ買い">まとめ買い</label>
+      <label id="auto-retry-label"><input type="checkbox" id="auto-retry" aria-label="自動でもう一度">もう一度</label>
+      <label id="auto-rebirth-label"><input type="checkbox" id="auto-rebirth" aria-label="自動で転生">転生</label>
     </div>
     <p id="auto-count" data-testid="auto-count" hidden></p>
     <div id="stage-picker" data-testid="stage-picker" role="group" aria-label="ステージを選ぶ" hidden></div>

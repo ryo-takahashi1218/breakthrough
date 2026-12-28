@@ -31,7 +31,9 @@ const PREVIEW_SCALE = 0.48;
 const AUTO_RETRY_TICKS = 3 * TICKS_PER_SECOND;
 // 挑戦の速さと、開く転生の回数
 const SPEEDS = { 2: 4, 3: 8 };
-const AUTO = { dash: 1, buy: 2, retry: 3 };
+const AUTO = { dash: 1, buy: 2, retry: 3, rebirth: 6 };
+// 自動で転生したあと、新しい姿を見せてから次の挑戦を始めるまで
+const AUTO_REBIRTH_TICKS = 5.5 * TICKS_PER_SECOND;
 // これより速く越えたら、一瞬で越えたとみなす
 const LEAP_TICKS = TICKS_PER_SECOND;
 const NO_DASH = { count: 0, shards: 0, purse: 0 };
@@ -219,6 +221,13 @@ const boughtText = ({ kinds, levels }) => `${kinds} 種 ＋${formatNumber(levels
 
 function finishAttempt() {
   settleAttempt();
+  // 前のステージを自分で選んで遊んでいるときは、転生させない
+  if (autoOn('rebirth') && chosen === null && rebirthInfo(game.save).ready) {
+    dash = NO_DASH;
+    doRebirth();
+    if (autoOn('retry')) countDown(AUTO_REBIRTH_TICKS);
+    return;
+  }
   if (dashing()) {
     dashOn();
     return;
@@ -362,6 +371,7 @@ function buyInBulk() {
 }
 
 function doRebirth() {
+  const info = rebirthInfo(game.save);
   game.save = rebirth(game.save);
   storeSave(game.save);
   game.run = null;
@@ -369,7 +379,7 @@ function doRebirth() {
   chosen = null;
   showResult(null);
   sound.play('rebirth');
-  rebirthScreen.celebrate(game.save, settings.isCalm());
+  rebirthScreen.celebrate(game.save, info, settings.isCalm());
 }
 
 function showSound() {

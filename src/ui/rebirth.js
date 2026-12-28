@@ -13,7 +13,6 @@ export function createRebirth(confirm) {
   const dialog = byId('rebirth-dialog');
   const flash = byId('rebirth-flash');
   const preview = createPreview(byId('rebirth-flash-hero'), HERO_SCALE, (width) => [0.5, 0.5, width / HERO_SIZE]);
-  let info = null;
 
   const items = (id, texts) => byId(id).replaceChildren(...texts.map((text) => {
     const item = document.createElement('li');
@@ -36,15 +35,15 @@ export function createRebirth(confirm) {
 
   return {
     ask(save) {
-      info = rebirthInfo(save);
+      const info = rebirthInfo(save);
       items('rebirth-lose', ['かけら', '強化の段', 'ステージ']);
       items('rebirth-keep', ['回数とボーナス', '開いた技', '自動と記録']);
       items('rebirth-get', gainTexts(info.gains));
       items('rebirth-open', info.opens.length ? info.opens : ['次の転生に向けた強さ']);
       dialog.hidden = false;
     },
-    // 新しく開いたものと倍率を見せる。calm のときは全画面の光を出さない
-    celebrate(save, calm) {
+    // info は、転生する前の rebirthInfo。新しく開いたものと倍率を見せる。calm のときは全画面の光を出さない
+    celebrate(save, info, calm) {
       byId('rebirth-flash-count').textContent = `転生 ${save.rebirths} 回`;
       items('rebirth-flash-looks', info.looks);
       items('rebirth-flash-gains', gainTexts(info.gains));

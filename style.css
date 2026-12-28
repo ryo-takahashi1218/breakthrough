@@ -310,7 +310,10 @@ button {
 .upgrade-name { overflow-wrap: anywhere; }
 .list-note { grid-column: 1 / -1; padding: 8px; font-size: 13px; text-align: center; color: #9aa2c8; }
 #autos { display: flex; flex: none; justify-content: center; gap: 10px; white-space: nowrap; font-size: 12px; font-weight: 800; }
-#autos label { display: flex; align-items: center; gap: 6px; min-height: 32px; }
+#autos { align-items: center; }
+#autos > span { color: #9fe8ff; }
+#autos label { display: flex; align-items: center; gap: 5px; min-height: 32px; }
+@media (max-width: 350px) { #autos { gap: 6px; } #autos label { gap: 2px; } }
 #auto-count { flex: none; font-size: 12px; font-weight: 900; color: #7dffb0; }
 #speed-button { position: absolute; right: max(10px, env(safe-area-inset-right)); bottom: max(10px, env(safe-area-inset-bottom)); z-index: 2; width: auto; min-width: 76px; min-height: var(--tap-size); padding: 0 12px; font-size: 14px; background: rgb(10 10 24 / 70%); }
 #speed-button.fast { border-color: #ffd76a; color: #ffd76a; }

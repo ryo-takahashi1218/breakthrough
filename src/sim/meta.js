@@ -290,7 +290,7 @@ export const canDash = (save, { won }) => save.rebirths > 0 && won && save.stage
 // 続けて passed ステージ駆け抜けたあと、一度にまとめて越えてよいステージの数。一番先の手前の 1 つは、必ず見せる
 export const leapSize = (save, passed) => Math.max(0, Math.min(passed < 5 ? 0 : passed < 20 ? 2 : passed < 80 ? 5 : passed < 200 ? 10 : 20, save.best - 1 - save.stage));
 
-const FEATURES = { 1: ['星の城', '駆け抜け'], 2: ['自動でまとめ買い'], 3: ['自動でもう一度'], 4: ['2 倍速'], 8: ['3 倍速'] };
+const FEATURES = { 1: ['星の城', '駆け抜け'], 2: ['自動でまとめ買い'], 3: ['自動でもう一度'], 4: ['2 倍速'], 6: ['自動で転生'], 8: ['3 倍速'] };
 
 // 今転生したらどうなるか。gains は転生したあとの倍率
 export function rebirthInfo(save) {
