@@ -1,5 +1,5 @@
 import { stageAt } from '../sim/data.js';
-import { rebirthInfo } from '../sim/meta.js';
+import { STAGE_LIMIT, rebirthInfo } from '../sim/meta.js';
 import { UPGRADES } from '../sim/upgrades.js';
 import { formatNumber } from './format.js';
 import { bossNameOf } from './palette.js';
@@ -51,6 +51,9 @@ function setCount(element, value, purse = 0) {
 }
 
 // 単語の途中で折り返さないように、文ごとのまとまりにする
+// 転生した直後のように、選ぶ画面で何も買えないとき
+const READY_GUIDE = '「挑戦する」で出発！';
+
 function setGuide(text) {
   byId('result-guide').replaceChildren(...text.match(/[^。！]+[。！]?/g).map((sentence) => {
     const span = document.createElement('span');
@@ -90,7 +93,9 @@ function showRebirth(save) {
   const times = formatNumber(POWER_PER_REBIRTH ** save.rebirths);
   const parts = [];
   if (save.rebirths) parts.push(`転生 ${save.rebirths} 回・攻撃とかけら ${times} 倍`);
-  if (!info.ready) parts.push(save.rebirths ? `ステージ ${info.needStage} を越えると次の転生` : `ステージ ${info.needStage} を越えると転生できる`);
+  // 次の転生に要るステージが無い所まで来たら、届かない目標は出さない
+  if (info.needStage >= STAGE_LIMIT) parts.push(`ここが最後の転生。ステージ ${STAGE_LIMIT} を目指そう`);
+  else if (!info.ready) parts.push(save.rebirths ? `ステージ ${info.needStage} を越えると次の転生` : `ステージ ${info.needStage} を越えると転生できる`);
   byId('rebirth-status').replaceChildren(...parts.map((text) => {
     const span = document.createElement('span');
     span.textContent = text;
@@ -198,7 +203,7 @@ export function fillResult(result, save, stage, refunded, calm) {
     byId('result-gain').hidden = true;
     byId('result-skills').hidden = true;
     byId('result-title').textContent = save.cleared && !save.rebirths ? 'ステージを選ぼう' : '強化を選ぼう';
-    setGuide(refunded ? '強化が新しくなりました。使ったかけらは返してあります' : '光っている強化をタップ');
+    setGuide(refunded ? '強化が新しくなりました。使ったかけらは返してあります' : canBuyAny(save) ? '光っている強化をタップ' : READY_GUIDE);
   } else {
     showOutcome(result);
     setCount(byId('result-earned'), result.shards, save.purse);
