@@ -377,6 +377,9 @@ button {
 #rebirth-lists section { padding: 6px 4px; border: 1px solid #2c3150; border-radius: 10px; background: #14172c; }
 #rebirth-dialog h3 { font-size: 13px; color: var(--line); }
 #rebirth-dialog ul, #rebirth-flash ul { list-style: none; font-size: 13px; line-height: 1.5; }
+#rebirth-lists .wide { grid-column: 1 / -1; }
+#rebirth-dialog #rebirth-get { display: grid; grid-template-columns: repeat(2, auto); justify-content: space-evenly; font-size: 16px; font-weight: 900; color: #ffd76a; }
+#rebirth-dialog #rebirth-open { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin-top: 4px; }
 #rebirth-dialog button { flex: none; }
 #rebirth-confirm { margin-top: 8px; border-color: #ff7ae0; background: #3a1c48; }
 #rebirth-flash { background: radial-gradient(circle at 50% 45%, #6a3a9a 0, #1a0c34 45%, #06060f 100%); animation: rebirth-in 0.8s ease-out; }
@@ -389,15 +392,15 @@ button {
 #rebirth-flash #rebirth-flash-looks { font-size: 22px; color: #ffa8ec; }
 #rebirth-flash #rebirth-flash-gains { font-size: 15px; }
 #rebirth-flash #rebirth-flash-opens { gap: 6px; margin-top: 6px; font-size: 13px; }
-#rebirth-flash-opens li { padding: 0 9px; border: 1px solid var(--line); border-radius: 10px; background: rgb(20 23 44 / 80%); line-height: 1.7; }
+#rebirth-flash-opens li, #rebirth-open li { padding: 0 9px; border: 1px solid var(--line); border-radius: 10px; background: rgb(20 23 44 / 80%); line-height: 1.7; }
 #rebirth-flash-next { margin-top: 10px; font-size: 13px; font-weight: 800; color: #cfd6f2; }
 @media (orientation: landscape) and (max-height: 500px) {
   #rebirth-dialog > div { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; width: min(720px, 100%); }
   #rebirth-dialog h2, #rebirth-lists { grid-column: 1 / -1; }
   #rebirth-dialog h2 { font-size: 20px; }
-  #rebirth-lists { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.7fr); }
-  #rebirth-open { columns: 2; }
-  #rebirth-open li:only-child { column-span: all; }
+  #rebirth-lists { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1.8fr) repeat(2, minmax(0, 0.85fr)); }
+  #rebirth-lists .wide { grid-column: auto; }
+  #rebirth-dialog #rebirth-get { grid-template-columns: auto; font-size: 14px; }
   #rebirth-confirm { margin-top: 0; }
   #rebirth-flash { flex-direction: row; gap: 28px; }
   #rebirth-flash-hero { width: 62vh; height: 62vh; }

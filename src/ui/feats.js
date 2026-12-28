@@ -19,7 +19,15 @@ const byId = (id) => document.getElementById(id);
 const make = (tag, className, text = '') => Object.assign(document.createElement(tag), { className, textContent: text });
 const textOf = ({ kind, need }) => TEXTS[kind](need);
 
-export const featToast = (fresh) => (fresh.length === 1 ? `記録達成！ ${textOf(fresh[0])}` : `記録を ${fresh.length} 個達成！`);
+// 目標の言い方（倒す・着く・する・越える）を、達成した言い方にする
+const ENDINGS = [[/する$/, 'した'], [/す$/, 'した'], [/く$/, 'いた'], [/る$/, 'た']];
+export function doneText(feat) {
+  const text = textOf(feat);
+  const [ending, done] = ENDINGS.find(([pattern]) => pattern.test(text));
+  return text.replace(ending, done);
+}
+
+export const featToast = (fresh) => (fresh.length === 1 ? `記録達成！ ${doneText(fresh[0])}` : `記録を ${fresh.length} 個達成！`);
 
 // 桁で伸びる数は、桁の割合で棒を伸ばす
 function ratio(now, need) {
