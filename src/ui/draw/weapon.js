@@ -6,7 +6,7 @@ import { placeAt, stamp } from './base.js';
 import { heroScale, scaleOf, shownWeapon } from './camera.js';
 import { wearOf } from './outfit.js';
 import { burstOf } from './sweep.js';
-import { drawBeams, drawDisc, speedTier } from './whirl.js';
+import { RAINBOW, drawBeams, drawDisc, speedTier } from './whirl.js';
 import { drawRage, rageBallScale } from './skills2.js';
 
 // 鎖を握る手の位置（主人公の中心から）
@@ -262,6 +262,8 @@ export function weaponLook(levels, rebirths = 0) {
     power,
     cloth: form ? form.glow : power >= CLOTH_GOLD_POWER ? GOLD : BLADE_CYAN,
     glow: heat.glow,
+    // null は虹色
+    swirl: form?.swirl ? [...form.swirl, ...(rank ? [rank.swirl] : [])] : null,
     wear: wearOf(outfits),
     spikes: square(rank ? RANK_HALF : BALL_HALF, (ctx) => {
       if (rank) paintBlades(ctx, rank, BALL_UNIT);
@@ -396,9 +398,10 @@ export function drawWhirl(ctx, base, fx, run, look, calm) {
   const s = scaleOf(run);
   const weapon = drawnWeapon(run, s);
   const tier = speedTier(weapon.spin);
-  const rainbow = tier === 3 && !calm;
-  if (weapon.offScreen) drawBeams(ctx, base, fx.clock, weapon.count * 2, 900 / s, look.glow, rainbow, calm);
-  if (tier >= 2) drawDisc(ctx, base, fx.clock, Math.min(weapon.reach + weapon.ballRadius, DISC_REACH / s), rainbow ? 'rainbow' : look.glow);
+  // 最高速では何色にも染める。転生したあとは鉄球の姿の色で、転生ごとに画面の色が変わる
+  const swirl = tier === 3 && !calm ? look.swirl ?? RAINBOW : [look.glow];
+  if (weapon.offScreen) drawBeams(ctx, base, fx.clock, weapon.count * 2, 900 / s, swirl, calm);
+  if (tier >= 2) drawDisc(ctx, base, fx.clock, Math.min(weapon.reach + weapon.ballRadius, DISC_REACH / s), swirl);
 }
 
 // 怒りは、見えている鉄球に重ねる

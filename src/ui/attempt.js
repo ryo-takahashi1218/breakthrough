@@ -15,7 +15,7 @@ const VICTORY_TICKS = Math.round(1.8 * TICKS_PER_SECOND);
 export function createAttempt({ stageIndex, levels, rebirths, seed, shardTarget, calm, look, sound = null }) {
   const run = createRun(stageIndex, levels, seed, rebirths);
   const effects = createEffects(seed, shardTarget, { calm, powerRatio: Math.min(1, levels.power / FULL_POWER) });
-  warmDiscs(look.glow);
+  warmDiscs(look);
   let endingTicks = 0;
   // かけらの飛び先は画面の位置なので、引いた世界の座標に直す
   function aimShards(target) {

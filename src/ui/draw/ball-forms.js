@@ -104,30 +104,31 @@ const EMBLEMS = {
   },
 };
 
-// 転生するたびに変わる鉄球の姿。data.js の BALL_NAMES の順。spikes はとげの数、tip はとげの先の長さ、half はとげの太さ
+// 転生するたびに変わる鉄球の姿。data.js の BALL_NAMES の順。spikes はとげの数、tip はとげの先の長さ、half はとげの太さ。
+// swirl は、回転が最高速のときの円盤と光の帯の色（無い「虹」は虹色）
 export const BALL_FORMS = [
-  { dark: '#1a1450', mid: '#6a5ae0', light: '#e0dcff', glow: '#8f7bff', emblem: 'star', ink: '#ffe27a', spikes: 5, tip: 1.42, half: 0.42 },
-  { dark: '#0c3a5c', mid: '#5cb8e8', light: '#f0fcff', glow: '#7fe4ff', emblem: 'frost', ink: '#ffffff', spikes: 12, tip: 1.42, half: 0.16 },
-  { dark: '#240606', mid: '#6e1c14', light: '#ff9a5a', glow: '#ff5a20', emblem: 'lava', ink: '#ffb02e', spikes: 7, tip: 1.32, half: 0.34 },
-  { dark: '#14142e', mid: '#3c3c7a', light: '#fff2a0', glow: '#ffe23c', emblem: 'bolt', ink: '#ffe23c', spikes: 10, tip: 1.42, half: 0.2 },
-  { dark: '#7a3a04', mid: '#f0a820', light: '#fff8d0', glow: '#ffc23c', emblem: 'crown', ink: '#fff4b0', spikes: 8, tip: 1.36, half: 0.3 },
-  { dark: '#0c2e10', mid: '#3a9a34', light: '#d4ff8a', glow: '#7dff4a', emblem: 'bubbles', ink: '#c8ff6a', spikes: 9, tip: 1.28, half: 0.28 },
-  { dark: '#2c3450', mid: '#a4b0d0', light: '#ffffff', glow: '#cfdcff', emblem: 'moon', ink: '#fff6c8', spikes: 6, tip: 1.3, half: 0.4 },
-  { dark: '#7a1c50', mid: '#f078b0', light: '#fff0f8', glow: '#ff8ac8', emblem: 'flower', ink: '#fff0f8', spikes: 10, tip: 1.24, half: 0.3 },
-  { dark: '#08040e', mid: '#2e1a48', light: '#b07aff', glow: '#a04aff', emblem: 'eye', ink: '#f4e8ff', spikes: 11, tip: 1.42, half: 0.24 },
-  { dark: '#3a2010', mid: '#a86c34', light: '#ffe0a0', glow: '#ffb060', emblem: 'gear', ink: '#ffd890', spikes: 12, tip: 1.24, half: 0.24 },
-  { dark: '#8a2404', mid: '#ff7a1c', light: '#fff4b0', glow: '#ff9a2c', emblem: 'sun', ink: '#fff0a0', spikes: 16, tip: 1.42, half: 0.18 },
+  { dark: '#1a1450', mid: '#6a5ae0', light: '#e0dcff', glow: '#8f7bff', emblem: 'star', swirl: ['#7a5aff', '#ffd23c', '#c04aff', '#4a8aff'], ink: '#ffe27a', spikes: 5, tip: 1.42, half: 0.42 },
+  { dark: '#0c3a5c', mid: '#5cb8e8', light: '#f0fcff', glow: '#7fe4ff', emblem: 'frost', swirl: ['#4fd8ff', '#e8fbff', '#2f7cff'], ink: '#ffffff', spikes: 12, tip: 1.42, half: 0.16 },
+  { dark: '#240606', mid: '#6e1c14', light: '#ff9a5a', glow: '#ff5a20', emblem: 'lava', swirl: ['#ff5a20', '#ffb02e', '#ff2a3a'], ink: '#ffb02e', spikes: 7, tip: 1.32, half: 0.34 },
+  { dark: '#14142e', mid: '#3c3c7a', light: '#fff2a0', glow: '#ffe23c', emblem: 'bolt', swirl: ['#ffe23c', '#4a5aff', '#fff27a', '#2fa8ff'], ink: '#ffe23c', spikes: 10, tip: 1.42, half: 0.2 },
+  { dark: '#7a3a04', mid: '#f0a820', light: '#fff8d0', glow: '#ffc23c', emblem: 'crown', swirl: ['#ffc23c', '#fff4b0', '#ff8a2a'], ink: '#fff4b0', spikes: 8, tip: 1.36, half: 0.3 },
+  { dark: '#0c2e10', mid: '#3a9a34', light: '#d4ff8a', glow: '#7dff4a', emblem: 'bubbles', swirl: ['#7dff4a', '#e0ff5a', '#1fd69a'], ink: '#c8ff6a', spikes: 9, tip: 1.28, half: 0.28 },
+  { dark: '#2c3450', mid: '#a4b0d0', light: '#ffffff', glow: '#cfdcff', emblem: 'moon', swirl: ['#b8c8ff', '#fff0a8', '#6f8cff'], ink: '#fff6c8', spikes: 6, tip: 1.3, half: 0.4 },
+  { dark: '#7a1c50', mid: '#f078b0', light: '#fff0f8', glow: '#ff8ac8', emblem: 'flower', swirl: ['#ff8ac8', '#fff0f8', '#ff5a8c'], ink: '#fff0f8', spikes: 10, tip: 1.24, half: 0.3 },
+  { dark: '#08040e', mid: '#2e1a48', light: '#b07aff', glow: '#a04aff', emblem: 'eye', swirl: ['#a04aff', '#ff3ad0', '#4a2aff'], ink: '#f4e8ff', spikes: 11, tip: 1.42, half: 0.24 },
+  { dark: '#3a2010', mid: '#a86c34', light: '#ffe0a0', glow: '#ffb060', emblem: 'gear', swirl: ['#ff9a3c', '#2fd6c8', '#ffc870', '#e06a2c'], ink: '#ffd890', spikes: 12, tip: 1.24, half: 0.24 },
+  { dark: '#8a2404', mid: '#ff7a1c', light: '#fff4b0', glow: '#ff9a2c', emblem: 'sun', swirl: ['#ff9a2c', '#fff0a0', '#ff4a2a'], ink: '#fff0a0', spikes: 16, tip: 1.42, half: 0.18 },
   { dark: '#241c40', mid: '#8a86b8', light: '#ffffff', glow: '#ff9aee', emblem: 'prism', ink: '#ffffff', spikes: 12, tip: 1.42, half: 0.26, rainbow: true },
 ];
 
 const GOLD = { dark: '#7a3a04', mid: '#f0a820', light: '#fff8d0' };
 const WHITE = { dark: '#7a4ab0', mid: '#e0d0ff', light: '#ffffff' };
 
-// 一巡するごとに足す飾り。もとのとげの後ろに、長い刃を blades 枚足す。metal は刃と鎖の色、gem は刃の付け根の宝石
+// 一巡するごとに足す飾り。もとのとげの後ろに、長い刃を blades 枚足す。metal は刃と鎖の色、gem は刃の付け根の宝石、swirl は円盤に足す色
 export const BALL_RANKS = [
   null,
-  { metal: GOLD, blades: 6, tip: 1.78, wide: 0.3, gem: null },
-  { metal: WHITE, blades: 10, tip: 1.86, wide: 0.27, gem: '#ff5ad8' },
+  { metal: GOLD, blades: 6, tip: 1.78, wide: 0.3, gem: null, swirl: '#ffd76a' },
+  { metal: WHITE, blades: 10, tip: 1.86, wide: 0.27, gem: '#ff5ad8', swirl: '#ff5ad8' },
 ];
 export const RANK_REACH = 1.86;
 
