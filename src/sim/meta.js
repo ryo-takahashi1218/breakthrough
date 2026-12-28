@@ -1,7 +1,7 @@
 import { collectFeats } from './feats.js';
 import {
   STAGES, UPGRADES, UNLOCKS, WEAPON, OLD_UPGRADES, OLD_COST_BASE, OLD_COST_GROWTH, TICKS_PER_SECOND,
-  V2_MAX, V3_MAX, DASH_TICKS, SHARDS_MAX, CATCH_UP, REBIRTH_BONUS, RESONANCE, REBIRTH_STAGE, REBIRTH_STEP,
+  V2_MAX, V3_MAX, DASH_TICKS, SHARDS_MAX, CATCH_UP, REBIRTH_BONUS, RESONANCE, REBIRTH_STAGE, REBIRTH_STEP, BALL_NAMES,
 } from './data.js';
 import { STATS, WHEN_STATE } from './stats.js';
 
@@ -258,7 +258,7 @@ export function rebirthInfo(save) {
     count,
     needStage: need,
     gains: bonusOf(next),
-    opens: [...(FEATURES[next] ?? []), ...UPGRADES.filter((u) => u.needs.rebirths === next).map((u) => u.name)],
+    opens: [...BALL_NAMES.slice(count, next), ...(FEATURES[next] ?? []), ...UPGRADES.filter((u) => u.needs.rebirths === next).map((u) => u.name)],
   };
 }
 

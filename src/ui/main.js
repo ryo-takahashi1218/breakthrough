@@ -129,7 +129,7 @@ function startAttempt() {
   const { save } = game;
   rememberUpgrades(save);
   const seed = fixedSeed ?? Math.floor(Math.random() * MAX_SEED);
-  look = weaponLook(save.levels);
+  look = weaponLook(save.levels, save.rebirths);
   attempt = createAttempt({ stageIndex: stageToPlay(), levels: save.levels, rebirths: save.rebirths, seed, shardTarget, calm: settings.isCalm(), look, sound });
   shardsBefore = save.shards;
   settled = false;

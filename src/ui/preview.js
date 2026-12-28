@@ -51,13 +51,13 @@ export function createPreview(canvas, scale) {
       run.walking = true;
       run.weapon = fitted(run.weapon);
       effects = createEffects(SEED, { x: 0, y: 0 });
-      look = weaponLook(levels);
+      look = weaponLook(levels, rebirths);
       fit();
       draw(calm);
     },
     upgrade(levels, calm) {
       run.weapon = fitted(weaponStats(levels, rebirths));
-      look = weaponLook(levels);
+      look = weaponLook(levels, rebirths);
       celebrate(effects, run.hero.x, run.hero.y);
       draw(calm);
     },

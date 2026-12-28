@@ -28,7 +28,7 @@ export function createRehearsal() {
     canvas.height = Math.ceil(FIELD.h * SCALE);
     const view = { canvas, ctx: canvas.getContext('2d', { alpha: false }), scale: SCALE, k: SCALE, originX: 0, originY: 0, pixelRatio: 1 };
     const levels = Object.fromEntries(UPGRADES.map(({ id, max }) => [id, Math.min(max, LEVEL)]));
-    look = weaponLook(levels);
+    look = weaponLook(levels, 1);
     attempt = createAttempt({ stageIndex: STAGE, levels, rebirths: 1, seed: 1, shardTarget: { x: 0, y: 0 }, calm: false, look });
     scene = createScene(view);
     scene.prepare(attempt.run);

@@ -1,6 +1,7 @@
 import { WEAPON } from '../../sim/data.js';
 import { BLADE_CYAN, BLADE_LIGHT, GOLD, INK } from '../palette.js';
 import { sprites } from '../sprites.js';
+import { BALL_FORMS, paintEmblem } from './ball-forms.js';
 import { placeAt, stamp } from './base.js';
 import { heroScale, scaleOf, shownWeapon } from './camera.js';
 import { burstOf } from './sweep.js';
@@ -19,6 +20,10 @@ const MIN_RAGE_R = 9;
 // 長い鎖でも円盤の縁が画面に見える半径（画面の論理 px）
 const DISC_REACH = 172;
 const CLOTH_GOLD_POWER = 0.5;
+// 円盤の速さでも、鎖と鉄球は目で追える速さで回して見せる。数と大きさは画面の論理 px で決める
+const ORBIT_TURN = 0.055;
+const ORBIT_BALLS = 4;
+const ORBIT_SIZE = [17, 25];
 
 // 鉄の色：冷たい鉄 → 赤熱 → 金
 const HEATS = [
@@ -82,14 +87,14 @@ function circle(ctx, x, y, r) {
   ctx.arc(x, y, r, 0, TURN);
 }
 
-function paintSpikes(ctx, { dark, mid, light }) {
+function paintSpikes(ctx, { dark, mid, light, spikes = SPIKES, tip: far = SPIKE_REACH, half: wide = 0.27, rainbow = false }) {
   ctx.lineJoin = 'round';
-  for (let i = 0; i < SPIKES; i += 1) {
+  for (let i = 0; i < spikes; i += 1) {
     ctx.save();
-    ctx.rotate((i / SPIKES) * TURN);
-    const tip = BALL_UNIT * SPIKE_REACH;
+    ctx.rotate((i / spikes) * TURN);
+    const tip = BALL_UNIT * far;
     const foot = BALL_UNIT * 0.82;
-    const half = BALL_UNIT * 0.27;
+    const half = BALL_UNIT * wide;
     ctx.beginPath();
     ctx.moveTo(foot, -half);
     ctx.lineTo(tip, 0);
@@ -98,7 +103,7 @@ function paintSpikes(ctx, { dark, mid, light }) {
     ctx.strokeStyle = INK;
     ctx.lineWidth = 9;
     ctx.stroke();
-    ctx.fillStyle = mid;
+    ctx.fillStyle = rainbow ? `hsl(${Math.round((i / spikes) * 360)} 90% 62%)` : mid;
     ctx.fill();
     ctx.fillStyle = light;
     ctx.beginPath();
@@ -118,7 +123,8 @@ function paintSpikes(ctx, { dark, mid, light }) {
 }
 
 // 光は左上から。回さずに貼るので、球の陰影は固定できる
-function paintBody(ctx, { dark, mid, light, glow }, power) {
+function paintBody(ctx, heat, power) {
+  const { dark, mid, light, glow } = heat;
   const r = BALL_UNIT * BALL_BODY;
   circle(ctx, 0, 0, r + 4);
   ctx.fillStyle = INK;
@@ -140,7 +146,22 @@ function paintBody(ctx, { dark, mid, light, glow }, power) {
   ctx.beginPath();
   ctx.arc(-r * 0.09, -r * 0.11, r * 1.04, 0.05, 2.1);
   ctx.stroke();
-  // 鉄を締めた帯とびょう
+  if (heat.emblem) {
+    ctx.globalAlpha = 1;
+    paintEmblem(ctx, heat, r);
+  } else paintIron(ctx, heat, r, power);
+  ctx.restore();
+  ctx.globalAlpha = 0.9;
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath();
+  ctx.ellipse(-r * 0.4, -r * 0.44, r * 0.19, r * 0.11, -0.75, 0, TURN);
+  ctx.fill();
+  circle(ctx, -r * 0.16, -r * 0.6, r * 0.045);
+  ctx.fill();
+}
+
+// 鉄を締めた帯とびょう。熱くなると割れ目が光る
+function paintIron(ctx, { mid, light }, r, power) {
   ctx.globalAlpha = 0.6;
   ctx.strokeStyle = INK;
   ctx.lineWidth = r * 0.14;
@@ -169,14 +190,6 @@ function paintBody(ctx, { dark, mid, light, glow }, power) {
     }
     ctx.stroke();
   }
-  ctx.restore();
-  ctx.globalAlpha = 0.9;
-  ctx.fillStyle = '#ffffff';
-  ctx.beginPath();
-  ctx.ellipse(-r * 0.4, -r * 0.44, r * 0.19, r * 0.11, -0.75, 0, TURN);
-  ctx.fill();
-  circle(ctx, -r * 0.16, -r * 0.6, r * 0.045);
-  ctx.fill();
 }
 
 function paintHalo(ctx, { glow }) {
@@ -231,16 +244,18 @@ function paintBar(ctx, { mid, light }) {
 
 const looks = new Map();
 
-export function weaponLook(levels) {
-  const key = Math.min(levels.power, FULL_POWER);
+// 転生前は威力の段で熱くなり、転生したあとは回数で姿が変わる
+export function weaponLook(levels, rebirths = 0) {
+  const form = BALL_FORMS[Math.min(rebirths, BALL_FORMS.length) - 1];
+  const key = form ? `form ${BALL_FORMS.indexOf(form)}` : Math.min(levels.power, FULL_POWER);
   let look = looks.get(key);
   if (look) return look;
-  const power = Math.min(1, levels.power / FULL_POWER);
-  const heat = heatAt(power);
+  const power = form ? 1 : Math.min(1, levels.power / FULL_POWER);
+  const heat = form ?? heatAt(power);
   const square = (half, draw) => paint(half * 2, half * 2, draw);
   look = {
     power,
-    cloth: power >= CLOTH_GOLD_POWER ? GOLD : BLADE_CYAN,
+    cloth: form ? form.glow : power >= CLOTH_GOLD_POWER ? GOLD : BLADE_CYAN,
     glow: heat.glow,
     spikes: square(BALL_HALF, (ctx) => paintSpikes(ctx, heat)),
     body: square(BALL_UNIT + 6, (ctx) => paintBody(ctx, heat, power)),
@@ -395,13 +410,32 @@ export function drawRageBalls(ctx, base, fx, run) {
   ctx.globalAlpha = 1;
 }
 
+// 円盤に見える速さでは、本当の角度で描くとちらつくので、円盤の縁に載せてゆっくり回す
+function drawOrbit(ctx, base, fx, run, weapon, look) {
+  const s = scaleOf(run);
+  const [least, most] = ORBIT_SIZE;
+  const ballRadius = Math.max(least / s, Math.min(most / s, weapon.ballRadius));
+  const edge = Math.min(weapon.reach + weapon.ballRadius, DISC_REACH / s);
+  const orbit = { ...weapon, ballRadius, reach: Math.max(weapon.grip + ballRadius, edge - ballRadius * 0.6), spin: 0.3 };
+  const count = Math.min(weapon.count, ORBIT_BALLS);
+  ctx.globalCompositeOperation = 'source-over';
+  ctx.globalAlpha = 1;
+  for (let k = 0; k < count; k += 1) {
+    const angle = fx.clock * ORBIT_TURN + (k * TURN) / count;
+    drawChain(ctx, base, run, orbit, look, angle);
+    drawBall(ctx, base, run, orbit, look, angle);
+  }
+}
+
 export function drawWeapon(ctx, base, fx, run, look) {
   if (fx.defeatAge >= 0) return;
   const { hero, angle } = run;
   const weapon = drawnWeapon(run, scaleOf(run));
   const { count, reach, ballRadius, visual, grip, spin } = weapon;
-  // 円盤に見える速さでは、鎖と鉄球を 1 本ずつ描かない
-  if (speedTier(spin) >= 2) return;
+  if (speedTier(spin) >= 2) {
+    drawOrbit(ctx, base, fx, run, weapon, look);
+    return;
+  }
   const fast = speedTier(spin) === 1;
   const spacing = TURN / count;
   // 一掃の 1 段目は、尾が伸びて明るくなる
