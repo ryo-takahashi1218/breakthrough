@@ -65,7 +65,7 @@ export const RESONANCE = {
 // これより大きい数は、足し引きで数でなくなることがある
 export const SHARDS_MAX = 1e300;
 
-// この時間以内に越えたら、前に越えたステージは止まらずに次へ進む（駆け抜け）
+// 前に越えたステージをこの時間以内に越えたら、すぐ越えたとみなす（CATCH_UP）
 export const DASH_TICKS = 10 * TICKS_PER_SECOND;
 
 // 転生 1 回ぶんの倍率。速さは足し算
@@ -74,7 +74,7 @@ export const REBIRTH_BONUS = { damage: 3, shards: 3, hp: 1.5, walk: 0.1, walkMax
 export const REBIRTH_STAGE = 8;
 export const REBIRTH_STEP = 5;
 // 転生したあとに必ず入るかけら。持っている強化の値段の合計に掛ける。
-// back は、越えたステージへ戻る途中で、負けたときと駆け抜けられなかったとき。すぐ越えたときも back にすると、雪だるま式に増える
+// back は、越えたステージへ戻る途中で、負けたときと DASH_TICKS より長くかかったとき。すぐ越えたときも back にすると、雪だるま式に増える
 export const CATCH_UP = { first: 3, after: 4, loss: 3, back: 300 };
 
 // ステージの式の係数
