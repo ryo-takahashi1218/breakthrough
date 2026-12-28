@@ -479,6 +479,13 @@ function enemyNear({ hero, stats, enemies }) {
   return false;
 }
 
+// 画面に出さずに挑戦する。ticks 以内に越えられなければ null
+export function quickWin(stageIndex, levels, seed, rebirths, ticks) {
+  const run = createRun(stageIndex, levels, seed, rebirths);
+  while (!run.ended && run.tick < ticks) step(run);
+  return run.won ? resultOf(run) : null;
+}
+
 export function resultOf(run) {
   return {
     stage: run.stageIndex, won: run.won, shards: run.shards, purse: run.stage.purse, killed: run.killed, total: run.total, ticks: run.tick,

@@ -1,6 +1,6 @@
 import { HERO, TICKS_PER_SECOND } from '../sim/data.js';
-import { FIRST_SKILL, applyResult, buyCheapest, canDash, buyMax, buyUpgrade, newSave, rebirth, rebirthInfo } from '../sim/meta.js';
-import { resultOf } from '../sim/run.js';
+import { FIRST_SKILL, applyResult, leapSize, buyCheapest, canDash, buyMax, buyUpgrade, newSave, rebirth, rebirthInfo } from '../sim/meta.js';
+import { quickWin, resultOf } from '../sim/run.js';
 import { createAttempt } from './attempt.js';
 import { weaponLook } from './draw/weapon.js';
 import { createScene, drawFoe } from './draw/scene.js';
@@ -24,10 +24,11 @@ const MAX_SEED = 2 ** 32;
 const GUIDE_TICKS = 4 * TICKS_PER_SECOND;
 const PREVIEW_SCALE = 0.48;
 const AUTO_RETRY_TICKS = 3 * TICKS_PER_SECOND;
-// 開くのに要る転生の回数
 // 挑戦の速さと、開く転生の回数
 const SPEEDS = { 2: 4, 3: 8 };
 const AUTO = { dash: 1, buy: 2, retry: 3 };
+// これより速く越えたら、一瞬で越えたとみなす
+const LEAP_TICKS = TICKS_PER_SECOND;
 const NO_DASH = { count: 0, shards: 0, purse: 0 };
 const params = new URLSearchParams(location.search);
 const fixedSeed = params.has('seed') ? Number(params.get('seed')) : null;
@@ -124,11 +125,13 @@ function passGuide(ticks) {
 
 const stageToPlay = () => chosen ?? game.save.stage;
 
+const newSeed = () => fixedSeed ?? Math.floor(Math.random() * MAX_SEED);
+
 function startAttempt() {
   rehearsal.finish();
   const { save } = game;
   rememberUpgrades(save);
-  const seed = fixedSeed ?? Math.floor(Math.random() * MAX_SEED);
+  const seed = newSeed();
   look = weaponLook(save.levels, save.rebirths);
   attempt = createAttempt({ stageIndex: stageToPlay(), levels: save.levels, rebirths: save.rebirths, seed, shardTarget, calm: settings.isCalm(), look, sound });
   shardsBefore = { shards: save.shards, purse: save.purse ?? 0 };
@@ -146,17 +149,22 @@ function startAttempt() {
   fitScreen();
 }
 
+// 結果を保存データに入れ、届いた単位と記録を、あとで知らせるために覚える
+function receive(result) {
+  const before = unitOf(game.save.shards, game.save.purse);
+  const had = game.save.feats.length;
+  earned = applyResult(game.save, result);
+  newUnit = reachedUnit(before) ?? newUnit;
+  newFeats = [...newFeats, ...game.save.feats.slice(had)];
+}
+
 // 演出の途中で閉じられてもかけらを失わないように、決着した tick で保存する
 function settleAttempt() {
   if (settled) return;
   settled = true;
   const { stage, cleared } = game.save;
   hadFirst = game.save.levels[FIRST_SKILL] > 0;
-  const before = unitOf(game.save.shards, game.save.purse);
-  const had = game.save.feats.length;
-  earned = applyResult(game.save, resultOf(attempt.run));
-  newUnit = reachedUnit(before) ?? newUnit;
-  newFeats = [...newFeats, ...game.save.feats.slice(had)];
+  receive(resultOf(attempt.run));
   opened = game.save.stage > stage;
   gift = !hadFirst && !opened && game.save.levels[FIRST_SKILL] > 0;
   firstClear = game.save.cleared && !cleared;
@@ -174,11 +182,30 @@ const dashing = () => autoOn('dash') && chosen === null && canDash(game.save, re
 // 駆け抜けて集めたかけらと、今回のかけら。桁を外す数は途中で増えることがある
 const dashShards = () => dash.shards * 10 ** (dash.purse - (game.save.purse ?? 0)) + earned;
 
-function dashOn() {
+function passStage() {
   dash = { count: dash.count + 1, shards: dashShards(), purse: game.save.purse ?? 0 };
   buyCheapest(game.save);
+}
+
+// 一瞬で越えるステージが続いている間は、何ステージかを画面に出さずにまとめて越える。もらえるかけらは同じ
+function leap() {
+  const { save } = game;
+  if (attempt.run.tick > LEAP_TICKS) return;
+  for (let left = leapSize(save, dash.count); left > 0; left -= 1) {
+    const result = quickWin(save.stage, save.levels, newSeed(), save.rebirths, LEAP_TICKS);
+    if (!result) return;
+    receive(result);
+    passStage();
+  }
+}
+
+function dashOn() {
+  const from = attempt.run.stageIndex + 1;
+  passStage();
+  leap();
   storeSave(game.save);
-  toast(`${attempt.run.stage.name} 突破！`);
+  const to = game.save.stage;
+  toast(`ステージ ${from < to ? `${from}〜${to}` : from} 突破！`);
   startAttempt();
 }
 
@@ -207,7 +234,7 @@ function finishAttempt() {
       toast(boughtText(bought));
     }
   }
-  if (dash.count) toast(`${dash.count} ステージ突破！`);
+  if (dash.count) toast(`${dash.count + (result.won ? 1 : 0)} ステージ突破！`);
   else if (newFeats.length) {
     toast(featToast(FEATS.filter(({ id }) => newFeats.includes(id))));
     newFeats = [];
