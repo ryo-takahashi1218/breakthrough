@@ -26,6 +26,7 @@
       <div id="settings-controls">
         <label><input type="checkbox" id="sound-input">音を出す</label>
         <label><input type="checkbox" id="calm-input">揺れを弱める</label>
+        <button type="button" id="backup-button">引き継ぎ</button>
         <button type="button" id="erase-button" hidden>進行を消す</button>
       </div>
     </details>
@@ -129,6 +130,23 @@
       <p id="away-gain-row"><span class="gem"></span><span id="away-gain" data-testid="away-gain"></span></p>
       <p id="away-full"></p>
       <button type="button" id="away-close">受け取る</button>
+    </div>
+  </div>
+  <div id="backup-dialog" data-testid="backup-dialog" role="dialog" aria-label="引き継ぎ" hidden>
+    <div>
+      <h2>引き継ぎ</h2>
+      <section id="backup-own-section">
+        <h3>いまの進行を控える</h3>
+        <textarea id="backup-own" data-testid="backup-own" aria-label="引き継ぎコード" rows="2" readonly></textarea>
+        <button type="button" id="backup-copy">コードをコピー</button>
+      </section>
+      <section>
+        <h3>控えから戻す</h3>
+        <textarea id="backup-input" data-testid="backup-input" aria-label="戻すコード" rows="2" placeholder="ここにコードを貼る" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
+        <button type="button" id="backup-restore">この進行に戻す</button>
+      </section>
+      <p id="backup-note" data-testid="backup-note" role="status"></p>
+      <button type="button" id="backup-close">閉じる</button>
     </div>
   </div>
   <div id="feats-dialog" data-testid="feats-dialog" role="dialog" aria-label="記録" hidden>

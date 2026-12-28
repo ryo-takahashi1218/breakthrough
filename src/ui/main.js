@@ -9,6 +9,7 @@ import { formatNumber, unitOf, unitText } from './format.js';
 import { createHud } from './hud.js';
 import { startLoop } from './loop.js';
 import { createAway } from './away.js';
+import { createBackup } from './backup.js';
 import { createPreview } from './preview.js';
 import { createTitle } from './title.js';
 import { advanceSamples, bindResult, canBuyAny, fillResult, flashBought, isFirstShopping, rememberUpgrades, showStage, showUpgrades } from './result.js';
@@ -421,6 +422,7 @@ for (const id of ['start-button', 'retry-button']) byId(id).addEventListener('cl
 byId('choose-stage-button').addEventListener('click', () => showResult(null));
 byId('continue-button').addEventListener('click', continueGame);
 byId('erase-button').addEventListener('click', eraseProgress);
+createBackup(() => game.save);
 
 // iOS は viewport の指定を無視して拡大するため、ジェスチャーを打ち消す
 for (const type of ['gesturestart', 'dblclick']) {
