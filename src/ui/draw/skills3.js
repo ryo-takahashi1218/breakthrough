@@ -1,3 +1,4 @@
+import { WRAPS_FULL } from '../../sim/skills.js';
 import { GOLD, GOLD_DEEP, INK, withAlpha } from '../palette.js';
 import { placeAt } from './base.js';
 import { drawMonster } from './monsters.js';
@@ -63,7 +64,8 @@ const chainLink = cached(() => paint(32, 24, (ctx) => {
 }));
 
 export function drawWraps(ctx, { x, y, r, wraps, clock = 0 }) {
-  for (let i = 0; i < wraps; i += 1) {
+  const shown = Math.min(wraps, WRAPS_FULL);
+  for (let i = 0; i < shown; i += 1) {
     const wide = r * 2.5 * (1 - Math.abs(i - 1.5) * 0.08);
     put(ctx, chainBand(), x, y + r * (0.75 - i * 0.42) + Math.sin(clock * 0.3 + i) * 0.6, wide, wide * 0.43);
   }

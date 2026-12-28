@@ -7,7 +7,7 @@ const FREEZE_DELAY = 60;
 const FREEZE_INTERVAL = 240;
 // うずが敵を集める、主人公からの距離
 const VORTEX_INNER = 120;
-const WRAPS_FULL = 5;
+export const WRAPS_FULL = 5;
 const WHIP_TARGETS = 5;
 const WHIP_RANGE = 260;
 const WHIP_SHARE = 0.5;
@@ -79,7 +79,8 @@ export function wrap(run, enemy, passes) {
   const full = stats['bind.hits'] * WRAPS_FULL;
   enemy.bindHits += passes;
   const times = Math.floor(enemy.bindHits / full);
-  enemy.bindHits -= times * full;
+  // 引き算で余りを出すと、当たりが 1e16 回を超えたときの丸めの誤差が、とほうもない本数になる
+  enemy.bindHits %= full;
   enemy.wraps = Math.floor(enemy.bindHits / stats['bind.hits']);
   if (times === 0) return;
   const { x, y, r } = enemy;
