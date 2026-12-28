@@ -7,10 +7,12 @@ const BURST_INTERVAL_TICKS = TICKS_PER_SECOND;
 // canvas に対する割合。1 回に 2 か所ずつ順に弾けさせる
 const BURST_SPOTS = [[0.2, 0.2], [0.8, 0.55], [0.75, 0.15], [0.18, 0.6], [0.5, 0.3], [0.85, 0.85]];
 const BURSTS_AT_ONCE = 2;
-const SCALE = 0.54;
+// 見本の鉄球は、中心から 118 の所まで届く（preview.js の fitted）。飾りの刃の分を足して、枠の短いほうに合わせる
+const REACH = 145;
+const placeOf = (width, height) => [0.5, 0.5, Math.min(width, height) / 2 / REACH];
 
 export function createEnding(root) {
-  const preview = createPreview(root.querySelector('canvas'), SCALE);
+  const preview = createPreview(root.querySelector('canvas'), 1, placeOf);
   const heading = root.querySelector('h2');
   const rebirth = root.querySelector('#ending-rebirth');
   const summary = root.querySelector('#ending-summary');
