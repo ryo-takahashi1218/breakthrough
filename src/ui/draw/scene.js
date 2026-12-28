@@ -5,6 +5,7 @@ import { BURST_COLOR, drawAirSkills, drawFlying, drawGoldAuras, drawGroundSkills
 import { sprites } from '../sprites.js';
 import { paintBackground, paintHurtEdge } from './background.js';
 import { placeAt, stamp } from './base.js';
+import { CREST_WIDTH, crestOf, drawCrest } from './crest.js';
 import { drawHero, drawHeroHp, drawReach } from './hero.js';
 import { createBossCracks, createCracks, createMonsterSprites, drawMonster } from './monsters.js';
 import { drawBanner, drawBreakText, drawFinaleText, drawScreenLight, drawShockwaves } from './overlays.js';
@@ -54,8 +55,11 @@ export function drawFoe(canvas, { kind, stage, rest }) {
   canvas.height = Math.round(height * ratio);
   const ctx = canvas.getContext('2d');
   ctx.translate(canvas.width / 2, canvas.height / 2);
-  const scale = (kind === 'boss' ? width / 86 : width / 62) * ratio;
+  const { round } = stageAt(stage);
+  const crested = kind === 'boss' && round > 0;
+  const scale = (crested ? width / (CREST_WIDTH * 0.86) : kind === 'boss' ? width / 86 : width / 62) * ratio;
   ctx.scale(scale, scale);
+  if (crested) drawCrest(ctx, round, 1, 0);
   drawMonster(ctx, artOf(stageAt(stage)), kind, { crack: kind === 'boss' ? bossCrack(rest) : null });
   const crack = kind === 'wall' && wallCrack(rest);
   if (crack) drawMonster(ctx, { wall: crack }, 'wall');
@@ -119,6 +123,7 @@ function drawMonsters(ctx, base, fx, run, order, bosses) {
     }
     const scale = wall ? WALL_SCALE : (bosses ? bossScale(run, boost) : boost) * (enemy.stack > 1 ? 1 + Math.min(0.6, Math.log10(enemy.stack) * 0.3) : 1);
     placeAt(ctx, base, enemy.x, enemy.y + (wall ? WALL_DROP : bosses ? -bossLift(enemy, scale) : 0));
+    if (kind === 'boss') drawCrest(ctx, run.stage.round, scale, fx.clock);
     drawMonster(ctx, art, kind, {
       scale,
       hit,
@@ -177,6 +182,7 @@ export function createScene(view) {
       prepareSkills3();
       prepareSkills2(run.stage.monsterIndex);
       spawnOf(artOf(run.stage));
+      crestOf(run.stage.round);
     },
     // calm のときは、揺れと全画面の光を出さない
     draw(fx, run, look, calm) {
