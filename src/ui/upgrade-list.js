@@ -98,9 +98,13 @@ export function createUpgradeList({ list, tabs, buy }) {
     return card;
   }
 
-  const idsOfTab = () => (tab === TABS[0]
-    ? buyableOf(save).map(({ upgrade }) => upgrade.id)
-    : visibleUpgrades(save).filter((upgrade) => tabOf(upgrade) === tab).map(({ id }) => id));
+  // 種類の多い組では、最大まで上げたものを後ろへ回す
+  function idsOfTab() {
+    if (tab === TABS[0]) return buyableOf(save).map(({ upgrade }) => upgrade.id);
+    const ids = visibleUpgrades(save).filter((upgrade) => tabOf(upgrade) === tab).map(({ id }) => id);
+    const isMaxed = (id) => upgradeCost(save, id) === null;
+    return [...ids.filter((id) => !isMaxed(id)), ...ids.filter(isMaxed)];
+  }
 
   function lockedCards() {
     return nextUpgrades(save, LOCKED_SHOWN).map((upgrade) => {

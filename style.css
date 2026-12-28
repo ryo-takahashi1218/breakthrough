@@ -216,7 +216,7 @@ button {
 .stage-move { min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--line); font-size: 26px; }
 .stage-move:disabled { color: #353b5e; }
 .stage-pick { display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; height: 44px; border: 0; background: none; line-height: 1; }
-.stage-pick span { display: grid; flex: none; place-items: center; width: 30px; height: 30px; border: 2px solid #4f8999; border-radius: 50%; background: var(--panel); font-size: 14px; }
+.stage-pick span { display: grid; flex: none; place-items: center; min-width: 30px; height: 30px; padding: 0 4px; border: 2px solid #4f8999; border-radius: 15px; background: var(--panel); font-size: 14px; }
 .stage-pick small { margin-top: 2px; font-size: 10px; font-weight: 900; color: #ffd76a; }
 .stage-pick.latest span { border-color: #ffd76a; }
 .stage-pick[aria-pressed="true"] span { border-color: #ffffff; background: #2b5d80; box-shadow: 0 0 10px var(--line); }
