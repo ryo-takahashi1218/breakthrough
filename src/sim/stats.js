@@ -14,7 +14,7 @@ export const STATS = {
   'big.damage': { init: 1 },                  // かべとボスへの倍率
   // まもり
   'hp': { init: 100 },                        // 体力の最大（when は効かない）
-  'heal.kill': { init: 0 },                   // 1 体倒すと戻る体力
+  'heal.kill': { init: 0, max: 1e250 },                   // 1 体倒すと戻る体力
   'heal.hit': { init: 0.5 },                  // かべ・ボスに当てたときに戻る量（heal.kill の何倍か）
   'heal.hitCap': { init: 0.6, max: 2 },       // 1 回の挑戦で heal.hit が戻せる量（最大の体力の何倍か）
   'heal.cap': { init: 0.1, max: 0.5 },        // 1 秒に回復できる量（最大の体力の何倍か）

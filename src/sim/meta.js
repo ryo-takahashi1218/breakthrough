@@ -69,7 +69,7 @@ const MAX_LEVELS = { 1: OLD_UPGRADES, 2: V2_MAX, 3: V3_MAX, 4: Object.fromEntrie
 // 値段や威力が Infinity にならない範囲
 const LEVEL_LIMIT = 10000;
 const PURSE_LIMIT = 10000;
-const STAGE_LIMIT = 300;
+export const STAGE_LIMIT = 500;
 const REBIRTH_LIMIT = 500;
 
 // version 3 からは、技を足しても読めるように、足りない id と知らない id を許す
@@ -317,10 +317,21 @@ export function rebirth(save) {
   return next;
 }
 
-// 外す shift 桁を、技の量と倍率に分ける。片方だけだと、数の上限か下限に当たる
+// 外す shift 桁を、技の量と倍率に分ける。片方だけだと、数の上限か下限に当たる。
+// ステージ 300 を越えると、技ごとの威力や怒り・から割りの倍率も上限に近づくので、CUT_BEND を超えた分は、
+// それぞれの伸びに合わせて、技の量・技ごとの威力（TECHS）・倍率を掛け終わったあと（ratio）から外す。
+// 稲妻などは 1 発の強さに回数（回る速さで伸びる）を掛けるので、1 発の強さが下限の 1 に届くと、逆に強くなりすぎる
+const CUT_BEND = 835;
+const TECHS = [...Object.keys(RESONANCE.weights), 'burst.damage'];
 function cutsOf(shift) {
-  const power = Math.round(shift * 0.65);
-  return { power, damage: shift - power };
+  const near = Math.min(shift, CUT_BEND);
+  const far = shift - near;
+  const power = Math.round(near * 0.65);
+  const more = Math.round(far * 0.3);
+  const tech = Math.round(far * 0.28);
+  const cuts = { power: power + more, damage: near - power };
+  if (tech > 0) for (const name of TECHS) cuts[name] = tech;
+  return { cuts, tech, ratio: far - more - tech };
 }
 // 掛け始める前に外すのはここまで。これより小さい数は 0 になる。残りは掛け終わってから外す
 const EARLY_CUT = 300;
@@ -378,13 +389,16 @@ function statsOf(buckets, bonus, resonant, cuts) {
   stats.hp *= bonus.hp;
   stats['walk.speed'] *= bonus.walk;
   if (resonant) resonate(stats);
-  for (const name of Object.keys(cuts)) stats[name] *= 10 ** Math.min(0, EARLY_CUT - cuts[name]);
+  // 一度に掛けると、掛ける数のほうが 0 になる
+  for (const name of Object.keys(cuts)) {
+    for (let rest = cuts[name] - EARLY_CUT; rest > 0; rest -= EARLY_CUT) stats[name] *= 10 ** -Math.min(EARLY_CUT, rest);
+  }
   return stats;
 }
 
 // shift は、敵の HP から外した桁（stageAt）
 export function weaponStats(levels, rebirths = 0, shift = 0) {
-  const cuts = cutsOf(shift);
+  const { cuts, tech, ratio } = cutsOf(shift);
   const { base, cond } = collect(levels, cuts);
   const bonus = bonusOf(rebirths);
   const resonant = rebirths > 0;
@@ -398,6 +412,9 @@ export function weaponStats(levels, rebirths = 0, shift = 0) {
     stats,
     cond,
     variant: WHEN_STATE.some((when) => cond[when]) ? variant : null,
+    // 鉄球の一撃は技の威力を掛けないので、技の威力から外した桁をここで合わせる
+    ballCut: 10 ** -tech,
+    ratioCut: 10 ** -ratio,
     reach: stats.reach,
     count: stats['ball.count'],
     ballRadius: stats['ball.radius'],

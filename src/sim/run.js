@@ -193,7 +193,7 @@ function spawnMonster(run, x, y, size = 1) {
   const scale = depthScale(run);
   const hp = Math.max(1, Math.round(stage.hp * scale * size));
   const gold = stats['gold.chance'] > 0 && rng() < stats['gold.chance'];
-  const worth = Math.min(SHARDS_MAX, stage.shardsPerKill * stats.shards * scale * size * (gold ? stats['gold.value'] * bonus(run, 'gold', 'shards') : 1));
+  const worth = Math.min(SHARDS_MAX, stage.shardsPerKill * stats.shards * stage.shardCut * scale * size * (gold ? stats['gold.value'] * bonus(run, 'gold', 'shards') : 1));
   run.total += 1;
   const slot = run.monsterCount < MONSTER_CAP ? freeSlot(run) : null;
   if (slot) {
@@ -271,7 +271,7 @@ function appear(run) {
     enemy.r = boss ? BOSS_RADIUS : WALL_RADIUS;
     enemy.hp = enemy.maxHp = boss ? stage.bossHp : Math.round(stage.wallHp * item.weight);
     // かべは前のステージほど壊し切れるので、ボスと同じ割合にすると前のステージのほうが稼げる
-    enemy.worth = Math.min(SHARDS_MAX, stats.shards * bonus(run, item.kind, 'shards') * (boss
+    enemy.worth = Math.min(SHARDS_MAX, stats.shards * stage.shardCut * bonus(run, item.kind, 'shards') * (boss
       ? stage.bossShards * stats['shards.boss']
       : stage.shardsPerKill * WALL_SHARD_RATIO * item.weight * stats['shards.wall']
         * (1 + (stats['shards.boss'] - 1) * WEAPON.wallTreasureShare)));
@@ -573,7 +573,7 @@ function hit(run, enemy, dx, dy, rush, ball, passes) {
   const { stats, rng } = run;
   const chance = enemy.frozen > 0 ? Math.min(1, stats['crit.chance'] * stats['freeze.crit']) : stats['crit.chance'];
   const critical = stats['crit.damage'] * bonus(run, 'crit', 'damage');
-  const base = stats.power * WEAPON.ballDamage;
+  const base = stats.power * WEAPON.ballDamage * run.weapon.ballCut;
   let crit;
   let amount;
   if (passes === 1) {
@@ -635,8 +635,9 @@ export function damage(run, enemy, amount, dx, dy, extra, hits = 1) {
   if (run.lastStandTicks > 0) ratio *= stats['lastStand.damage'];
   if (enemy.frozen > 0) ratio *= stats['freeze.damage'];
   const before = enemy.hp;
-  // 技の倍率が重なると数の上限を超え、0 と掛けて数でなくなることがある
-  const raw = Math.max(1, Math.round(Math.min(AMOUNT_MAX, amount) * Math.min(AMOUNT_MAX, ratio)));
+  // 技の倍率が重なると数の上限を超え、0 と掛けて数でなくなることがある。
+  // 桁（ratioCut）は量と掛ける前に外す。あとで外すと、その前に上限を超える
+  const raw = Math.max(1, Math.round(Math.min(AMOUNT_MAX, amount) * (Math.min(AMOUNT_MAX, ratio) * run.weapon.ratioCut)));
   const dealt = Math.min(before, raw);
   const single = Math.max(1, Math.round(raw / hits));
   run.dealt[extra.by ?? 'ball'] += dealt;

@@ -4,7 +4,7 @@ const UNITS = [
 ];
 
 // 無量大数の次は、頭に漢字を付けてもう一巡する（超、超万、超億…超無量大数、絶、絶万…）
-const RANKS = ['', '超', '絶', '神', '覇', '天', '龍', '星', '宙', '冥', '滅', '創', '幻', '夢', '光', '無'];
+const RANKS = ['', '超', '絶', '神', '覇', '天', '龍', '星', '宙', '冥', '滅', '創', '幻', '夢', '光', '無', '闇', '炎', '雷', '嵐', '海', '空', '虹', '刻', '永'];
 const LAST_UNIT = UNITS.length * RANKS.length;
 const nameOf = (unit) => `${RANKS[Math.floor(unit / UNITS.length)]}${UNITS[unit % UNITS.length]}`;
 

@@ -158,11 +158,14 @@ function hpOf(index) {
 // 遠いステージで、もらえるかけらから外す桁（purse）。save.purse は、持っているかけらから外してある桁。
 // 強化の倍率も同じくらいの桁で伸びるので、式の桁の 2 倍を外す
 const SHARD_DIGITS = 60;
+// ステージ 300 から先は、強化の倍率からも外す（shardCut）。1 体ぶんの式からこれ以上外すと、小さすぎて 0 になる
+const SHARD_CUT = { from: 299, step: 0.4 };
 
 export function stageAt(index) {
   const c = STAGE_CURVE;
   const shardDigits = Math.log10(c.shards) + index * Math.log10(c.shardsGrowth);
   const purse = Math.max(0, Math.floor((shardDigits - SHARD_DIGITS) * 2));
+  const spare = Math.floor(Math.max(0, index - SHARD_CUT.from) * SHARD_CUT.step);
   const { hp, shift } = hpOf(index);
   const shardsPerKill = purse > 0 ? 10 ** (shardDigits - purse) : Math.round(c.shards * c.shardsGrowth ** index);
   const bite = c.bite * c.biteGrowth ** index;
@@ -182,7 +185,8 @@ export function stageAt(index) {
     bite,
     hurry: index < REBIRTH_STAGE ? 1 : c.lateHurry,
     shardsPerKill,
-    purse,
+    purse: purse + spare,
+    shardCut: 10 ** -spare,
     wallHp: hp * c.wallHp,
     bossHp: hp * c.bossHp * (castle ? c.castleHp : 1),
     bossBite: bite * c.bossBite,

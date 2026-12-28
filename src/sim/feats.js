@@ -4,11 +4,11 @@ const owned = (save) => Object.values(save.levels).filter((level) => level > 0);
 
 // 組ごとの、いまの値と、達成に要る値。値は減ることがあるので、達成したものは save.feats に残す
 const KINDS = {
-  stage: { now: (save) => Math.max(save.best, save.stage) + 1, needs: [3, 5, 8, 9, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 75, 80, 90, 100, 110, 120, 130, 145, 160, 175, 200, 225, 250, 275, 300] },
+  stage: { now: (save) => Math.max(save.best, save.stage) + 1, needs: [3, 5, 8, 9, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 75, 80, 90, 100, 110, 120, 130, 145, 160, 175, 200, 225, 250, 275, 300, 325, 350, 375, 400, 450, 500] },
   kills: { now: (save) => save.kills, needs: [100, 1e3, 1e4, 3e4, 1e5, 2e5, 5e5, 1e6, 2e6, 1e7] },
-  rebirths: { now: (save) => save.rebirths, needs: [1, 3, 5, 7, 10, 13, 15, 20, 25, 27, 30, 36, 40, 50, 58] },
+  rebirths: { now: (save) => save.rebirths, needs: [1, 3, 5, 7, 10, 13, 15, 20, 25, 27, 30, 36, 40, 50, 58, 65, 75, 90] },
   kinds: { now: (save) => owned(save).length, needs: [10, 50, 100, 150, 200] },
-  level: { now: (save) => Math.max(0, ...owned(save)), needs: [25, 50, 100, 200, 300, 400, 500, 600, 700, 800, 1000, 1200, 1500] },
+  level: { now: (save) => Math.max(0, ...owned(save)), needs: [25, 50, 100, 200, 300, 400, 500, 600, 700, 800, 1000, 1200, 1500, 2000, 2500] },
   shards: { now: (save) => Math.min(SHARDS_MAX, save.shards * 10 ** (save.purse ?? 0)), needs: [1e8, 1e12, 1e16, 1e40, 1e68, 1e72, 1e100, 1e144, 1e180, 1e216, 1e252, 1e288] },
 };
 
