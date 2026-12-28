@@ -49,7 +49,6 @@ const scene = createScene(view);
 const guide = byId('guide');
 const previewCanvas = byId('preview');
 const preview = createPreview(previewCanvas, PREVIEW_SCALE);
-showNews(screens.title);
 const settings = createSettings(byId('settings'));
 const sound = createSound({ isOn: () => settings.flag('sound'), setOn: (on) => settings.setFlag('sound', on) });
 const title = createTitle(byId('title-screen'));
@@ -100,6 +99,7 @@ const game = {
   get effects() { return attempt?.effects ?? null; },
 };
 window.__game = game;
+showNews(screens.title, game.save.attempts > 0);
 
 function showScreen(name) {
   game.screen = name;

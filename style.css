@@ -74,6 +74,10 @@ button {
 #news-list h3 { display: flex; justify-content: space-between; font-size: 14px; color: #ffd76a; }
 #news-list time { font-size: 12px; color: var(--text); opacity: 0.7; }
 #news-list ul { padding-left: 1.2em; }
+#news.fresh summary::after, #news-list .fresh h3::before { content: "新"; padding: 0 5px; border-radius: 6px; background: #ff5f7a; color: #ffffff; font-size: 11px; font-weight: 900; line-height: 1.6; text-shadow: none; }
+#news.fresh summary::after { margin-left: 6px; }
+#news-list .fresh h3 { justify-content: flex-start; align-items: center; gap: 6px; }
+#news-list .fresh time { margin-left: auto; }
 #version { font-size: 12px; opacity: 0.7; font-variant-numeric: tabular-nums; }
 
 #run-screen { gap: 0; background: #060814; }
@@ -306,6 +310,8 @@ button {
 /* 挑戦の画面では、決着の大きな文字と重ならない下のほうに出す */
 /* 最後の 1〜2 文字だけが折り返さないように、文字の数に合わせて縮める */
 #bulk-toast.long { padding: 0 8px; font-size: max(19px, min(28px, calc((100vw - 36px) / var(--letters)))); }
+/* 強化の一覧の文字と重なっても読めるように、帯を敷く */
+#result-screen:not([hidden]) ~ #bulk-toast::before { content: ""; position: absolute; inset: -10px 0; z-index: -1; background: linear-gradient(90deg, rgb(10 11 22 / 0%), rgb(26 20 60 / 94%) 18% 82%, rgb(10 11 22 / 0%)); }
 #run-screen:not([hidden]) ~ #bulk-toast { top: 86%; font-size: 26px; }
 #rebirth-dialog, #rebirth-flash { position: fixed; inset: 0; z-index: 4; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; background: rgb(6 6 18 / 92%); text-align: center; }
 #rebirth-dialog > div { display: flex; flex-direction: column; gap: 4px; width: min(340px, 100%); max-height: 100%; overflow-y: auto; touch-action: pan-y; }
