@@ -358,14 +358,28 @@ function collect(levels, cuts) {
 
 const RESONANT = Object.entries(RESONANCE.weights);
 
+// 傾きは 0 から 1 の間なので、どの技の段を足しても、ほかの技は弱くならない
+function narrow(gap) {
+  const { gapFrom, gapMost } = RESONANCE;
+  const wide = Math.abs(gap) - gapFrom;
+  if (wide <= 0) return gap;
+  const room = gapMost - gapFrom;
+  return Math.sign(gap) * (gapFrom + room * (1 - Math.exp(-wide / room)));
+}
+
 function resonate(stats) {
   let sum = 0;
   for (const [name, weight] of RESONANT) sum += (stats[name] * weight * RESONANCE.voices[name]) ** RESONANCE.power;
   const chord = sum ** (1 / RESONANCE.power);
+  const bolt = stats['bolt.damage'] * RESONANCE.weights['bolt.damage'];
   for (const [name, weight] of RESONANT) {
     const own = stats[name] * weight;
     if (own === 0) continue;
-    const lift = (chord / own) ** RESONANCE.share;
+    let lift = (chord / own) ** RESONANCE.share;
+    if (bolt > 0) {
+      const gap = (1 - RESONANCE.share) * (Math.log10(own) - Math.log10(bolt));
+      lift *= 10 ** (narrow(gap) - gap);
+    }
     stats[name] *= lift;
     if (name === 'burst.shard') stats['burst.damage'] *= lift;
   }

@@ -49,6 +49,9 @@ export const FATIGUE_RATIO = 0.2;
 // 放っておくと 1〜2 種だけが何万倍も強くなって、残りが飾りになるため。重みは、同じ値のときに入るダメージの比。ボットで遊ばせて測った
 export const RESONANCE = {
   share: 0.93,
+  // 稲妻との差（10 の何乗か）は gapFrom から先を縮め、gapMost より広げない。転生を重ねると、残した 7% だけでも何兆倍もの差になるため
+  gapFrom: 0.8,
+  gapMost: 1.1,
   // 小さいほど、弱い技の段も和によく効く
   power: 0.15,
   weights: {
