@@ -14,6 +14,10 @@ const PIXEL_RATIO = 2;
 const BALL_SCALE = 0.23;
 const BALL_REACH = 29;
 const HERO_SCALE = 1;
+// 後ろに輪や大きな翼がある装いは、ますに収まるように縮める
+const heroScale = ({ wear }) => HERO_SCALE * (wear.orbit ? 0.68 : wear.twin ? 0.76 : wear.rays || wear.dragon ? 0.86 : 1);
+// 鉄球の姿は 12 種で一巡する。まだ先のものは、次に開くものがある段までを見せる
+const BALL_ROUND = 12;
 const LABEL_FONT = '700 10px sans-serif';
 const PLACE = { k: 1, x: 0, y: 0 };
 
@@ -69,16 +73,18 @@ export function createGallery(root) {
     show({ rebirths }) {
       ballCount.textContent = countOf(ballNeeds, rebirths);
       wearCount.textContent = countOf(outfitNeeds, rebirths);
-      fill(balls, ballNeeds, rebirths, (ctx, need) => {
+      const near = (Math.floor(rebirths / BALL_ROUND) + 1) * BALL_ROUND;
+      fill(balls, ballNeeds.slice(0, near), rebirths, (ctx, need) => {
         const look = weaponLook(levels, need);
         placeAt(ctx, PLACE, 0, 0, 0, Math.min(BALL_SCALE, (BALL_REACH * 2) / look.spikes.width));
         for (const image of [look.spikes, look.body]) ctx.drawImage(image, -image.width / 2, -image.height / 2);
       });
       fill(wears, outfitNeeds, rebirths, (ctx, need) => {
-        const base = { k: PLACE.k * HERO_SCALE, x: 0, y: 0 };
+        const look = weaponLook(levels, need);
+        const base = { k: PLACE.k * heroScale(look), x: 0, y: 0 };
         base.x = PLACE.x - run.hero.x * base.k;
         base.y = PLACE.y - run.hero.y * base.k;
-        drawHero(ctx, base, effects, run, weaponLook(levels, need));
+        drawHero(ctx, base, effects, run, look);
       });
     },
   };

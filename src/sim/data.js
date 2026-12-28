@@ -97,7 +97,7 @@ export const STAGE_CURVE = {
 
 // 転生 1 回目から順に変わる、鉄球の姿の名前。12 種を一巡するごとに「真」「極」が付く。最後まで来たらそのまま
 const BALL_KINDS = ['星', '氷', '溶岩', '雷', '金', '毒', '月', '花', '闇', '歯車', '太陽', '虹'];
-export const BALL_NAMES = ['', '真・', '極・'].flatMap((rank) => BALL_KINDS.map((kind) => `${rank}${kind}の鉄球`));
+export const BALL_NAMES = ['', '真・', '極・', '天・', '神・', '覇・', '創・', '無・'].flatMap((rank) => BALL_KINDS.map((kind) => `${rank}${kind}の鉄球`));
 
 // 前の 8 種は初めのステージから、FAR_MONSTERS は PLACES の場所ごとに 1 種ずつ出る
 const FAR_MONSTERS = ['わたドリ', 'きらムシ', 'ゆらクラゲ', 'ぜんまい', 'こおりペン', 'ぷるぷる', 'ちょうちん', 'ひかりだね'];
@@ -243,7 +243,7 @@ export const OLD_UPGRADES = { reach: 7, arc: 7, power: 12, speed: 7 };
 export const OLD_COST_BASE = 12;
 export const OLD_COST_GROWTH = 1.8;
 
-// 転生の回数で増えていく主人公の装い。鉄球の姿が出そろったあとにも続く
+// 転生の回数で増えていく主人公の装い。最後の転生の近くまで続く
 export const OUTFITS = [
   { rebirths: 1, name: '旅のマント' },
   { rebirths: 3, name: '角のかぶと' },
@@ -258,4 +258,9 @@ export const OUTFITS = [
   { rebirths: 47, name: '光のよろい' },
   { rebirths: 52, name: '竜のつばさ' },
   { rebirths: 57, name: '太陽の輪' },
+  { rebirths: 64, name: '漆黒のよろい' },
+  { rebirths: 72, name: '水晶の竜翼' },
+  { rebirths: 80, name: '二重の光輪' },
+  { rebirths: 88, name: '七つの星' },
+  { rebirths: 96, name: '覇王の竜翼' },
 ];

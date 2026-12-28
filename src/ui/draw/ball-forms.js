@@ -123,21 +123,31 @@ export const BALL_FORMS = [
 
 const GOLD = { dark: '#7a3a04', mid: '#f0a820', light: '#fff8d0' };
 const WHITE = { dark: '#7a4ab0', mid: '#e0d0ff', light: '#ffffff' };
+const SKY = { dark: '#0c4a7a', mid: '#3cc8ff', light: '#e0fbff' };
+const CRIMSON = { dark: '#5c0418', mid: '#e8203c', light: '#ffb0a0' };
+const ONYX = { dark: '#06060e', mid: '#2c2c44', light: '#8a8ab0' };
+const JADE = { dark: '#04382c', mid: '#14b884', light: '#c0ffe0' };
 
-// 一巡するごとに足す飾り。もとのとげの後ろに、長い刃を blades 枚足す。metal は刃と鎖の色、gem は刃の付け根の宝石、swirl は円盤に足す色
+// 一巡するごとに足す飾り。もとのとげの後ろに、長い刃を blades 枚足す。metal は刃と鎖の色、gem は刃の付け根の宝石、swirl は円盤に足す色。
+// inner は手前に重ねる短い刃、rainbow は刃を 1 枚ずつ違う色にする
 export const BALL_RANKS = [
   null,
   { metal: GOLD, blades: 6, tip: 1.78, wide: 0.3, gem: null, swirl: '#ffd76a' },
   { metal: WHITE, blades: 10, tip: 1.86, wide: 0.27, gem: '#ff5ad8', swirl: '#ff5ad8' },
+  { metal: SKY, blades: 8, tip: 1.86, wide: 0.38, gem: '#ffe27a', swirl: '#3cc8ff' },
+  { metal: CRIMSON, blades: 14, tip: 1.86, wide: 0.2, gem: '#ffd76a', swirl: '#e8203c' },
+  { metal: ONYX, blades: 6, tip: 1.86, wide: 0.46, gem: '#7dff4a', swirl: '#4a4a80' },
+  { metal: JADE, blades: 9, tip: 1.86, wide: 0.3, gem: '#ffffff', swirl: '#14b884', inner: { metal: GOLD, blades: 9, tip: 1.5, wide: 0.24, turn: 0.5 } },
+  { metal: WHITE, blades: 12, tip: 1.86, wide: 0.3, gem: '#ffffff', swirl: '#ffffff', rainbow: true, inner: { metal: ONYX, blades: 12, tip: 1.48, wide: 0.2, turn: 0.5 } },
 ];
 export const RANK_REACH = 1.86;
 
 // とげより先に描く。刃は回る向きへ反る
-export function paintBlades(ctx, { metal, blades, tip, wide }, r) {
+export function paintBlades(ctx, { metal, blades, tip, wide, rainbow = false, inner = null, turn = 0 }, r) {
   ctx.lineJoin = 'round';
   for (let i = 0; i < blades; i += 1) {
     ctx.save();
-    ctx.rotate(((i + 0.5) / blades) * TURN);
+    ctx.rotate(((i + 0.5 + turn) / blades) * TURN);
     const edge = (middle) => {
       ctx.beginPath();
       ctx.moveTo(r * 0.8, -r * wide);
@@ -149,13 +159,14 @@ export function paintBlades(ctx, { metal, blades, tip, wide }, r) {
     ctx.strokeStyle = INK;
     ctx.lineWidth = 9;
     ctx.stroke();
-    ctx.fillStyle = metal.mid;
+    ctx.fillStyle = rainbow ? `hsl(${Math.round((i / blades) * 360)} 95% 62%)` : metal.mid;
     ctx.fill();
     edge(0);
     ctx.fillStyle = metal.light;
     ctx.fill();
     ctx.restore();
   }
+  if (inner) paintBlades(ctx, inner, r);
 }
 
 // とげの上に描く、球の縁の金具

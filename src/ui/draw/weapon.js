@@ -245,6 +245,8 @@ function paintBar(ctx, { mid, light }) {
 }
 
 const looks = new Map();
+// 1 つで約 1MB あるので、「記録」の一覧で全部描いても溜め込まないようにする
+const LOOKS_CAP = 12;
 
 // 転生前は威力の段で熱くなり、転生したあとは回数で姿が変わる
 export function weaponLook(levels, rebirths = 0) {
@@ -275,6 +277,7 @@ export function weaponLook(levels, rebirths = 0) {
     ring: paint(LINK_W, LINK_H, (ctx) => paintRing(ctx, rank?.metal ?? heat)),
     bar: paint(LINK_W, LINK_H, (ctx) => paintBar(ctx, rank?.metal ?? heat)),
   };
+  if (looks.size >= LOOKS_CAP) looks.delete(looks.keys().next().value);
   looks.set(key, look);
   return look;
 }

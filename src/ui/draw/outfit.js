@@ -7,6 +7,10 @@ const FEATHER = { fill: '#f6faff', shade: '#b9c8ec' };
 const FLAME = { fill: '#ffb347', shade: '#ff5a36' };
 const PURE = { fill: '#fff6d0', shade: '#ffd76a' };
 const DRAGON = { fill: '#8d4bff', shade: '#3a1a7a' };
+const DARK = { fill: '#34344e', shade: '#14141f', trim: '#ff5f7a' };
+const CRYSTAL = { fill: '#e8fdff', shade: '#48b8e8' };
+const OVERLORD = { fill: '#ffd76a', shade: '#a01428' };
+const STARS = 7;
 const SIDES = [-1, 1];
 
 // 何番目の装いまで開いたか（data.js の OUTFITS の順）で、身に着けるものを決める。前のものは残り、同じ所のものだけ替わる
@@ -15,14 +19,16 @@ export function wearOf(count) {
   return {
     cape: true,
     horns: count >= 2,
-    armor: count >= 11 ? LIGHT : count >= 5 ? GOLDEN : count >= 3 ? STEEL : null,
-    wings: count >= 12 ? DRAGON : count >= 10 ? PURE : count >= 7 ? FLAME : count >= 4 ? FEATHER : null,
+    armor: count >= 14 ? DARK : count >= 11 ? LIGHT : count >= 5 ? GOLDEN : count >= 3 ? STEEL : null,
+    wings: count >= 18 ? OVERLORD : count >= 15 ? CRYSTAL : count >= 12 ? DRAGON : count >= 10 ? PURE : count >= 7 ? FLAME : count >= 4 ? FEATHER : null,
     dragon: count >= 12,
     pairs: count >= 10 ? 3 : 1,
     ring: count >= 6,
     crown: count >= 8,
     stars: count >= 9,
     rays: count >= 13,
+    twin: count >= 16,
+    orbit: count >= 17,
   };
 }
 
@@ -73,7 +79,19 @@ function drawDragonWing(ctx, { fill, shade }, side, size) {
   ctx.strokeStyle = INK;
 }
 
-function drawRing(ctx, clock, rays) {
+// まわりを巡る星
+function drawOrbit(ctx, clock) {
+  for (let i = 0; i < STARS; i += 1) {
+    const angle = clock * 0.03 + (i / STARS) * Math.PI * 2;
+    ctx.fillStyle = `hsl(${Math.round((i / STARS) * 360)} 100% 72%)`;
+    ctx.beginPath();
+    ctx.arc(Math.cos(angle) * 37, Math.sin(angle) * 37 - 6, 3, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.fill();
+  }
+}
+
+function drawRing(ctx, clock, rays, twin) {
   const turn = clock * 0.02;
   ctx.strokeStyle = GOLDEN.fill;
   if (rays) {
@@ -86,6 +104,14 @@ function drawRing(ctx, clock, rays) {
       ctx.lineTo(Math.cos(angle) * to, Math.sin(angle) * to - 8);
     }
     ctx.stroke();
+  }
+  if (twin) {
+    ctx.strokeStyle = '#8ff2ff';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(0, -8, 33, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.strokeStyle = GOLDEN.fill;
   }
   ctx.lineWidth = 2.5;
   ctx.beginPath();
@@ -100,7 +126,8 @@ function drawRing(ctx, clock, rays) {
 
 // 体より後ろ：光の輪とつばさ
 export function drawWearBehind(ctx, wear, clock, lift) {
-  if (wear.ring) drawRing(ctx, clock, wear.rays);
+  if (wear.ring) drawRing(ctx, clock, wear.rays, wear.twin);
+  if (wear.orbit) drawOrbit(ctx, clock);
   if (!wear.wings) return;
   const wing = wear.dragon ? drawDragonWing : drawFeatherWing;
   const flap = Math.sin(clock * 0.12) * 0.16 - lift;
