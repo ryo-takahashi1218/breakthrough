@@ -88,15 +88,25 @@ function drawWallState(ctx, base, enemy, rim) {
   ctx.fillRect(-WALL_BAR_WIDTH / 2, WALL_BAR_TOP, WALL_BAR_WIDTH * rest, 5);
 }
 
-function drawMonsters(ctx, base, fx, run, order) {
+// 組み合ったボスは、主人公と重ならないように上へずらして描く。当たりの位置は変えない
+const CLOSE_FROM = 150;
+const CLOSE_AT = 60;
+const bossScale = (run, boost) => (run.stage.lord !== null ? LORD_SCALE : boost);
+function bossLift(enemy, scale) {
+  const near = Math.max(0, Math.min(1, (CLOSE_FROM - (HERO.y - enemy.y)) / (CLOSE_FROM - CLOSE_AT)));
+  return near * enemy.r * scale * 0.8;
+}
+
+// bosses が false ならボスのほかを、true ならボスだけを描く
+function drawMonsters(ctx, base, fx, run, order, bosses) {
   const { enemies } = run;
   const art = artOf(run.stage);
   const boost = foeBoost(scaleOf(run));
-  sortByY(order, enemies);
+  if (!bosses) sortByY(order, enemies);
   for (const i of order) {
     const enemy = enemies[i];
     const seen = fx.enemyViews[i];
-    if (!enemy.alive || seen.swept) continue;
+    if (!enemy.alive || seen.swept || (enemy.kind === 'boss') !== bosses) continue;
     const { kind } = enemy;
     const size = kind === 'monster' ? 1 : 0.35;
     const hit = seen.flash > (kind === 'monster' ? 0 : HIT_FLASH_TICKS - 3);
@@ -107,9 +117,10 @@ function drawMonsters(ctx, base, fx, run, order) {
       drawShellSpawn(ctx, spawnOf(art), { x: enemy.x, y: enemy.y, age: fx.wallTicks - seen.born, clock: fx.clock, scale: SPAWN_SCALE * boost });
       continue;
     }
-    placeAt(ctx, base, enemy.x, enemy.y + (wall ? WALL_DROP : 0));
+    const scale = wall ? WALL_SCALE : (bosses ? bossScale(run, boost) : boost) * (enemy.stack > 1 ? 1 + Math.min(0.6, Math.log10(enemy.stack) * 0.3) : 1);
+    placeAt(ctx, base, enemy.x, enemy.y + (wall ? WALL_DROP : bosses ? -bossLift(enemy, scale) : 0));
     drawMonster(ctx, art, kind, {
-      scale: wall ? WALL_SCALE : (kind === 'boss' && run.stage.lord !== null ? LORD_SCALE : boost) * (enemy.stack > 1 ? 1 + Math.min(0.6, Math.log10(enemy.stack) * 0.3) : 1),
+      scale,
       hit,
       squash: (seen.flash / HIT_FLASH_TICKS) * SQUASH * size,
       lean: Math.max(-MAX_LEAN, Math.min(MAX_LEAN, (HERO.x - enemy.x) * LEAN_PER_X)) + Math.sin(fx.clock * 0.09 + i * 2.3) * 0.08 * size,
@@ -191,7 +202,7 @@ export function createScene(view) {
       drawSweepGround(ctx, world, fx, seen);
       drawGroundSkills(ctx, world, fx, s);
       drawGoldAuras(ctx, world, fx, run);
-      drawMonsters(ctx, world, fx, seen, order);
+      drawMonsters(ctx, world, fx, seen, order, false);
       drawStates(ctx, world, fx, run, foeBoost(s));
       drawWhirl(ctx, world, fx, seen, look, calm);
       drawWeapon(ctx, world, fx, seen, look);
@@ -206,6 +217,9 @@ export function createScene(view) {
       drawHeroSkills(ctx, hero, fx, { ...run, weapon: { ...run.weapon, reach: (shown.reach * s) / heroScale(s), ballRadius: shown.ball } });
       drawAirSkills(ctx, world, fx, s);
       drawFlying(ctx, world, seen, s);
+      // 火花と円盤の光に埋もれないように、ボスは技より手前に描く
+      drawMonsters(ctx, world, fx, seen, order, true);
+      drawStates(ctx, world, fx, run, boost, (enemy) => bossLift(enemy, bossScale(run, boost)));
       // 噛みつく敵への火花や稲妻が主人公に重なるので、技より手前に描く
       drawHero(ctx, hero, fx, run, look);
       drawShards(ctx, world, fx.shards, 1 / s);

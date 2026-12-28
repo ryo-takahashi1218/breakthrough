@@ -157,7 +157,8 @@ export const drawGroundSkills = (ctx, base, fx, s) => drawKinds(ctx, base, fx.sk
 export const drawAirSkills = (ctx, base, fx, s) => drawKinds(ctx, base, fx.skills, AIR, s);
 
 // 凍った敵の氷、燃えている敵の火、大物に巻いた鎖。敵の数だけ重ならないように数を抑える
-export function drawStates(ctx, base, fx, run, boost) {
+// liftOf を渡すと、上へずらして描いたボスに合わせて、ボスの状態だけを描く。渡さなければボスのほかを描く
+export function drawStates(ctx, base, fx, run, boost, liftOf = null) {
   ctx.globalCompositeOperation = 'source-over';
   ctx.globalAlpha = 1;
   placeAt(ctx, base, 0, 0);
@@ -167,7 +168,8 @@ export function drawStates(ctx, base, fx, run, boost) {
   const most = run.stats?.['burn.stack'] ?? 1;
   for (let i = 0; i < run.enemies.length; i += 1) {
     const enemy = run.enemies[i];
-    if (!enemy.alive || fx.enemyViews[i].swept) continue;
+    if (!enemy.alive || fx.enemyViews[i].swept || (enemy.kind === 'boss') !== (liftOf !== null)) continue;
+    if (liftOf) placeAt(ctx, base, 0, -liftOf(enemy));
     const big = enemy.kind !== 'monster';
     const size = big ? enemy.r * 2.6 : STATE_SIZE * boost;
     if (enemy.wraps > 0) drawWraps(ctx, { x: enemy.x, y: enemy.y, r: enemy.r, wraps: enemy.wraps, clock });

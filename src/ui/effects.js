@@ -351,10 +351,20 @@ export function playEvents(fx, run, events, look) {
 
   countSweep(fx, kills);
   crackBoss(fx, run, art);
-  showNumber(fx, s);
+  showNumber(fx, run, s);
 }
 
-function showNumber(fx, s) {
+// 組み合ったボスの顔に数字が重ならないように、ここより上に出す
+const BOSS_FACE = 84;
+const BOSS_CLOSE = 110;
+function numberFloor(run, s) {
+  const { boss } = run;
+  const lowest = FIELD.h - 60;
+  if (!boss?.alive || HERO.y - boss.y > BOSS_CLOSE) return lowest;
+  return Math.max(NUMBER_TOP + NUMBER_ROW * 3, toScreen(s, boss.x, boss.y).y - BOSS_FACE);
+}
+
+function showNumber(fx, run, s) {
   if (fx.wallTicks % NUMBER_GAP_TICKS !== 0) return;
   const value = fx.dropSum;
   fx.dropSum = 0;
@@ -366,14 +376,15 @@ function showNumber(fx, s) {
   number.life = NUMBER_TICKS;
   number.value = value;
   number.x = Math.max(70, Math.min(FIELD.w - 70, at.x));
-  number.y = freeRow(fx.numbers, number, Math.max(NUMBER_TOP, Math.min(FIELD.h - 60, at.y - 18)));
+  const floor = numberFloor(run, s);
+  number.y = freeRow(fx.numbers, number, Math.max(NUMBER_TOP, Math.min(floor, at.y - 18)), floor + 20);
 }
 
 // 出ている数字と重ならない高さを、元の位置に近い順に探す
-function freeRow(numbers, own, y) {
+function freeRow(numbers, own, y, lowest) {
   for (let step = 0; step <= NUMBER_CAP; step += 1) {
     for (const at of [y - step * NUMBER_ROW, y + step * NUMBER_ROW]) {
-      if (at < NUMBER_TOP || at > FIELD.h - 40) continue;
+      if (at < NUMBER_TOP || at > lowest) continue;
       if (numbers.every((other) => other === own || other.life <= 0
         || Math.abs(other.x - own.x) >= NUMBER_WIDTH || Math.abs(rowOf(other) - at) >= NUMBER_ROW)) return at;
     }
