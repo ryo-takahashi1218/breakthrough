@@ -19,6 +19,7 @@ import { showNews } from './news.js';
 import { createFeats, featToast } from './feats.js';
 import { FEATS } from '../sim/feats.js';
 import { createSettings } from './settings.js';
+import { keepForOffline } from './offline.js';
 import { createSound } from './sound.js';
 import { eraseSave, loadSave, storeSave } from './storage.js';
 import { createView } from './view.js';
@@ -449,6 +450,7 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) leftAt = Date.now();
   else away.greet(game.save, (Date.now() - leftAt) / 60000);
 });
+window.addEventListener('load', keepForOffline);
 startLoop(speed, (ticks) => {
   if (paused || ticks === 0) return;
   if (game.screen === 'result') {
