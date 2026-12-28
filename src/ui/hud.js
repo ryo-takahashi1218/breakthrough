@@ -18,10 +18,12 @@ export function createHud(root) {
   const wallet = root.querySelector('#hud-shards');
   const count = root.querySelector('#hud-shard-count');
   const rate = root.querySelector('#hud-rate');
-  const applyRate = (value) => { rate.textContent = value > 0 ? `+${formatNumber(value, 3)}/秒` : ''; };
+  const applyRate = (value) => { rate.textContent = value > 0 ? `+${formatNumber(value, 3, Math.floor, current.stage.purse)}/秒` : ''; };
   const shown = { rate: null, plan: null, stage: null, hp: null, road: null, passed: null, boss: null, roadHidden: null, bossHp: null, shards: null, pop: null };
   let walls = [];
   let current = null;
+  // 表示するかけらから外してある桁
+  let purse = 0;
 
   const change = (key, value, apply) => {
     if (shown[key] === value) return;
@@ -54,15 +56,15 @@ export function createHud(root) {
   const applyRoadHidden = (value) => { road.hidden = value; };
   const applyBossHp = (value) => { bossFill.style.transform = `scaleX(${value})`; };
   const applyShards = (value) => {
-    count.textContent = formatNumber(value);
+    count.textContent = formatNumber(value, 4, Math.floor, purse);
     wallet.classList.toggle('long', count.textContent.length > 6);
-    count.setAttribute('aria-label', value);
+    count.setAttribute('aria-label', purse ? count.textContent : value);
   };
   const applyPop = (value) => { wallet.style.transform = value === 0 ? '' : `scale(${1 + POP_SCALE * (value / POP_TICKS)})`; };
 
   return {
     gem: root.querySelector('.gem'),
-    show(run, fx, shardsBefore) {
+    show(run, fx, before) {
       current = run;
       change('plan', run.plan, applyPlan);
       change('stage', run.stage.name, applyStage);
@@ -77,7 +79,10 @@ export function createHud(root) {
       // 視界が広いと、かべがまだ残っているうちからボスが見える。進んでいるのが分かるように、抜けるまでは道のりも出す
       change('roadHidden', fighting && passed === walls.length, applyRoadHidden);
       if (fighting) change('bossHp', run.boss.hp / run.boss.maxHp, applyBossHp);
-      change('shards', shardsBefore + Math.floor(fx.shownShards), applyShards);
+      const shared = Math.max(before.purse, run.stage.purse);
+      if (shared !== purse) shown.shards = null;
+      purse = shared;
+      change('shards', before.shards * 10 ** (before.purse - purse) + Math.floor(fx.shownShards) * 10 ** (run.stage.purse - purse), applyShards);
       change('pop', fx.popTicks, applyPop);
       // 毎 tick 書き換えると読めないので、4 分の 1 秒ごとにする
       if (fx.wallTicks % 15 === 0 || fx.wallTicks < 2) change('rate', Math.floor(fx.rate), applyRate);

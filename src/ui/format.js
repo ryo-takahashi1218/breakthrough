@@ -4,12 +4,13 @@ const UNITS = [
 ];
 
 // 無量大数の次は、頭に漢字を付けてもう一巡する（超、超万、超億…超無量大数、絶、絶万…）
-const RANKS = ['', '超', '絶', '神', '覇', '天', '龍', '星', '宙'];
+const RANKS = ['', '超', '絶', '神', '覇', '天', '龍', '星', '宙', '冥', '滅', '創', '幻', '夢', '光', '無'];
 const LAST_UNIT = UNITS.length * RANKS.length;
 const nameOf = (unit) => `${RANKS[Math.floor(unit / UNITS.length)]}${UNITS[unit % UNITS.length]}`;
 
-// 何番目の単位で出る数か。名前の付いた単位を超えると LAST_UNIT
-export function unitOf(value) {
+// 何番目の単位で出る数か。名前の付いた単位を超えると LAST_UNIT。shift は、value から外してある桁
+export function unitOf(value, shift = 0) {
+  if (shift > 0) return Math.min(LAST_UNIT, unitOf(value * 10 ** (shift % 4)) + Math.floor(shift / 4));
   let unit = 0;
   for (let rest = value; rest >= 10000 && unit < LAST_UNIT; rest /= 10000) unit += 1;
   return unit;

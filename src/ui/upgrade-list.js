@@ -81,8 +81,8 @@ export function createUpgradeList({ list, tabs, buy }) {
     card.querySelector('.upgrade-bar').style.visibility = endless ? 'hidden' : '';
     card.querySelector('.upgrade-bar i').style.transform = `scaleX(${endless ? 0 : level / upgrade.max})`;
     card.querySelector('.upgrade-price .gem').hidden = cost === null;
-    card.querySelector('.upgrade-price span:last-child').textContent = cost === null ? '最大' : formatNumber(cost, 4, Math.ceil);
-    card.setAttribute('aria-label', `${upgrade.name} ${endless ? `段${level}` : `${upgrade.max}段中${level}段`} ${cost === null ? '最大' : `かけら${cost}`}`);
+    card.querySelector('.upgrade-price span:last-child').textContent = cost === null ? '最大' : formatNumber(cost, 4, Math.ceil, save.purse ?? 0);
+    card.setAttribute('aria-label', `${upgrade.name} ${endless ? `段${level}` : `${upgrade.max}段中${level}段`} ${cost === null ? '最大' : `かけら${save.purse ? formatNumber(cost, 4, Math.ceil, save.purse) : cost}`}`);
     return card;
   }
 

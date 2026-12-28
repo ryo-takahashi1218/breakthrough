@@ -481,7 +481,7 @@ function enemyNear({ hero, stats, enemies }) {
 
 export function resultOf(run) {
   return {
-    stage: run.stageIndex, won: run.won, shards: run.shards, killed: run.killed, total: run.total, ticks: run.tick,
+    stage: run.stageIndex, won: run.won, shards: run.shards, purse: run.stage.purse, killed: run.killed, total: run.total, ticks: run.tick,
     dealt: run.dealt,
     progress: run.won ? 1 : Math.min(1, run.walked / run.length),
   };
@@ -614,6 +614,8 @@ export function outward(run, enemy) {
   return away;
 }
 
+const AMOUNT_MAX = 1e300;
+
 // hit の出来事は 1 tick・1 体に 1 つ。2 回目からは hits に足す
 export function damage(run, enemy, amount, dx, dy, extra, hits = 1) {
   if (!hittable(run, enemy)) return;
@@ -626,7 +628,8 @@ export function damage(run, enemy, amount, dx, dy, extra, hits = 1) {
   if (run.lastStandTicks > 0) ratio *= stats['lastStand.damage'];
   if (enemy.frozen > 0) ratio *= stats['freeze.damage'];
   const before = enemy.hp;
-  const raw = Math.max(1, Math.round(amount * ratio));
+  // 技の倍率が重なると数の上限を超え、0 と掛けて数でなくなることがある
+  const raw = Math.max(1, Math.round(Math.min(AMOUNT_MAX, amount) * Math.min(AMOUNT_MAX, ratio)));
   const dealt = Math.min(before, raw);
   const single = Math.max(1, Math.round(raw / hits));
   run.dealt[extra.by ?? 'ball'] += dealt;
@@ -720,10 +723,11 @@ function healByBigHit(run) {
   run.bigHealed += heal(run, Math.min(stats['heal.kill'] * stats['heal.hit'], room));
 }
 
-export const share = (run, ratio) => Math.max(1, Math.round(run.stats.power * ratio * run.stats['tech.damage']));
+// times は威力のほうに先に掛ける。倍率どうしを先に掛けると、遠いステージで数の上限を超える
+export const share = (run, ratio, times = 1) => Math.max(1, Math.min(AMOUNT_MAX, Math.round(run.stats.power * times * ratio * run.stats['tech.damage'])));
 
 // 回る速さで回数が増えない技の威力。稲妻・衝撃波・はね玉・巻きつく鎖だけが回る速さで何千倍にもなり、ほかの技が効かなくなるのを防ぐ
-export const steady = (run, ratio) => share(run, ratio * Math.max(1, run.stats['ball.spin'] / TEMPO_SPIN));
+export const steady = (run, ratio) => share(run, ratio, Math.max(1, run.stats['ball.spin'] / TEMPO_SPIN));
 
 // 鉄球が 1 回転するごとに 1 回。1 tick に何回転もしたら、その回数ぶんをまとめる
 function wave(run) {

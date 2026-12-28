@@ -1,4 +1,4 @@
-import { REBIRTH_STAGE, REBIRTH_STEP, stageAt } from './data.js';
+import { REBIRTH_STAGE, REBIRTH_STEP, SHARDS_MAX, stageAt } from './data.js';
 
 const owned = (save) => Object.values(save.levels).filter((level) => level > 0);
 
@@ -9,7 +9,7 @@ const KINDS = {
   rebirths: { now: (save) => save.rebirths, needs: [1, 3, 5, 10, 15, 20, 27] },
   kinds: { now: (save) => owned(save).length, needs: [10, 50, 100, 150, 200] },
   level: { now: (save) => Math.max(0, ...owned(save)), needs: [25, 50, 100, 200, 500] },
-  shards: { now: (save) => save.shards, needs: [1e8, 1e12, 1e16, 1e40, 1e68] },
+  shards: { now: (save) => Math.min(SHARDS_MAX, save.shards * 10 ** (save.purse ?? 0)), needs: [1e8, 1e12, 1e16, 1e40, 1e68] },
 };
 
 export const FEATS = Object.entries(KINDS).flatMap(([kind, { needs }]) => needs.map((need) => ({ id: `${kind}-${need}`, kind, need })));

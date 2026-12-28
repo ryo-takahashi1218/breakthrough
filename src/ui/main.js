@@ -28,7 +28,7 @@ const AUTO_RETRY_TICKS = 3 * TICKS_PER_SECOND;
 // 挑戦の速さと、開く転生の回数
 const SPEEDS = { 2: 4, 3: 8 };
 const AUTO = { dash: 1, buy: 2, retry: 3 };
-const NO_DASH = { count: 0, shards: 0 };
+const NO_DASH = { count: 0, shards: 0, purse: 0 };
 const params = new URLSearchParams(location.search);
 const fixedSeed = params.has('seed') ? Number(params.get('seed')) : null;
 const speed = Math.max(1, Math.floor(Number(params.get('speed'))) || 1);
@@ -55,7 +55,7 @@ const shardTarget = { x: 0, y: 0 };
 let paused = false;
 let attempt = null;
 let look = null;
-let shardsBefore = 0;
+let shardsBefore = { shards: 0, purse: 0 };
 let settled = false;
 let earned = 0;
 let guideTicks = 0;
@@ -131,7 +131,7 @@ function startAttempt() {
   const seed = fixedSeed ?? Math.floor(Math.random() * MAX_SEED);
   look = weaponLook(save.levels, save.rebirths);
   attempt = createAttempt({ stageIndex: stageToPlay(), levels: save.levels, rebirths: save.rebirths, seed, shardTarget, calm: settings.isCalm(), look, sound });
-  shardsBefore = save.shards;
+  shardsBefore = { shards: save.shards, purse: save.purse ?? 0 };
   settled = false;
   game.run = attempt.run;
   guideTicks = save.attempts === 0 ? GUIDE_TICKS : 0;
@@ -152,7 +152,7 @@ function settleAttempt() {
   settled = true;
   const { stage, cleared } = game.save;
   hadFirst = game.save.levels[FIRST_SKILL] > 0;
-  const before = game.save.shards;
+  const before = unitOf(game.save.shards, game.save.purse);
   const had = game.save.feats.length;
   earned = applyResult(game.save, resultOf(attempt.run));
   newUnit = reachedUnit(before) ?? newUnit;
@@ -171,8 +171,11 @@ function showEnding() {
 // 古いステージを自分で選んだときは、駆け抜けない
 const dashing = () => autoOn('dash') && chosen === null && canDash(game.save, resultOf(attempt.run));
 
+// 駆け抜けて集めたかけらと、今回のかけら。桁を外す数は途中で増えることがある
+const dashShards = () => dash.shards * 10 ** (dash.purse - (game.save.purse ?? 0)) + earned;
+
 function dashOn() {
-  dash = { count: dash.count + 1, shards: dash.shards + earned };
+  dash = { count: dash.count + 1, shards: dashShards(), purse: game.save.purse ?? 0 };
   buyCheapest(game.save);
   storeSave(game.save);
   toast(`${attempt.run.stage.name} 突破！`);
@@ -212,7 +215,7 @@ function finishAttempt() {
     toast(unitText(newUnit));
     newUnit = null;
   }
-  showResult({ ...result, shards: earned + dash.shards, foe, last, opened, gift, hadFirst });
+  showResult({ ...result, shards: dashShards(), foe, last, opened, gift, hadFirst });
   dash = NO_DASH;
   if (autoOn('retry')) countDown(AUTO_RETRY_TICKS);
 }
@@ -238,15 +241,16 @@ function stopCountdown() {
 // 初めての単位に届いたか。前の版からの保存データは、いま持っている数から数える
 function reachedUnit(before) {
   const { save } = game;
-  const top = save.unit ?? unitOf(before);
-  save.unit = Math.max(top, unitOf(save.shards));
+  const top = save.unit ?? before;
+  save.unit = Math.max(top, unitOf(save.shards, save.purse));
   return save.unit > top ? save.unit : null;
 }
 
 function toast(text) {
   const element = byId('bulk-toast');
   element.textContent = text;
-  element.classList.toggle('long', text.length > 13);
+  element.classList.toggle('long', text.length > 10);
+  element.style.setProperty('--letters', text.length);
   element.hidden = false;
   element.getAnimations().forEach((animation) => animation.cancel());
   const animation = element.animate(

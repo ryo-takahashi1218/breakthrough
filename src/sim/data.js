@@ -86,8 +86,6 @@ export const STAGE_CURVE = {
   late: 10, lateBend: 0.5, lateBendStages: 17, lateStep: 0.3,
   // 転生 6 回目あたり（この番号）から先は、伸びをこれだけ足す。強化が安く感じられて、負けなくなるため
   farFrom: 30, farStep: 0.15,
-  // かけらが上限に届いて強くなれなくなるので、ここから先は HP も伸ばさない
-  hpLast: 140,
   bite: 1.3, biteGrowth: 1.3,
   // 星の城から先で、噛む力が上がり始めるまでと、疲れ始めるまでの時間に掛ける。届かない挑戦を長く待たせないため
   lateHurry: 0.35,
@@ -146,7 +144,7 @@ const HP_DIGITS = 200;
 
 function hpOf(index) {
   const c = STAGE_CURVE;
-  const at = Math.min(index, c.hpLast);
+  const at = index;
   // 伸び率は段々大きくなるが、ステージ 9 から先は一定にする（二乗で伸び続けると詰むため）
   const m = Math.min(at, REBIRTH_STAGE);
   const curve = (m * (m - 1)) / 2 + (at - m) * m;
@@ -157,10 +155,16 @@ function hpOf(index) {
   return { hp: Math.round(c.hp * c.hpGrowth ** at * c.hpCurve ** curve * 10 ** late), shift };
 }
 
+// 遠いステージで、もらえるかけらから外す桁（purse）。save.purse は、持っているかけらから外してある桁。
+// 強化の倍率も同じくらいの桁で伸びるので、式の桁の 2 倍を外す
+const SHARD_DIGITS = 60;
+
 export function stageAt(index) {
   const c = STAGE_CURVE;
+  const shardDigits = Math.log10(c.shards) + index * Math.log10(c.shardsGrowth);
+  const purse = Math.max(0, Math.floor((shardDigits - SHARD_DIGITS) * 2));
   const { hp, shift } = hpOf(index);
-  const shardsPerKill = Math.round(c.shards * c.shardsGrowth ** index);
+  const shardsPerKill = purse > 0 ? 10 ** (shardDigits - purse) : Math.round(c.shards * c.shardsGrowth ** index);
   const bite = c.bite * c.biteGrowth ** index;
   // ステージ 9 は、1 回目の転生で開く「星の城」
   const castle = index === REBIRTH_STAGE;
@@ -178,6 +182,7 @@ export function stageAt(index) {
     bite,
     hurry: index < REBIRTH_STAGE ? 1 : c.lateHurry,
     shardsPerKill,
+    purse,
     wallHp: hp * c.wallHp,
     bossHp: hp * c.bossHp * (castle ? c.castleHp : 1),
     bossBite: bite * c.bossBite,

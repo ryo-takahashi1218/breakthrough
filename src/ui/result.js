@@ -44,10 +44,10 @@ function markMore() {
 scroller.addEventListener('scroll', markMore, { passive: true });
 new ResizeObserver(markMore).observe(scroller);
 
-function setCount(element, value) {
-  element.textContent = formatNumber(value);
+function setCount(element, value, purse = 0) {
+  element.textContent = formatNumber(value, 4, Math.floor, purse);
   element.classList.toggle('long', element.textContent.length > 6);
-  element.setAttribute('aria-label', value);
+  element.setAttribute('aria-label', purse ? element.textContent : value);
 }
 
 // 単語の途中で折り返さないように、文ごとのまとまりにする
@@ -91,7 +91,7 @@ function showRebirth(save) {
 }
 
 function showCounts(save) {
-  setCount(byId('result-shards'), save.shards);
+  setCount(byId('result-shards'), save.shards, save.purse);
   const collected = UPGRADES.filter(({ id }) => save.levels[id] > 0).length;
   byId('collected').textContent = `強化 ${collected} / ${UPGRADES.length} 種`;
   byId('bulk-button').disabled = !canBuyAny(save);
@@ -190,7 +190,7 @@ export function fillResult(result, save, stage, refunded, calm) {
     setGuide(refunded ? '強化が新しくなりました。使ったかけらは返してあります' : '光っている強化をタップ');
   } else {
     showOutcome(result);
-    setCount(byId('result-earned'), result.shards);
+    setCount(byId('result-earned'), result.shards, save.purse);
   }
   showCounts(save);
   list.show(save, { openedStage: result?.opened ? result.stage : null, gift: result?.gift, hadFirst: result?.hadFirst, calm });

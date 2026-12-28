@@ -67,7 +67,8 @@ const FIRST_IDS = new Set([
 
 const MAX_LEVELS = { 1: OLD_UPGRADES, 2: V2_MAX, 3: V3_MAX, 4: Object.fromEntries(UPGRADES.map((u) => [u.id, u.max])) };
 // 値段や威力が Infinity にならない範囲
-const LEVEL_LIMIT = 1000;
+const LEVEL_LIMIT = 10000;
+const PURSE_LIMIT = 10000;
 const STAGE_LIMIT = 300;
 const REBIRTH_LIMIT = 500;
 
@@ -78,6 +79,7 @@ export function isValidSave(value) {
     typeof value === 'object' &&
     Object.keys(MAX_LEVELS).some((version) => value.version === Number(version)) &&
     isCount(value.shards) &&
+    (value.purse === undefined || (isCount(value.purse) && value.purse < PURSE_LIMIT)) &&
     typeof value.levels === 'object' &&
     value.levels !== null &&
     Object.entries(MAX_LEVELS[value.version]).every(([id, max]) => {
@@ -107,9 +109,14 @@ const halve = (levels) => Object.fromEntries(
   Object.entries(levels).map(([id, level]) => [id, id === 'blades' ? level : Math.ceil(level / 2)]),
 );
 
+// 1.23.0 までの、HP が伸びる最後のステージ
+const OLD_HP_LAST = 140;
+
 export function upgradeOldSave(save) {
   if (save.version === 4) {
     const next = { ...save, levels: { ...noLevels(), ...save.levels } };
+    // HP が伸びなかった所まで進んでいると強さが足りないので、ここへ戻す（best は残るので、すぐ追い付く）
+    if (next.purse === undefined) next.stage = Math.min(next.stage, OLD_HP_LAST);
     grantFeatured(next.levels, openStage(next));
     return fillSeen(next);
   }
@@ -128,18 +135,38 @@ export function upgradeOldSave(save) {
   return fillSeen(next);
 }
 
-// 最大の段か、まだ開いていなければ null
+// 段の値段。purse は外す桁
+const priceAt = (u, level, purse = 0) => (purse > 0
+  ? 10 ** (Math.log10(u.cost) + level * Math.log10(u.growth) - purse) : Math.round(u.cost * u.growth ** level));
+
+// 持っているかけらがこれを超えたら、PURSE_STEP 桁を外す
+const PURSE_FULL = 1e200;
+const PURSE_STEP = 100;
+
+function setPurse(save, purse) {
+  save.shards = Math.round(save.shards * 10 ** ((save.purse ?? 0) - purse));
+  save.purse = purse;
+}
+
+// amount は、purse 桁を外してある数。桁を外すのは増えるときだけで、転生すると 0 に戻る
+function addShards(save, amount, purse = 0) {
+  if (purse > (save.purse ?? 0)) setPurse(save, purse);
+  save.shards = Math.min(SHARDS_MAX, save.shards + Math.round(amount * 10 ** (purse - (save.purse ?? 0))));
+  if (save.shards > PURSE_FULL) setPurse(save, (save.purse ?? 0) + PURSE_STEP);
+}
+
+// 最大の段か、まだ開いていなければ null。save.shards と同じ桁を外してある
 export function upgradeCost(save, id) {
   const u = byId.get(id);
   const level = save.levels[id] ?? 0;
   if (level >= u.max || !(level > 0 || meets(save, u.needs))) return null;
-  return Math.round(u.cost * u.growth ** level);
+  return priceAt(u, level, save.purse);
 }
 
 export function buyUpgrade(save, id) {
   const cost = upgradeCost(save, id);
   if (cost === null || save.shards < cost) return false;
-  save.shards -= cost;
+  save.shards = Math.round(save.shards - cost);
   save.levels[id] = (save.levels[id] ?? 0) + 1;
   return true;
 }
@@ -175,7 +202,7 @@ function spent(save) {
   let sum = 0;
   for (const u of UPGRADES) {
     const level = save.levels[u.id] ?? 0;
-    for (let i = 0; i < level; i += 1) sum += Math.round(u.cost * u.growth ** i);
+    for (let i = 0; i < level; i += 1) sum += priceAt(u, i, save.purse);
   }
   return sum;
 }
@@ -194,40 +221,39 @@ const consolation = (save, { stage, won, ticks }) => {
 const FEAT_REWARD = { first: 0.05, later: 0.5 };
 const FEAT_MAX = 5;
 
-// 実際に増えたかけらの数を返す。新しい記録は save.feats の後ろに足す
+// 実際に増えたかけらの数（save.purse の桁を外してある）を返す。新しい記録は save.feats の後ろに足す
 export function applyResult(save, result) {
-  const earned = settle(save, result);
+  const { shards, purse = 0 } = save;
+  settle(save, result);
   save.kills += result.killed ?? 0;
   const fresh = collectFeats(save).length;
-  if (fresh === 0) return earned;
-  const before = save.shards;
-  save.shards = Math.min(SHARDS_MAX, before + Math.round(spent(save) * (save.rebirths ? FEAT_REWARD.later : FEAT_REWARD.first) * Math.min(FEAT_MAX, fresh)));
-  return earned + save.shards - before;
+  if (fresh > 0) addShards(save, spent(save) * (save.rebirths ? FEAT_REWARD.later : FEAT_REWARD.first) * Math.min(FEAT_MAX, fresh), save.purse);
+  return save.shards - Math.round(shards * 10 ** (purse - (save.purse ?? 0)));
 }
 
 function settle(save, result) {
-  const before = save.shards;
   // 一番先のステージで続けて負けた回数。無い保存データは 0 から数える
   if (result.stage === save.stage) save.losses = result.won ? 0 : (save.losses ?? 0) + 1;
-  save.shards = Math.min(SHARDS_MAX, save.shards + Math.max(result.shards, consolation(save, result)));
+  // 桁をそろえてから比べる
+  const purse = Math.max(save.purse ?? 0, result.purse ?? 0);
+  if (purse > (save.purse ?? 0)) setPurse(save, purse);
+  addShards(save, Math.max(result.shards * 10 ** ((result.purse ?? 0) - purse), consolation(save, result)), purse);
   save.attempts += 1;
   if (getsFirstSkill(save, result)) save.levels[FIRST_SKILL] = 1;
   // 負けて何も買えないと、強くなる遊びに入れない
   if (!result.won) {
     const costs = visibleUpgrades(save).map((u) => upgradeCost(save, u.id)).filter((cost) => cost !== null);
-    if (costs.length > 0) save.shards = Math.max(save.shards, Math.min(...costs));
+    if (costs.length > 0) save.shards = Math.max(save.shards, Math.ceil(Math.min(...costs)));
   }
-  const earned = save.shards - before;
-  if (!result.won || result.stage !== save.stage) return earned;
+  if (!result.won || result.stage !== save.stage) return;
   if (save.stage === REBIRTH_STAGE - 1) save.cleared = true;
   // 転生するまでは、ステージ 8 が最後
-  if (save.rebirths === 0 && save.stage === REBIRTH_STAGE - 1) return earned;
+  if (save.rebirths === 0 && save.stage === REBIRTH_STAGE - 1) return;
   // 保存データとして読める数を超えると、次に開いたときに最初からになる
-  if (save.stage + 1 >= STAGE_LIMIT) return earned;
+  if (save.stage + 1 >= STAGE_LIMIT) return;
   save.stage += 1;
   save.best = Math.max(save.best, save.stage);
   grantFeatured(save.levels, save.stage);
-  return earned;
 }
 
 // 転生に必要な、越えるステージの数
@@ -273,9 +299,18 @@ export function rebirth(save) {
   return next;
 }
 
+// 外す shift 桁を、技の量と倍率に分ける。片方だけだと、数の上限か下限に当たる
+function cutsOf(shift) {
+  const power = Math.round(shift * 0.65);
+  return { power, damage: shift - power };
+}
+// 掛け始める前に外すのはここまで。これより小さい数は 0 になる。残りは掛け終わってから外す
+const EARLY_CUT = 300;
+
 // 表を回して、条件ごとの足し算と掛け算にまとめる
-function collect(levels) {
+function collect(levels, cuts) {
   const base = {};
+  for (const name of Object.keys(cuts)) base[name] = { add: 0, mul: 10 ** -Math.min(EARLY_CUT, cuts[name]) };
   const cond = {};
   for (const u of UPGRADES) {
     const level = levels[u.id] ?? 0;
@@ -307,7 +342,7 @@ function resonate(stats) {
   }
 }
 
-function statsOf(buckets, bonus, resonant, shift) {
+function statsOf(buckets, bonus, resonant, cuts) {
   const stats = {};
   for (const [name, { init, min = -Infinity, max = Infinity }] of Object.entries(STATS)) {
     let add = 0;
@@ -325,25 +360,21 @@ function statsOf(buckets, bonus, resonant, shift) {
   stats.hp *= bonus.hp;
   stats['walk.speed'] *= bonus.walk;
   if (resonant) resonate(stats);
-  // 外す桁は、技の量と倍率に分ける。片方だけだと、掛ける前に数の上限か下限に当たる
-  if (shift > 0) {
-    const part = Math.round(shift / 3);
-    stats.power *= 10 ** -part;
-    stats.damage *= 10 ** (part - shift);
-  }
+  for (const name of Object.keys(cuts)) stats[name] *= 10 ** Math.min(0, EARLY_CUT - cuts[name]);
   return stats;
 }
 
 // shift は、敵の HP から外した桁（stageAt）
 export function weaponStats(levels, rebirths = 0, shift = 0) {
-  const { base, cond } = collect(levels);
+  const cuts = cutsOf(shift);
+  const { base, cond } = collect(levels, cuts);
   const bonus = bonusOf(rebirths);
   const resonant = rebirths > 0;
-  const stats = statsOf([base], bonus, resonant, shift);
+  const stats = statsOf([base], bonus, resonant, cuts);
   const variants = [stats];
   // mask は WHEN_STATE の順のビット
   const variant = (mask) => (variants[mask] ??=
-    statsOf([base, ...WHEN_STATE.filter((_, i) => mask & (1 << i)).map((when) => cond[when] ?? {})], bonus, resonant, shift));
+    statsOf([base, ...WHEN_STATE.filter((_, i) => mask & (1 << i)).map((when) => cond[when] ?? {})], bonus, resonant, cuts));
   const level = (id) => levels[id] ?? 0;
   return {
     stats,

@@ -331,7 +331,7 @@ export function playEvents(fx, run, events, look) {
     }
   }
 
-  const unit = Math.max(1, run.stage.shardsPerKill * 0.5);
+  const unit = Math.max(run.stage.purse ? 0 : 1, run.stage.shardsPerKill * 0.5);
   if (gainedAt && fx.pendingGain >= unit && fx.shardsLive < SHARD_LIVE && fx.wallTicks - fx.lastShardAt >= SHARD_GAP_TICKS) {
     emitShards(fx, gainedAt.x, gainedAt.y, 1, 4, s);
     fx.pendingGain %= unit;
