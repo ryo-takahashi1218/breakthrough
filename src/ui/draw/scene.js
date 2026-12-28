@@ -31,7 +31,9 @@ const WALL_DROP = 23;
 const SPAWN_SCALE = 0.74;
 const GILD_ALPHA = 0.48;
 
-const monsterArt = {};
+const monsterArt = new Map();
+// 1 ステージ分で約 1MB あるので、先へ進んでも増え続けないようにする。金色は元の絵と 2 つで 1 組
+const ART_CAP = 8;
 let cracks = null;
 let bossCracks = null;
 
@@ -67,8 +69,15 @@ export function drawFoe(canvas, { kind, stage, rest }) {
   if (crack) drawMonster(ctx, { wall: crack }, 'wall');
 }
 
-const artOf = (stage, golden = false) => (monsterArt[`${stage.monsterIndex} ${rimOf(stage)} ${stage.lord} ${golden}`] ??= golden
-  ? gild(artOf(stage)) : createMonsterSprites(stage.monsterIndex, rimOf(stage), stage.lord));
+export function artOf(stage, golden = false) {
+  const key = `${stage.monsterIndex} ${rimOf(stage)} ${stage.lord} ${golden}`;
+  let art = monsterArt.get(key);
+  if (art) return art;
+  art = golden ? gild(artOf(stage)) : createMonsterSprites(stage.monsterIndex, rimOf(stage), stage.lord);
+  if (monsterArt.size >= ART_CAP) monsterArt.delete(monsterArt.keys().next().value);
+  monsterArt.set(key, art);
+  return art;
+}
 
 // お宝ラッシュの、金色の姿
 function gild(art) {
