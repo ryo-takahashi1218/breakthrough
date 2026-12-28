@@ -238,3 +238,20 @@ export const BUMP_CARRY = 0.85;
 export const OLD_UPGRADES = { reach: 7, arc: 7, power: 12, speed: 7 };
 export const OLD_COST_BASE = 12;
 export const OLD_COST_GROWTH = 1.8;
+
+// 転生の回数で増えていく主人公の装い。鉄球の姿が出そろったあとにも続く
+export const OUTFITS = [
+  { rebirths: 1, name: '旅のマント' },
+  { rebirths: 3, name: '角のかぶと' },
+  { rebirths: 6, name: '鋼のよろい' },
+  { rebirths: 10, name: '白いつばさ' },
+  { rebirths: 15, name: '黄金のよろい' },
+  { rebirths: 20, name: '光の輪' },
+  { rebirths: 25, name: '炎のつばさ' },
+  { rebirths: 30, name: '王のかんむり' },
+  { rebirths: 37, name: '星空のマント' },
+  { rebirths: 42, name: '六枚のつばさ' },
+  { rebirths: 47, name: '光のよろい' },
+  { rebirths: 52, name: '竜のつばさ' },
+  { rebirths: 57, name: '太陽の輪' },
+];

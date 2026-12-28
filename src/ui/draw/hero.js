@@ -3,11 +3,13 @@ import { DEFEAT_TICKS, HURT_TICKS } from '../effects.js';
 import { BLADE_CYAN, HURT, INK } from '../palette.js';
 import { sprites } from '../sprites.js';
 import { placeAt, stamp } from './base.js';
+import { drawCape, drawHeadgear, drawShoulders, drawWearBehind } from './outfit.js';
 import { GRIP, shownAngle } from './weapon.js';
 
 const WHITE = '#f6faff';
 const SHADE = '#b9c8ec';
 const GRIP_WOOD = '#c08a52';
+const HELMET = { fill: '#c9d6e8' };
 const HP_WIDTH = 40;
 const HP_TOP = 21;
 const REACH_ALPHA = 0.08;
@@ -173,9 +175,12 @@ export function drawHero(ctx, base, fx, run, look) {
   const handX = faceX * (GRIP - 6) - leanX;
   const handY = faceY * (GRIP - 6) - leanY - bob;
   const armsBehind = faceY < 0;
+  const { wear } = look;
+  const metal = wear?.armor;
+  if (wear) drawWearBehind(ctx, wear, fx.clock, dashing ? -0.5 : 0);
   if (armsBehind) drawArms(ctx, facing, handX, handY);
 
-  ctx.fillStyle = WHITE;
+  ctx.fillStyle = metal ? metal.fill : WHITE;
   ctx.beginPath();
   ctx.moveTo(-5.5, -3);
   ctx.quadraticCurveTo(-8, 4, -8, 11);
@@ -188,8 +193,10 @@ export function drawHero(ctx, base, fx, run, look) {
   ctx.fillRect(-0.8, 0, 1.6, 6);
   ctx.fillStyle = INK;
   ctx.fillRect(-7.2, 5.6, 14.4, 2.4);
+  if (wear) drawCape(ctx, wear, look.cloth, fx.clock, dashing ? 14 : walking ? 5 : 2);
+  if (metal) drawShoulders(ctx, metal);
 
-  ctx.fillStyle = WHITE;
+  ctx.fillStyle = wear?.horns ? (metal ?? HELMET).fill : WHITE;
   ctx.beginPath();
   ctx.arc(0, -8, 7.5, 0, Math.PI * 2);
   ctx.stroke();
@@ -209,6 +216,8 @@ export function drawHero(ctx, base, fx, run, look) {
   ctx.arc(0, -10.5, 1.8, 0, Math.PI * 2);
   ctx.stroke();
   ctx.fill();
+
+  if (wear) drawHeadgear(ctx, wear);
 
   if (!armsBehind) drawArms(ctx, facing, handX, handY);
 

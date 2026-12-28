@@ -1,9 +1,10 @@
-import { WEAPON } from '../../sim/data.js';
+import { OUTFITS, WEAPON } from '../../sim/data.js';
 import { BLADE_CYAN, BLADE_LIGHT, GOLD, INK } from '../palette.js';
 import { sprites } from '../sprites.js';
 import { BALL_FORMS, BALL_RANKS, RANK_REACH, paintBlades, paintEmblem, paintRim } from './ball-forms.js';
 import { placeAt, stamp } from './base.js';
 import { heroScale, scaleOf, shownWeapon } from './camera.js';
+import { wearOf } from './outfit.js';
 import { burstOf } from './sweep.js';
 import { drawBeams, drawDisc, speedTier } from './whirl.js';
 import { drawRage, rageBallScale } from './skills2.js';
@@ -250,7 +251,8 @@ export function weaponLook(levels, rebirths = 0) {
   const at = Math.min(rebirths, BALL_FORMS.length * BALL_RANKS.length) - 1;
   const form = BALL_FORMS[at % BALL_FORMS.length];
   const rank = BALL_RANKS[Math.floor(at / BALL_FORMS.length)];
-  const key = form ? `form ${at}` : Math.min(levels.power, FULL_POWER);
+  const outfits = OUTFITS.filter((o) => o.rebirths <= rebirths).length;
+  const key = form ? `form ${at} ${outfits}` : Math.min(levels.power, FULL_POWER);
   let look = looks.get(key);
   if (look) return look;
   const power = form ? 1 : Math.min(1, levels.power / FULL_POWER);
@@ -260,6 +262,7 @@ export function weaponLook(levels, rebirths = 0) {
     power,
     cloth: form ? form.glow : power >= CLOTH_GOLD_POWER ? GOLD : BLADE_CYAN,
     glow: heat.glow,
+    wear: wearOf(outfits),
     spikes: square(rank ? RANK_HALF : BALL_HALF, (ctx) => {
       if (rank) paintBlades(ctx, rank, BALL_UNIT);
       paintSpikes(ctx, heat);
