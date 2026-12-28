@@ -89,6 +89,7 @@ function showRebirth(save) {
   const info = rebirthInfo(save);
   const button = byId('rebirth-button');
   button.hidden = !info.ready;
+  byId('retry-button').classList.toggle('beside', info.ready);
   button.classList.toggle('pulse', info.ready && !save.rebirths);
   const times = formatNumber(POWER_PER_REBIRTH ** save.rebirths);
   const parts = [];

@@ -1,5 +1,5 @@
 import { HERO, TICKS_PER_SECOND } from '../sim/data.js';
-import { FIRST_SKILL, TREASURE, applyResult, leapSize, buyCheapest, canDash, hasTreasure, buyMax, buyUpgrade, newSave, rebirth, rebirthInfo } from '../sim/meta.js';
+import { FIRST_SKILL, TREASURE, applyResult, leapSize, mightOf, buyCheapest, canDash, hasTreasure, buyMax, buyUpgrade, newSave, rebirth, rebirthInfo } from '../sim/meta.js';
 import { quickWin, resultOf } from '../sim/run.js';
 import { createAttempt } from './attempt.js';
 import { weaponLook } from './draw/weapon.js';
@@ -225,7 +225,15 @@ function dashOn() {
   startAttempt();
 }
 
-const boughtText = ({ kinds, levels }) => `${kinds} 種 ＋${formatNumber(levels)} 段！`;
+// 買えるだけ買って、知らせる文を返す。何も買えなければ null
+function buyAll() {
+  const before = mightOf(game.save);
+  const { levels } = buyCheapest(game.save);
+  if (!levels) return null;
+  storeSave(game.save);
+  const times = Math.floor(10 ** (mightOf(game.save) - before) * 10 + 1e-6) / 10;
+  return `＋${formatNumber(levels)} 段！${times > 1 && Number.isFinite(times) ? ` 威力 ${times < 10 ? times : formatNumber(times, 3)} 倍` : ''}`;
+}
 
 function finishAttempt() {
   settleAttempt();
@@ -257,11 +265,8 @@ function finishAttempt() {
   const last = lastLoss?.stage === result.stage ? lastLoss : null;
   if (loss) lastLoss = loss;
   if (autoOn('buy')) {
-    const bought = buyCheapest(game.save);
-    if (bought.levels) {
-      storeSave(game.save);
-      toast(boughtText(bought));
-    }
+    const bought = buyAll();
+    if (bought) toast(bought);
   }
   if (dash.count) toast(`${dash.count + (result.won ? 1 : 0)} ステージ突破！`);
   else if (newFeats.length) {
@@ -388,12 +393,11 @@ function continueGame() {
 }
 
 function buyInBulk() {
-  const bought = buyCheapest(game.save);
-  if (!bought.levels) return;
-  storeSave(game.save);
+  const bought = buyAll();
+  if (!bought) return;
   sound.play('buy');
   showUpgrades(game.save);
-  toast(boughtText(bought));
+  toast(bought);
   preview.upgrade(game.save.levels, settings.isCalm());
 }
 

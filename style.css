@@ -224,7 +224,9 @@ button {
 .stage-pick:disabled span { border-color: #2c3150; background: #0d0f20; color: #4a5070; }
 #preview-frame { height: clamp(56px, 10vh, 100px); }
 #actions { display: flex; flex: none; gap: 8px; width: min(360px, 100%); margin-bottom: var(--gap); }
-#retry-button { flex: 1 1 0; min-width: 0; }
+#retry-button { flex: 1 1 0; min-width: 0; padding: 0 4px; white-space: nowrap; }
+/* 3 桁のステージ番号と「転生する」が並んでも、はみ出さない */
+@media (max-width: 350px), (orientation: landscape) { #retry-button.beside { font-size: 14px; } }
 #rebirth-button { flex: none; padding: 0 14px; border-color: #ff7ae0; background: #3a1c48; }
 #retry-button.pulse { animation: retry-pulse 0.9s ease-in-out infinite alternate; }
 #rebirth-button.pulse { animation: rebirth-pulse 0.9s ease-in-out infinite alternate; }

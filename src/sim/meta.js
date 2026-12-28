@@ -2,7 +2,7 @@ import { collectFeats } from './feats.js';
 import { createRng } from './rng.js';
 import {
   STAGES, UPGRADES, UNLOCKS, WEAPON, OLD_UPGRADES, OLD_COST_BASE, OLD_COST_GROWTH, TICKS_PER_SECOND,
-  V2_MAX, V3_MAX, DASH_TICKS, SHARDS_MAX, CATCH_UP, REBIRTH_BONUS, RESONANCE, REBIRTH_STAGE, REBIRTH_STEP, BALL_NAMES, OUTFITS,
+  V2_MAX, V3_MAX, DASH_TICKS, SHARDS_MAX, CATCH_UP, REBIRTH_BONUS, RESONANCE, REBIRTH_STAGE, REBIRTH_STEP, BALL_NAMES, OUTFITS, stageAt,
 } from './data.js';
 import { STATS, WHEN_STATE } from './stats.js';
 
@@ -460,4 +460,12 @@ export function weaponStats(levels, rebirths = 0, shift = 0) {
       afterimages: Math.min(12, WEAPON.afterimages + level('spin')),
     },
   };
+}
+
+// 一番強い攻撃（鉄球か稲妻）1 回分の威力が、10 の何乗か。積にすると数の上限を超えるので、桁で足す。
+// 何倍になったかを見せるためのもので、外した桁は含まない
+export function mightOf(save) {
+  const { stats } = weaponStats(save.levels, save.rebirths, stageAt(save.stage).shift);
+  const bolt = stats['bolt.damage'] > 0 ? Math.log10(stats['tech.damage']) + Math.log10(stats['bolt.damage']) : 0;
+  return Math.log10(stats.power) + Math.log10(stats.damage) + Math.max(0, bolt);
 }
