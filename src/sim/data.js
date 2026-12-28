@@ -89,6 +89,8 @@ export const STAGE_CURVE = {
   late: 10, lateBend: 0.5, lateBendStages: 17, lateStep: 0.3,
   // 転生 6 回目あたり（この番号）から先は、伸びをこれだけ足す。強化が安く感じられて、負けなくなるため
   farFrom: 30, farStep: 0.15,
+  // 転生 28 回目あたりから先も、同じ理由で足す。0.025 にすると、負ける回数が 2〜3 倍になる
+  deepFrom: 140, deepStep: 0.015,
   bite: 1.3, biteGrowth: 1.3,
   // 星の城から先で、噛む力が上がり始めるまでと、疲れ始めるまでの時間に掛ける。届かない挑戦を長く待たせないため
   lateHurry: 0.35,
@@ -140,7 +142,7 @@ function monsterOf(index) {
 function lateExponent(n) {
   if (n <= 0) return 0;
   const c = STAGE_CURVE;
-  return c.late * Math.min(n, c.lateBendStages) ** c.lateBend + c.lateStep * Math.max(0, n - c.lateBendStages) + c.farStep * Math.max(0, n - c.farFrom);
+  return c.late * Math.min(n, c.lateBendStages) ** c.lateBend + c.lateStep * Math.max(0, n - c.lateBendStages) + c.farStep * Math.max(0, n - c.farFrom) + c.deepStep * Math.max(0, n - c.deepFrom);
 }
 
 // HP の桁がこれを超えるステージでは、超えた桁（shift）を HP と攻撃の両方から外して計算する。
