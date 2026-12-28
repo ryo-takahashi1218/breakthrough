@@ -310,6 +310,18 @@ function toast(text) {
     { duration: TOAST_MS },
   );
   animation.onfinish = () => { element.hidden = true; };
+  placeToast();
+}
+
+// 結果の画面では、買い物のボタンに重ねないで、鉄球の見本の上に出す
+function placeToast() {
+  const { style } = byId('bulk-toast');
+  const { left, top, width, height } = previewCanvas.getBoundingClientRect();
+  const onPreview = game.screen === 'result' && width > 0;
+  style.top = onPreview ? `${top + height / 2}px` : '';
+  style.left = onPreview ? `${left}px` : '';
+  style.width = onPreview ? `${width}px` : '';
+  style.setProperty('--room', onPreview ? `${width}px` : '100vw');
 }
 
 // ボスに当てる前で、かべにも止められていなければ null（道のりを出す）
@@ -326,6 +338,7 @@ function showResult(result) {
   if (result?.foe) drawFoe(byId('result-foe'), { ...result.foe, stage: result.stage });
   preview.show(stageToPlay(), game.save, settings.isCalm());
   feats.show(game.save);
+  placeToast();
 }
 
 function chooseStage(stage) {

@@ -291,6 +291,8 @@ export function weaponLook(levels, rebirths = 0) {
 
 // 小さく描くので、縮めた 1 枚の絵にしておく。大きい絵を毎回縮めると重い
 const KIN_UNIT = 30;
+// 輪の半径がこれより小さいと（画面の論理 px）、鉄球も縮める
+const KIN_FULL_REACH = 130;
 let kin = { rebirths: 0, images: [] };
 
 function kinImage(rebirths) {
@@ -482,7 +484,8 @@ function drawKin(ctx, base, fx, run, orbit) {
     const { at, size, turn } = KIN_RINGS[ring];
     const count = counts[ring];
     const reach = orbit.reach * at;
-    const scale = size / s / KIN_UNIT;
+    // 小さい見本では、主人公を隠さないように輪に合わせて縮める
+    const scale = (size * Math.min(1, (orbit.reach * s) / KIN_FULL_REACH)) / s / KIN_UNIT;
     for (let k = 0; k < count; k += 1) {
       const angle = fx.clock * ORBIT_TURN * turn + (k * TURN) / count;
       const image = images[k % images.length];
