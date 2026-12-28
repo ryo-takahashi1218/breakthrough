@@ -87,6 +87,7 @@ export function isValidSave(value) {
       if (level === undefined && (value.version >= 3 || (value.version === 2 && !FIRST_IDS.has(id)))) return true;
       return isCount(level) && level <= Math.min(max, LEVEL_LIMIT);
     }) &&
+    (value.topHit === undefined || (Number.isFinite(value.topHit) && value.topHit >= 0)) &&
     isCount(value.stage) &&
     value.stage < (value.version === 4 ? STAGE_LIMIT : STAGES.length) &&
     typeof value.cleared === 'boolean' &&
@@ -226,6 +227,7 @@ export function applyResult(save, result) {
   const { shards, purse = 0 } = save;
   settle(save, result);
   save.kills += result.killed ?? 0;
+  if (result.topHit > (save.topHit ?? 0)) save.topHit = result.topHit;
   const fresh = collectFeats(save).length;
   if (fresh > 0) addShards(save, spent(save) * (save.rebirths ? FEAT_REWARD.later : FEAT_REWARD.first) * Math.min(FEAT_MAX, fresh), save.purse);
   return save.shards - Math.round(shards * 10 ** (purse - (save.purse ?? 0)));
@@ -286,7 +288,7 @@ function bonusOf(rebirths) {
 export const canDash = (save, { won }) => save.rebirths > 0 && won && save.stage < save.best;
 
 // 続けて passed ステージ駆け抜けたあと、一度にまとめて越えてよいステージの数。一番先の手前の 1 つは、必ず見せる
-export const leapSize = (save, passed) => Math.max(0, Math.min(passed < 5 ? 0 : passed < 20 ? 2 : 5, save.best - 1 - save.stage));
+export const leapSize = (save, passed) => Math.max(0, Math.min(passed < 5 ? 0 : passed < 20 ? 2 : passed < 80 ? 5 : passed < 200 ? 10 : 20, save.best - 1 - save.stage));
 
 const FEATURES = { 1: ['星の城', '駆け抜け'], 2: ['自動でまとめ買い'], 3: ['自動でもう一度'], 4: ['2 倍速'], 8: ['3 倍速'] };
 
@@ -313,6 +315,7 @@ export function rebirth(save) {
     feats: save.feats, kills: save.kills,
   };
   if (save.unit !== undefined) next.unit = save.unit;
+  if (save.topHit !== undefined) next.topHit = save.topHit;
   grantFeatured(next.levels, next.best);
   return next;
 }

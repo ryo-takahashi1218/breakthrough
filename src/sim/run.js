@@ -128,6 +128,7 @@ export function createRun(stageIndex, levels, seed, rebirths = 0) {
     shards: 0,
     earned: 0,
     dealt: Object.fromEntries(SOURCES.map((id) => [id, 0])),
+    topHit: 0,
     killed: 0,
     total: 0,
     ended: false,
@@ -490,6 +491,8 @@ export function resultOf(run) {
   return {
     stage: run.stageIndex, won: run.won, shards: run.shards, purse: run.stage.purse, killed: run.killed, total: run.total, ticks: run.tick,
     dealt: run.dealt,
+    // 一番大きいダメージが、10 の何乗か。桁を外す数がステージで違うので、この形で比べる
+    topHit: Math.log10(Math.max(1, Math.min(Number.MAX_VALUE, run.topHit))) + run.stage.shift,
     progress: run.won ? 1 : Math.min(1, run.walked / run.length),
   };
 }
@@ -640,6 +643,7 @@ export function damage(run, enemy, amount, dx, dy, extra, hits = 1) {
   const raw = Math.max(1, Math.round(Math.min(AMOUNT_MAX, amount) * (Math.min(AMOUNT_MAX, ratio) * run.weapon.ratioCut)));
   const dealt = Math.min(before, raw);
   const single = Math.max(1, Math.round(raw / hits));
+  if (single > run.topHit) run.topHit = single;
   run.dealt[extra.by ?? 'ball'] += dealt;
   let left = before - dealt;
   if (left < enemy.maxHp * 1e-12) left = 0;

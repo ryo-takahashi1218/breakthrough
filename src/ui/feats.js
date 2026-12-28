@@ -1,5 +1,6 @@
 import { FEATS, featNow, placeAtStage } from '../sim/feats.js';
-import { formatNumber } from './format.js';
+import { stageAt } from '../sim/data.js';
+import { formatNumber, formatPower } from './format.js';
 import { createGallery } from './gallery.js';
 
 const TEXTS = {
@@ -33,6 +34,23 @@ function goalRow(save, feat) {
   return row;
 }
 
+function statRows(save) {
+  const { place } = stageAt(save.best);
+  const rows = [
+    // 前の版からの保存データには、次の挑戦まで無い
+    ['1 発の最大ダメージ', save.topHit === undefined ? '次の挑戦から残る' : formatPower(save.topHit)],
+    ['一番先のステージ', `${save.best + 1}${place ? `（${place}）` : ''}`],
+    ['倒したモンスター', `${formatNumber(save.kills)} 体`],
+    ['挑戦', `${formatNumber(save.attempts)} 回`],
+    ['転生', `${save.rebirths} 回`],
+  ];
+  return rows.map(([name, value]) => {
+    const row = make('li', '');
+    row.append(make('span', '', name), make('b', '', value));
+    return row;
+  });
+}
+
 export function createFeats(root) {
   const dialog = byId('feats-dialog');
   const close = () => { dialog.hidden = true; };
@@ -45,6 +63,7 @@ export function createFeats(root) {
   root.addEventListener('click', () => {
     const have = new Set(current.feats);
     const rest = FEATS.filter(({ id }) => !have.has(id));
+    list('feats-stats', statRows(current));
     // 組ごとに、次の 1 つだけを目標として見せる
     list('feats-next', rest.filter((feat, i) => rest.findIndex(({ kind }) => kind === feat.kind) === i).map((feat) => goalRow(current, feat)));
     list('feats-done', FEATS.filter(({ id }) => have.has(id)).map((feat) => make('li', '', `✓ ${textOf(feat)}`)));

@@ -25,6 +25,12 @@ function power(value, round, shift) {
   return `${round((value / 10 ** exponent) * 100 + nudgeOf(round)) / 100}e${exponent + shift}`;
 }
 
+// 10 の何乗かで持っている数
+export function formatPower(exponent, digits = 3) {
+  const shift = Math.max(0, Math.floor(exponent) - 12);
+  return formatNumber(10 ** (exponent - shift), digits, Math.floor, shift);
+}
+
 // 持っている数は切り捨て（多く見せない）、値段は切り上げ（安く見せない）
 // shift は、value から外してある桁
 export function formatNumber(value, digits = 4, round = Math.floor, shift = 0) {

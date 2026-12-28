@@ -349,6 +349,9 @@ button {
 #feats-dialog p { font-size: 13px; }
 #feats-dialog h3 { margin: 10px 0 6px; font-size: 14px; color: var(--line); }
 #feats-dialog ul { display: grid; gap: 6px; list-style: none; font-size: 14px; text-align: left; }
+#feats-stats li { display: flex; justify-content: space-between; gap: 8px; padding-bottom: 4px; border-bottom: 1px solid #2c3150; }
+#feats-stats b { color: #ffd76a; }
+#feats-stats li:first-child b { font-size: 18px; color: #ff7ae0; }
 .feat-goal { display: grid; grid-template-columns: 1fr auto; gap: 4px 8px; padding: 8px 10px; border: 1px solid #2c3150; border-radius: 10px; background: #14172c; font-weight: 800; }
 .feat-now { font-size: 12px; opacity: 0.8; }
 .feat-bar { grid-column: 1 / -1; height: 6px; overflow: hidden; border-radius: 3px; background: #343a5c; }
