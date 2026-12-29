@@ -295,7 +295,8 @@ button {
 .locked-skill b { font-size: 14px; }
 
 #hud-treasure { position: absolute; top: calc(100% + 4px); left: 10px; padding: 2px 10px; border: 2px solid #ffd76a; border-radius: 12px; background: rgb(60 34 4 / 85%); font-size: 13px; font-weight: 900; color: #ffd76a; box-shadow: 0 0 12px rgb(255 215 106 / 70%); pointer-events: none; }
-#hud-rate { position: absolute; top: 100%; right: 12px; font-size: 12px; font-weight: 900; color: #ffd76a; pointer-events: none; }
+#hud-rate:not(:empty) { padding: 0 6px; }
+#hud-rate { position: absolute; top: calc(100% + 1px); right: 8px; border-radius: 8px; background: rgb(10 11 22 / 72%); font-size: 12px; font-weight: 900; color: #ffd76a; pointer-events: none; }
 #rebirth-status { display: flex; flex-wrap: wrap; justify-content: center; column-gap: 10px; font-size: 11px; font-weight: 800; color: #ffa8ec; }
 #tabs { display: grid; flex: none; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; width: min(360px, 100%); }
 .tab { position: relative; min-width: 0; min-height: 44px; border: 0; border-bottom: 3px solid #2c3150; border-radius: 8px 8px 0 0; background: #11132a; color: #9aa2c8; font-size: 11px; white-space: nowrap; }

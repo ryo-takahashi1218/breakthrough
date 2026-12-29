@@ -18,6 +18,8 @@ export const POP_TICKS = 10;
 export const BREAK_TICKS = Math.round(0.7 * TICKS_PER_SECOND);
 export const CRACKS = 11;
 export const CRACK_POINTS = 6;
+// 初めて当たってからこの間に倒したら「一撃！」を出す。同じ強さのボスは 7 秒より長くかかる
+const BLOW_TICKS = 18;
 export const FINALE_CENTER = { x: FIELD.w / 2, y: 250 };
 // 一掃の段：直近 1 秒に倒した数がこれ以上で 1・2・3 段目
 export const SWEEP_TIERS = [10, 21, 33];
@@ -145,7 +147,8 @@ export function createEffects(seed, shardTarget, { calm = false, powerRatio = 0 
     lastHurtGlowAt: -Infinity,
     bannerTicks: 0,
     defeatAge: -1,
-    finale: { age: -1, x: 0, y: 0, cracks: new Float32Array(CRACKS * CRACK_POINTS * 2) },
+    bossHitAt: -1,
+    finale: { age: -1, blow: false, x: 0, y: 0, cracks: new Float32Array(CRACKS * CRACK_POINTS * 2) },
   };
 }
 
@@ -276,6 +279,7 @@ export function playEvents(fx, run, events, look) {
     if (event.type === 'hit') {
       const { x, y, dx, dy } = event;
       countDrop(fx, event);
+      if (event.kind === 'boss' && fx.bossHitAt < 0) fx.bossHitAt = fx.wallTicks;
       if (event.gained > 0) {
         fx.pendingGain += event.gained;
         gainedAt = event;
@@ -406,6 +410,7 @@ function countDrop(fx, { x, y, damage }) {
 function startFinale(fx, x, y) {
   const { finale, rng } = fx;
   finale.age = 0;
+  finale.blow = fx.wallTicks - fx.bossHitAt <= BLOW_TICKS;
   // 出てすぐに倒すと、ボスの名前の帯が「ブレイクスルー！」に重なる
   fx.bannerTicks = 0;
   finale.x = x;

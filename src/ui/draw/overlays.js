@@ -11,6 +11,8 @@ const FONT_FAMILY = '"Hiragino Sans", "Noto Sans JP", system-ui, sans-serif';
 const BANNER_FONT = `900 30px ${FONT_FAMILY}`;
 const FINALE_FONT = `900 41px ${FONT_FAMILY}`;
 const FINALE_WIDTH = 340;
+const BLOW_FONT = `900 84px ${FONT_FAMILY}`;
+const BLOW_RISE = 82;
 const BANNER_Y = FIELD.h / 3;
 const BANNER_HALF = 27;
 const BREAK_FONT = `900 54px ${FONT_FAMILY}`;
@@ -107,6 +109,18 @@ function drawSplitText(ctx, base, scale, gap) {
   }
 }
 
+function drawBlow(ctx, base, scale) {
+  placeAt(ctx, base, FINALE_CENTER.x, FINALE_CENTER.y - BLOW_RISE, -0.07, scale);
+  ctx.font = BLOW_FONT;
+  for (const [color, width] of [[INK, 18], ['#ff3d6e', 9]]) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.strokeText('一撃！', 0, 0, FINALE_WIDTH);
+  }
+  ctx.fillStyle = '#ffffff';
+  ctx.fillText('一撃！', 0, 0, FINALE_WIDTH);
+}
+
 export function drawFinaleText(ctx, base, finale) {
   if (finale.age < 2) return;
   const t = Math.min(1, (finale.age - 2) / TEXT_IN_TICKS);
@@ -133,6 +147,7 @@ export function drawFinaleText(ctx, base, finale) {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   drawSplitText(ctx, base, 1 + (1 - t) ** 2 * 1.6, t === 1 ? 4 : 0);
+  if (finale.blow) drawBlow(ctx, base, 1 + (1 - t) ** 2 * 2.4);
   ctx.globalAlpha = 1;
 }
 
