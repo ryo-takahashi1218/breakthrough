@@ -134,6 +134,8 @@ export function createRun(stageIndex, levels, seed, rebirths = 0, special = null
     killed: 0,
     // この挑戦で、大物に入った一番多いひびの数
     cracked: 0,
+    // 主人公に触れているモンスターの数
+    touching: 0,
     total: 0,
     ended: false,
     won: false,
@@ -352,6 +354,9 @@ export function step(run) {
 }
 
 // Math.hypot と ** は、使い捨てのメモリを多く作って画面が止まる回を生むので使わない
+// 噛める数（MAX_BITERS）の倍まで触れさせる。群れの 1 体ぶんの幅は CROWD_GAP（画面の px）
+const MAX_TOUCHING = MAX_BITERS * 2;
+const CROWD_GAP = 4;
 const square = (x) => x * x;
 export const lengthOf = (x, y) => Math.sqrt(x * x + y * y);
 const touches = (enemy, hero) => lengthOf(enemy.x - hero.x, enemy.y - hero.y) <= enemy.r + HERO.r + TOUCH_SLACK;
@@ -412,17 +417,28 @@ function cool(run) {
   run.rage -= 1;
 }
 
-// モンスターは主人公へ歩き、体が触れる所で止まる
+// モンスターは主人公へ歩き、体が触れる所で止まる。
+// 噛める数より多く触れたら、残りはまわりに群れて待つ。全員が進むと、1 点に重なって主人公の下に隠れる
 function approach(run) {
   const { hero, view, enemies } = run;
   const speed = (MONSTER_SPEED / view.scale) * (1 - run.stats['enemy.slow']);
+  const full = run.touching >= MAX_TOUCHING;
+  const gap = square(CROWD_GAP / view.scale);
+  let touching = 0;
+  let waiting = 0;
   for (const enemy of enemies) {
     if (!enemy.alive || enemy.kind !== 'monster' || enemy.frozen > 0) continue;
     const dx = enemy.x - hero.x;
     const dy = enemy.y - hero.y;
     const distance = Math.sqrt(dx * dx + dy * dy);
     const near = enemy.r + HERO.r;
-    const to = Math.max(near, distance - speed);
+    let stop = near;
+    if (distance <= near + TOUCH_SLACK) touching += 1;
+    else if (full) {
+      waiting += 1;
+      stop = Math.min(distance, near + Math.sqrt(waiting * gap));
+    }
+    const to = Math.max(stop, distance - speed);
     if (distance === 0) {
       enemy.y = hero.y - near;
     } else if (to !== distance) {
@@ -430,6 +446,7 @@ function approach(run) {
       enemy.y = hero.y + (dy / distance) * to;
     }
   }
+  run.touching = touching;
 }
 
 // かべとボスに触れるまで歩き、歩いた分だけ敵を下へ流す
