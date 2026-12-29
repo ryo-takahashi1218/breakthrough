@@ -78,6 +78,7 @@ button {
 #title-screen #keep-button { width: auto; margin: -10px 0; min-height: var(--tap-size); padding: 0 10px; border: 0; background: none; font-size: 12px; text-decoration: underline; color: #ffa8ec; }
 #news-list { max-height: 38vh; padding: 0 12px; overflow-y: auto; border: 1px solid #4f8999; border-radius: 10px; text-align: left; line-height: 1.5; touch-action: pan-y; }
 #news-list section { padding: 8px 0; }
+#news-list button { display: block; width: 100%; border: 0; border-top: 1px solid #2c3150; border-radius: 0; background: none; font-size: 13px; color: var(--line); touch-action: pan-y; }
 #news-list h3 { display: flex; justify-content: space-between; font-size: 14px; color: #ffd76a; }
 #news-list time { font-size: 12px; color: var(--text); opacity: 0.7; }
 #news-list ul { padding-left: 1.2em; }

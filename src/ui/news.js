@@ -3,6 +3,9 @@ import { VERSION, VERSIONS } from './versions.js';
 
 // 最後にアップデート情報を開いたときの版
 const READ_KEY = 'breakthrough-news-read';
+// 初めに見せる、遊びを足した版の数と、読んでいない直近の版の数
+const BIG = 8;
+const NEAR = 3;
 
 function readVersion() {
   try {
@@ -48,12 +51,28 @@ function unreadCount() {
 export function showNews(root, played) {
   root.querySelector('#version').textContent = `Ver. ${VERSION}`;
   const entries = VERSIONS.map(entry);
-  root.querySelector('#news-list').append(...entries);
+  const box = root.querySelector('#news-list');
+  box.append(...entries);
   const news = root.querySelector('#news');
   // 初めて遊ぶ人には、どの版も新しくない
   const unread = played ? unreadCount() : 0;
   for (const each of entries.slice(0, unread)) each.classList.add('fresh');
   news.classList.toggle('fresh', unread > 0);
+  // 新しい遊びが埋もれないように、初めは、最新の版・読んでいない直近の版・遊びを足した版（x.y.0）の新しいものだけを見せる
+  let big = 0;
+  const rest = entries.filter((each, i) => {
+    if (VERSIONS[i].version.endsWith('.0')) big += 1;
+    else if (i >= Math.min(NEAR, Math.max(1, unread))) return true;
+    return big > BIG;
+  });
+  for (const each of rest) each.hidden = true;
+  const more = make('button', '前の版も全部見る');
+  more.type = 'button';
+  more.addEventListener('click', () => {
+    for (const each of rest) each.hidden = false;
+    more.hidden = true;
+  });
+  box.append(more);
   if (!played) markRead();
   news.addEventListener('toggle', () => {
     if (!news.open) return;
