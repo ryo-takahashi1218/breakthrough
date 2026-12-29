@@ -21,7 +21,7 @@ export function createHud(root) {
   const special = root.querySelector('#hud-special');
   const rate = root.querySelector('#hud-rate');
   const applyRate = (value) => { rate.textContent = value > 0 ? `+${formatNumber(value, 3, Math.floor, current.stage.purse)}/秒` : ''; };
-  const shown = { rate: null, plan: null, stage: null, hp: null, road: null, passed: null, boss: null, roadHidden: null, bossHp: null, shards: null, pop: null };
+  const shown = { kills: null, rate: null, plan: null, stage: null, hp: null, road: null, passed: null, boss: null, roadHidden: null, bossHp: null, shards: null, pop: null };
   let walls = [];
   let current = null;
   // 表示するかけらから外してある桁
@@ -54,7 +54,9 @@ export function createHud(root) {
     special.hidden = !run.special;
     special.textContent = SPECIALS[run.special]?.mark ?? '';
     shown.passed = null;
+    shown.kills = null;
   };
+  const applyKills = (value) => { if (value > 0) special.textContent = `${SPECIALS.march.mark}　${formatNumber(value)} 体`; };
   const applyPassed = (count) => walls.forEach(({ mark }, i) => mark.classList.toggle('passed', i < count));
   const applyBoss = (value) => { bossBar.hidden = !value; };
   const applyRoadHidden = (value) => { road.hidden = value; };
@@ -90,6 +92,7 @@ export function createHud(root) {
       change('pop', fx.popTicks, applyPop);
       // 毎 tick 書き換えると読めないので、4 分の 1 秒ごとにする
       if (fx.wallTicks % 15 === 0 || fx.wallTicks < 2) change('rate', Math.floor(fx.rate), applyRate);
+      if (run.special === 'march' && fx.wallTicks % 6 === 0) change('kills', run.killed, applyKills);
     },
   };
 }

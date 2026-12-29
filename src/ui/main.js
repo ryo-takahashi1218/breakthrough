@@ -143,6 +143,8 @@ function passGuide(ticks) {
 const stageToPlay = () => chosen ?? game.save.stage;
 
 const newSeed = () => fixedSeed ?? Math.floor(Math.random() * MAX_SEED);
+// 大行進で、倒した数を知らせる下限
+const MANY_KILLS = 100;
 // 次の挑戦の種。先に決めておき、特別な回が来るなら結果の画面で知らせる
 let nextSeed = newSeed();
 
@@ -296,7 +298,8 @@ function finishAttempt() {
   } else if (newUnit !== null) {
     toast(unitText(newUnit));
     newUnit = null;
-  } else if (newTop && !bought) toast('最大ダメージ更新！', newTop);
+  } else if (attempt.run.special === 'march' && result.killed >= MANY_KILLS && !bought) toast(`${formatNumber(result.killed)} 体なぎ払った！`, '大行進');
+  else if (newTop && !bought) toast('最大ダメージ更新！', newTop);
   showResult({ ...result, shards: dashShards(), foe, last, opened, gift, hadFirst, special: attempt.run.special });
   dash = NO_DASH;
   if (autoOn('retry')) countDown(AUTO_RETRY_TICKS);

@@ -132,6 +132,8 @@ export function createRun(stageIndex, levels, seed, rebirths = 0, special = null
     dealt: Object.fromEntries(SOURCES.map((id) => [id, 0])),
     topHit: 0,
     killed: 0,
+    // この挑戦で、大物に入った一番多いひびの数
+    cracked: 0,
     total: 0,
     ended: false,
     won: false,
@@ -626,6 +628,11 @@ export function outward(run, enemy) {
   return away;
 }
 
+// 大物だけに掛かる倍率（ひびの分も）は桁で伸び、敵の HP はそれに合わせて重い。
+// モンスターにもこの割合だけ通す。通さないと、星の城から先で 1 体も倒れない。増やすと、回復が続いて挑戦が長引く
+// 転生 1 回目のうちは、一度も負けずに進めてしまうので小さくする
+const MONSTER_SHARE = { early: 3e-6, earlyLast: REBIRTH_STAGE + 5, late: 0.003 };
+
 const AMOUNT_MAX = 1e300;
 
 // hit の出来事は 1 tick・1 体に 1 つ。2 回目からは hits に足す
@@ -636,7 +643,10 @@ export function damage(run, enemy, amount, dx, dy, extra, hits = 1) {
   if (big) healByBigHit(run);
   let ratio = stats.damage * (1 + run.rage * stats['rage.damage']) * (1 + enemy.cracks * stats['shell.weaken']);
   if (big) ratio *= stats['big.damage'] * bonus(run, enemy.kind, 'damage');
-  else if (enemy.gold) ratio *= bonus(run, 'gold', 'damage');
+  else {
+    if (run.stageIndex >= REBIRTH_STAGE) ratio *= Math.max(1, stats['big.damage'] * bonus(run, 'boss', 'damage') * (1 + run.cracked * stats['shell.weaken']) * (run.stageIndex <= MONSTER_SHARE.earlyLast ? MONSTER_SHARE.early : MONSTER_SHARE.late));
+    if (enemy.gold) ratio *= bonus(run, 'gold', 'damage');
+  }
   if (run.lastStandTicks > 0) ratio *= stats['lastStand.damage'];
   if (enemy.frozen > 0) ratio *= stats['freeze.damage'];
   const before = enemy.hp;
@@ -684,6 +694,7 @@ function crack(run, enemy) {
   const lost = 1 - enemy.hp / enemy.maxHp;
   while (enemy.cracks < count && lost >= (first ? enemy.cracks / count : (enemy.cracks + 1) / (count + 1))) {
     enemy.cracks += 1;
+    if (enemy.cracks > run.cracked) run.cracked = enemy.cracks;
     const { x, y, r } = enemy;
     run.events.push({ type: 'shellBreak', x, y, r, boss: enemy.kind === 'boss' });
     run.shellQueue.push({ x, y, r });
