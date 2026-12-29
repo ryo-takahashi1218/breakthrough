@@ -299,15 +299,23 @@ function bonusOf(rebirths) {
   };
 }
 
-// 転生したあとの戻り道で、強化の画面を挟まずに次へ進むか。一番先のステージの前では止まり、強化を選べるようにする
 // お宝ラッシュ。chance の割合で起き、かけらが shards 倍になる
 export const TREASURE = { chance: 0.2, shards: 5 };
 // 挑戦の中の乱数と同じ並びにならないように、種をずらす
 const TREASURE_SALT = 0x7ea68;
 
-export const hasTreasure = (save, stage, seed) => save.rebirths > 0 && stage === save.stage && save.stage >= save.best
-  && createRng((seed ^ TREASURE_SALT) >>> 0)() < TREASURE.chance;
+// 巨大鉄球。お宝ラッシュと同じ抽選の、反対の端で当てるので、重ならない
+export const GIANT = { chance: 0.15, damage: 3, size: 1.7 };
 
+// その回だけの特別なこと。'treasure' か 'giant'、無ければ null
+export function specialOf(save, stage, seed) {
+  if (save.rebirths === 0 || stage !== save.stage || save.stage < save.best) return null;
+  const drawn = createRng((seed ^ TREASURE_SALT) >>> 0)();
+  if (drawn < TREASURE.chance) return 'treasure';
+  return drawn >= 1 - GIANT.chance ? 'giant' : null;
+}
+
+// 転生したあとの戻り道で、強化の画面を挟まずに次へ進むか。一番先のステージの前では止まり、強化を選べるようにする
 export const canDash = (save, { won }) => save.rebirths > 0 && won && save.stage < save.best;
 
 // 続けて passed ステージ駆け抜けたあと、一度にまとめて越えてよいステージの数。一番先の手前の 1 つは、必ず見せる
@@ -412,7 +420,7 @@ function resonate(stats) {
   }
 }
 
-function statsOf(buckets, bonus, resonant, cuts) {
+function statsOf(buckets, bonus, resonant, cuts, giant) {
   const stats = {};
   for (const [name, { init, min = -Infinity, max = Infinity }] of Object.entries(STATS)) {
     let add = 0;
@@ -426,6 +434,10 @@ function statsOf(buckets, bonus, resonant, cuts) {
     stats[name] = Math.min(max, Math.max(min, (init + add) * mul));
   }
   stats.damage *= bonus.damage;
+  if (giant) {
+    stats.damage *= GIANT.damage;
+    stats['ball.radius'] *= GIANT.size;
+  }
   stats.shards *= bonus.shards;
   stats.hp *= bonus.hp;
   stats['walk.speed'] *= bonus.walk;
@@ -438,16 +450,16 @@ function statsOf(buckets, bonus, resonant, cuts) {
 }
 
 // shift は、敵の HP から外した桁（stageAt）
-export function weaponStats(levels, rebirths = 0, shift = 0) {
+export function weaponStats(levels, rebirths = 0, shift = 0, giant = false) {
   const { cuts, tech, ratio } = cutsOf(shift);
   const { base, cond } = collect(levels, cuts);
   const bonus = bonusOf(rebirths);
   const resonant = rebirths > 0;
-  const stats = statsOf([base], bonus, resonant, cuts);
+  const stats = statsOf([base], bonus, resonant, cuts, giant);
   const variants = [stats];
   // mask は WHEN_STATE の順のビット
   const variant = (mask) => (variants[mask] ??=
-    statsOf([base, ...WHEN_STATE.filter((_, i) => mask & (1 << i)).map((when) => cond[when] ?? {})], bonus, resonant, cuts));
+    statsOf([base, ...WHEN_STATE.filter((_, i) => mask & (1 << i)).map((when) => cond[when] ?? {})], bonus, resonant, cuts, giant));
   const level = (id) => levels[id] ?? 0;
   return {
     stats,

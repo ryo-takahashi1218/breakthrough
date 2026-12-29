@@ -1,5 +1,5 @@
 import { HERO, WALL_RADIUS } from '../sim/data.js';
-import { TREASURE } from '../sim/meta.js';
+import { GIANT, TREASURE } from '../sim/meta.js';
 import { POP_TICKS } from './effects.js';
 import { formatNumber } from './format.js';
 import { bossNameOf } from './palette.js';
@@ -18,8 +18,7 @@ export function createHud(root) {
   const bossName = bossBar.querySelector('b');
   const wallet = root.querySelector('#hud-shards');
   const count = root.querySelector('#hud-shard-count');
-  const treasure = root.querySelector('#hud-treasure');
-  treasure.textContent = `お宝 ×${TREASURE.shards}`;
+  const special = root.querySelector('#hud-special');
   const rate = root.querySelector('#hud-rate');
   const applyRate = (value) => { rate.textContent = value > 0 ? `+${formatNumber(value, 3, Math.floor, current.stage.purse)}/秒` : ''; };
   const shown = { rate: null, plan: null, stage: null, hp: null, road: null, passed: null, boss: null, roadHidden: null, bossHp: null, shards: null, pop: null };
@@ -52,7 +51,8 @@ export function createHud(root) {
     goal.className = 'goal';
     marks.replaceChildren(...walls.map(({ mark }) => mark), goal);
     bossName.textContent = bossNameOf(run.stage);
-    treasure.hidden = !run.treasure;
+    special.hidden = !run.treasure && !run.giant;
+    special.textContent = run.giant ? `巨大 ×${GIANT.damage}` : `お宝 ×${TREASURE.shards}`;
     shown.passed = null;
   };
   const applyPassed = (count) => walls.forEach(({ mark }, i) => mark.classList.toggle('passed', i < count));

@@ -68,11 +68,11 @@ function wallWeight(stage, k) {
   return wallFirst + ((wallLast - wallFirst) * (k - 1)) / (stage.walls - 1);
 }
 
-// treasure は、お宝ラッシュの回
-export function createRun(stageIndex, levels, seed, rebirths = 0, treasure = false) {
+// special は、その回だけの特別なこと（specialOf）
+export function createRun(stageIndex, levels, seed, rebirths = 0, special = null) {
   const stage = stageAt(stageIndex);
-  const weapon = weaponStats(levels, rebirths, stage.shift);
-  if (treasure) weapon.stats.shards *= TREASURE.shards;
+  const weapon = weaponStats(levels, rebirths, stage.shift, special === 'giant');
+  if (special === 'treasure') weapon.stats.shards *= TREASURE.shards;
   const rng = createRng(seed);
   const view = viewFor(weapon.reach);
   // 道の先から順に並べる。y は歩き始める前の座標
@@ -107,7 +107,8 @@ export function createRun(stageIndex, levels, seed, rebirths = 0, treasure = fal
     bigs: [],
     weapon,
     stats: weapon.stats,
-    treasure,
+    treasure: special === 'treasure',
+    giant: special === 'giant',
     angle: START_ANGLE,
     waves: 0,
     charge: 0,

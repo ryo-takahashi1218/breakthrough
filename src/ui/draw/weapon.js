@@ -3,7 +3,7 @@ import { BLADE_CYAN, BLADE_LIGHT, GOLD, INK } from '../palette.js';
 import { sprites } from '../sprites.js';
 import { BALL_FORMS, BALL_RANKS, RANK_REACH, paintBlades, paintEmblem, paintRim } from './ball-forms.js';
 import { placeAt, stamp } from './base.js';
-import { heroScale, scaleOf, shownWeapon } from './camera.js';
+import { giantScale, heroScale, scaleOf, shownWeapon } from './camera.js';
 import { wearOf } from './outfit.js';
 import { burstOf } from './sweep.js';
 import { RAINBOW, drawBeams, drawDisc, speedTier } from './whirl.js';
@@ -469,7 +469,7 @@ export const shownAngle = (fx, run) => (speedTier(run.weapon.spin) >= 2 ? fx.clo
 function orbitOf(run, weapon) {
   const s = scaleOf(run);
   const [least, most] = ORBIT_SIZE;
-  const ballRadius = Math.max(least / s, Math.min(most / s, weapon.ballRadius));
+  const ballRadius = Math.max(least / s, Math.min((most * giantScale(run)) / s, weapon.ballRadius));
   const edge = Math.min(weapon.reach + weapon.ballRadius, DISC_REACH / s);
   return { ...weapon, ballRadius, reach: Math.max(weapon.grip + ballRadius, edge - ballRadius * 0.6), spin: 0.3, count: Math.min(weapon.count, ORBIT_BALLS) };
 }

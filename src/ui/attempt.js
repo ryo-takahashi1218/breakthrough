@@ -12,8 +12,8 @@ const DASH_VICTORY_TICKS = Math.round(0.5 * TICKS_PER_SECOND);
 const VICTORY_TICKS = Math.round(1.8 * TICKS_PER_SECOND);
 
 // 1 回の挑戦。ルールの 1 tick と、決着のあとの演出を進める
-export function createAttempt({ stageIndex, levels, rebirths, seed, shardTarget, calm, look, sound = null, treasure = false }) {
-  const run = createRun(stageIndex, levels, seed, rebirths, treasure);
+export function createAttempt({ stageIndex, levels, rebirths, seed, shardTarget, calm, look, sound = null, special = null }) {
+  const run = createRun(stageIndex, levels, seed, rebirths, special);
   const effects = createEffects(seed, shardTarget, { calm, powerRatio: Math.min(1, levels.power / FULL_POWER) });
   warmDiscs(look);
   warmKin(rebirths);
