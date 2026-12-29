@@ -20,6 +20,7 @@ import { showNews } from './news.js';
 import { createFeats, featToast } from './feats.js';
 import { FEATS } from '../sim/feats.js';
 import { createSettings } from './settings.js';
+import { createPace } from './pace.js';
 import { SPECIALS } from './specials.js';
 import { askToKeep, shouldBackUp } from './keep.js';
 import { keepForOffline } from './offline.js';
@@ -517,9 +518,15 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('load', keepForOffline);
 askToKeep();
 const awake = createAwake();
+const pace = createPace((ratio) => {
+  view.maxRatio = ratio;
+  fitScreen();
+});
 startLoop(speed, (ticks) => {
   // 「自動でもう一度」を待つ間も消さない
   awake.keep(game.screen === 'run' || retryIn > 0);
+  if (paused || game.screen !== 'run') pace.rest();
+  else pace.frame(performance.now());
   if (paused || ticks === 0) return;
   if (game.screen === 'result') {
     preview.advance(ticks, settings.isCalm());
