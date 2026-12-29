@@ -136,6 +136,8 @@ export function createRun(stageIndex, levels, seed, rebirths = 0, special = null
     cracked: 0,
     // 主人公に触れているモンスターの数
     touching: 0,
+    // この tick に大物が割れた
+    blast: false,
     total: 0,
     ended: false,
     won: false,
@@ -335,6 +337,10 @@ export function step(run) {
     events.push({ type: 'lastStand', x: hero.x, y: hero.y });
   }
   if (hero.hp > 0 || run.lastStandTicks > 0) attack(run, rush);
+  if (run.blast) {
+    run.blast = false;
+    blast(run);
+  }
   if (run.lastStandTicks > 0) {
     run.lastStandTicks -= 1;
     // 暴れている間に回復した分では立ち直らない
@@ -357,6 +363,8 @@ export function step(run) {
 // 噛める数（MAX_BITERS）の倍まで触れさせる。群れの 1 体ぶんの幅は CROWD_GAP（画面の px）
 const MAX_TOUCHING = MAX_BITERS * 2;
 const CROWD_GAP = 4;
+// 吹き飛ぶ距離と、届く範囲（画面の px）
+const BLAST = { base: 20, perKnockback: 0.25, range: 170 };
 const square = (x) => x * x;
 export const lengthOf = (x, y) => Math.sqrt(x * x + y * y);
 const touches = (enemy, hero) => lengthOf(enemy.x - hero.x, enemy.y - hero.y) <= enemy.r + HERO.r + TOUCH_SLACK;
@@ -705,6 +713,19 @@ export function damage(run, enemy, amount, dx, dy, extra, hits = 1) {
   if (killed) kill(run, enemy, event);
 }
 
+// 大物が割れた勢いで、取り囲んだモンスターを外へ飛ばす。飛ぶ距離は「吹っ飛ばし」で伸びる。
+// 鉄球が当たるたびに飛ばすと、近づけなくなって噛まれない
+function blast(run) {
+  const speed = ((BLAST.base + BLAST.perKnockback * run.stats.knockback) / run.view.scale) * (1 - KNOCKBACK_DECAY);
+  for (const enemy of run.enemies) {
+    if (!enemy.alive || enemy.kind !== 'monster') continue;
+    const { distance, dx, dy } = outward(run, enemy);
+    if (distance > BLAST.range / run.view.scale) continue;
+    enemy.vx = dx * speed;
+    enemy.vy = dy * speed;
+  }
+}
+
 // 残りの HP が区切りを下回るたびに割れる
 function crack(run, enemy) {
   const count = Math.round(run.stats['shell.count']);
@@ -713,6 +734,7 @@ function crack(run, enemy) {
   while (enemy.cracks < count && lost >= (first ? enemy.cracks / count : (enemy.cracks + 1) / (count + 1))) {
     enemy.cracks += 1;
     if (enemy.cracks > run.cracked) run.cracked = enemy.cracks;
+    run.blast = true;
     const { x, y, r } = enemy;
     run.events.push({ type: 'shellBreak', x, y, r, boss: enemy.kind === 'boss' });
     run.shellQueue.push({ x, y, r });
@@ -736,6 +758,7 @@ function kill(run, enemy, event) {
   run.killed += enemy.stack;
   if (stats['blow.damage'] > 0) run.charge = Math.min(1, run.charge + enemy.stack / stats['blow.kills']);
   if (enemy.gold) event.gold = true;
+  if (enemy.kind !== 'monster') run.blast = true;
   if (boss) run.won = true;
   else if (stats['burst.chance'] > 0 && run.rng() < stats['burst.chance']) {
     addBurst(run, enemy, 0);
