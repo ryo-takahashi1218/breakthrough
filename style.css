@@ -243,6 +243,9 @@ button {
 /* 3 桁のステージ番号と「転生する」が並んでも、はみ出さない */
 @media (max-width: 350px), (orientation: landscape) { #retry-button.beside { font-size: 14px; } }
 #rebirth-button { flex: none; padding: 0 14px; border-color: #ff7ae0; background: #3a1c48; }
+/* 次が特別な回のときの予告 */
+#retry-button[data-next] { position: relative; border-color: #ffd76a; box-shadow: 0 0 14px rgb(255 215 106 / 60%); }
+#retry-button[data-next]::before { content: attr(data-next); position: absolute; top: -8px; left: 8px; padding: 0 8px; border-radius: 8px; background: #ffd76a; font-size: 11px; font-weight: 900; line-height: 16px; color: #2a1a04; }
 #retry-button.pulse { animation: retry-pulse 0.9s ease-in-out infinite alternate; }
 #rebirth-button.pulse { animation: rebirth-pulse 0.9s ease-in-out infinite alternate; }
 @keyframes retry-pulse {

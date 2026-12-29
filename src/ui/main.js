@@ -143,12 +143,22 @@ function passGuide(ticks) {
 const stageToPlay = () => chosen ?? game.save.stage;
 
 const newSeed = () => fixedSeed ?? Math.floor(Math.random() * MAX_SEED);
+// 次の挑戦の種。先に決めておき、特別な回が来るなら結果の画面で知らせる
+let nextSeed = newSeed();
+
+function showNext() {
+  const special = specialOf(game.save, stageToPlay(), nextSeed);
+  const { dataset } = byId('retry-button');
+  if (special) dataset.next = SPECIALS[special].next;
+  else delete dataset.next;
+}
 
 function startAttempt() {
   rehearsal.finish();
   const { save } = game;
   rememberUpgrades(save);
-  const seed = newSeed();
+  const seed = nextSeed;
+  nextSeed = newSeed();
   look = weaponLook(save.levels, save.rebirths);
   const special = specialOf(save, stageToPlay(), seed);
   attempt = createAttempt({ stageIndex: stageToPlay(), levels: save.levels, rebirths: save.rebirths, seed, shardTarget, calm: settings.isCalm(), look, sound, special });
@@ -356,6 +366,7 @@ function showResult(result) {
   showScreen('result');
   showAutos();
   fillResult(result, game.save, stageToPlay(), loaded.refunded, settings.isCalm());
+  showNext();
   if (result?.foe) drawFoe(byId('result-foe'), { ...result.foe, stage: result.stage });
   preview.show(stageToPlay(), game.save, settings.isCalm());
   feats.show(game.save);
@@ -365,6 +376,7 @@ function showResult(result) {
 function chooseStage(stage) {
   chosen = stage === game.save.stage ? null : stage;
   showStage(game.save, stage);
+  showNext();
   preview.show(stage, game.save, settings.isCalm());
 }
 
