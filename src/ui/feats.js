@@ -9,7 +9,7 @@ const TEXTS = {
   kills: (need) => `${formatNumber(need)} 体倒す`,
   rebirths: (need) => `${need} 回転生する`,
   kinds: (need) => `強化を ${need} 種そろえる`,
-  level: (need) => `どれかの強化を ${need} 段にする`,
+  level: (need) => `どれかの強化を ${formatNumber(need)} 段にする`,
   conquests: (need) => (need === 1 ? `全 ${STAGE_LIMIT} ステージを制覇する` : `ステージ ${STAGE_LIMIT} を ${need} 回越える`),
   shards: (need) => `かけらを ${formatNumber(need)} ためる`,
 };

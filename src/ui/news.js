@@ -1,3 +1,4 @@
+import { setPhrases } from './phrases.js';
 import { VERSION, VERSIONS } from './versions.js';
 
 // 最後にアップデート情報を開いたときの版
@@ -28,7 +29,11 @@ function entry({ version, date, notes }) {
   time.dateTime = date;
   head.append(time);
   const list = make('ul');
-  list.append(...notes.map((note) => make('li', note)));
+  list.append(...notes.map((note) => {
+    const item = make('li');
+    setPhrases(item, note);
+    return item;
+  }));
   item.append(head, list);
   return item;
 }

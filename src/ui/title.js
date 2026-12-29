@@ -12,6 +12,7 @@ export function createTitle(root) {
   const canvas = root.querySelector('#title-preview');
   const preview = createPreview(canvas, SCALE, placeOf);
   const crown = root.querySelector('#title-crown');
+  const progress = root.querySelector('#title-progress');
   const folds = [...root.querySelectorAll('details')];
   // 開いた文字が長いので、読めるように絵を暗くする
   for (const fold of folds) fold.addEventListener('toggle', () => root.classList.toggle('reading', folds.some(({ open }) => open)));
@@ -21,6 +22,8 @@ export function createTitle(root) {
       const played = save.attempts > 0 || save.rebirths > 0;
       crown.hidden = !save.conquests;
       crown.textContent = `★ 全 ${STAGE_LIMIT} ステージ制覇 ★`;
+      progress.hidden = !played;
+      progress.textContent = `ステージ ${save.stage + 1}${save.rebirths ? `・転生 ${save.rebirths} 回` : ''}`;
       const first = newSave();
       preview.show(save.stage, played ? save : { ...first, levels: { ...first.levels, ...SHOWCASE } }, calm);
     },
