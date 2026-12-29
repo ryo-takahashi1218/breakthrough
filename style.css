@@ -336,7 +336,7 @@ button {
 /* 最後の 1〜2 文字だけが折り返さないように、文字の数に合わせて縮める */
 #bulk-toast.long { padding: 0 8px; font-size: max(19px, min(28px, calc((var(--room, 100vw) - 36px) / var(--letters)))); }
 #result-screen:not([hidden]) ~ #bulk-toast { translate: 0 -50%; font-size: 28px; white-space: nowrap; }
-#result-screen:not([hidden]) ~ #bulk-toast.long { font-size: max(15px, min(28px, calc((var(--room, 100vw) - 36px) / var(--letters)))); }
+#result-screen:not([hidden]) ~ #bulk-toast.long { font-size: max(13px, min(28px, calc((var(--room, 100vw) - 36px) / var(--letters)))); }
 /* 後ろの文字や鉄球と重なっても読めるように、帯を敷く */
 #bulk-toast small { display: block; font-size: 15px; line-height: 18px; color: #7dffb0; }
 #bulk-toast::before { content: ""; position: absolute; inset: -10px 0; z-index: -1; background: linear-gradient(90deg, rgb(10 11 22 / 0%), rgb(26 20 60 / 94%) 18% 82%, rgb(10 11 22 / 0%)); }
@@ -404,6 +404,7 @@ button {
 #rebirth-flash #rebirth-flash-gains { font-size: 15px; }
 #rebirth-flash #rebirth-flash-opens { gap: 6px; margin-top: 6px; font-size: 13px; }
 #rebirth-flash-opens li, #rebirth-open li { padding: 0 9px; border: 1px solid var(--line); border-radius: 10px; background: rgb(20 23 44 / 80%); line-height: 1.7; }
+#rebirth-flash-close { margin-top: 14px; font-size: 12px; color: #9aa2c8; }
 #rebirth-flash-next { margin-top: 10px; font-size: 13px; font-weight: 800; color: #cfd6f2; }
 @media (orientation: landscape) and (max-height: 500px) {
   #rebirth-dialog > div { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 12px; width: min(720px, 100%); }
