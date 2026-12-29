@@ -310,12 +310,16 @@ const TREASURE_SALT = 0x7ea68;
 // 巨大鉄球。お宝ラッシュと同じ抽選の、反対の端で当てるので、重ならない
 export const GIANT = { chance: 0.15, damage: 3, size: 1.7 };
 
-// その回だけの特別なこと。'treasure' か 'giant'、無ければ null
+// 大行進。モンスターが spawn 倍湧き、かけらが shards 倍になる。抽選は巨大鉄球の隣で当てる
+export const MARCH = { chance: 0.12, spawn: 4, shards: 2 };
+
+// その回だけの特別なこと。'treasure'・'giant'・'march'、無ければ null
 export function specialOf(save, stage, seed) {
   if (save.rebirths === 0 || stage !== save.stage || save.stage < save.best) return null;
   const drawn = createRng((seed ^ TREASURE_SALT) >>> 0)();
   if (drawn < TREASURE.chance) return 'treasure';
-  return drawn >= 1 - GIANT.chance ? 'giant' : null;
+  if (drawn >= 1 - GIANT.chance) return 'giant';
+  return drawn >= 1 - GIANT.chance - MARCH.chance ? 'march' : null;
 }
 
 // 転生したあとの戻り道で、強化の画面を挟まずに次へ進むか。一番先のステージの前では止まり、強化を選べるようにする
@@ -443,6 +447,10 @@ function statsOf(buckets, bonus, resonant, cuts, special) {
   }
   stats.shards *= bonus.shards;
   if (special === 'treasure') stats.shards *= TREASURE.shards;
+  if (special === 'march') {
+    stats.spawn *= MARCH.spawn;
+    stats.shards *= MARCH.shards;
+  }
   stats.hp *= bonus.hp;
   stats['walk.speed'] *= bonus.walk;
   if (resonant) resonate(stats);

@@ -1,5 +1,5 @@
 import { HERO, TICKS_PER_SECOND } from '../sim/data.js';
-import { FIRST_SKILL, GIANT, TREASURE, applyResult, featReward, leapSize, mightOf, specialOf, buyCheapest, canDash, buyMax, buyUpgrade, newSave, rebirth, rebirthInfo } from '../sim/meta.js';
+import { FIRST_SKILL, applyResult, featReward, leapSize, mightOf, specialOf, buyCheapest, canDash, buyMax, buyUpgrade, newSave, rebirth, rebirthInfo } from '../sim/meta.js';
 import { quickWin, resultOf } from '../sim/run.js';
 import { createAttempt } from './attempt.js';
 import { weaponLook } from './draw/weapon.js';
@@ -20,6 +20,7 @@ import { showNews } from './news.js';
 import { createFeats, featToast } from './feats.js';
 import { FEATS } from '../sim/feats.js';
 import { createSettings } from './settings.js';
+import { SPECIALS } from './specials.js';
 import { askToKeep, shouldBackUp } from './keep.js';
 import { keepForOffline } from './offline.js';
 import { createSound } from './sound.js';
@@ -161,8 +162,8 @@ function startAttempt() {
   if (!dash.count) byId('bulk-toast').hidden = true;
   const { place } = attempt.run.stage;
   if (special) {
-    toast(special === 'giant' ? `巨大鉄球！ 威力 ${GIANT.damage} 倍` : `お宝ラッシュ！ かけら ${TREASURE.shards} 倍`);
-    sound.play(special === 'giant' ? 'boom' : 'star');
+    toast(SPECIALS[special].start);
+    sound.play(SPECIALS[special].sound);
   } else if (place && place !== lastPlace && !dash.count) toast(place);
   lastPlace = place;
   fitScreen();
@@ -285,7 +286,7 @@ function finishAttempt() {
     toast(unitText(newUnit));
     newUnit = null;
   } else if (newTop && !bought) toast('最大ダメージ更新！', newTop);
-  showResult({ ...result, shards: dashShards(), foe, last, opened, gift, hadFirst, treasure: attempt.run.treasure });
+  showResult({ ...result, shards: dashShards(), foe, last, opened, gift, hadFirst, special: attempt.run.special });
   dash = NO_DASH;
   if (autoOn('retry')) countDown(AUTO_RETRY_TICKS);
 }

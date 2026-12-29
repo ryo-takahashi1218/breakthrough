@@ -13,7 +13,7 @@ export const toScreen = (s, x, y) => ({ x: HERO.x + (x - HERO.x) * s, y: HERO.y 
 export const viewBounds = (run) => ({ x0: run.view?.x0 ?? 0, w: run.view?.w ?? FIELD.w });
 
 // 画面の外まで伸びる鎖と巨大な鉄球は、描く大きさを画面に収まる範囲にする
-export const giantScale = (run) => (run.giant ? GIANT.size : 1);
+export const giantScale = (run) => (run.special === 'giant' ? GIANT.size : 1);
 export function shownWeapon(run, s) {
   const { reach, ballRadius } = run.weapon;
   const far = Math.min(reach, 800 / s);

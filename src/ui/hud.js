@@ -1,5 +1,5 @@
 import { HERO, WALL_RADIUS } from '../sim/data.js';
-import { GIANT, TREASURE } from '../sim/meta.js';
+import { SPECIALS } from './specials.js';
 import { POP_TICKS } from './effects.js';
 import { formatNumber } from './format.js';
 import { bossNameOf } from './palette.js';
@@ -51,8 +51,8 @@ export function createHud(root) {
     goal.className = 'goal';
     marks.replaceChildren(...walls.map(({ mark }) => mark), goal);
     bossName.textContent = bossNameOf(run.stage);
-    special.hidden = !run.treasure && !run.giant;
-    special.textContent = run.giant ? `巨大 ×${GIANT.damage}` : `お宝 ×${TREASURE.shards}`;
+    special.hidden = !run.special;
+    special.textContent = SPECIALS[run.special]?.mark ?? '';
     shown.passed = null;
   };
   const applyPassed = (count) => walls.forEach(({ mark }, i) => mark.classList.toggle('passed', i < count));

@@ -130,7 +130,7 @@ function bossLift(enemy, scale) {
 // bosses が false ならボスのほかを、true ならボスだけを描く
 function drawMonsters(ctx, base, fx, run, order, bosses) {
   const { enemies } = run;
-  const art = artOf(run.stage, run.treasure);
+  const art = artOf(run.stage, run.special === 'treasure');
   const boost = foeBoost(scaleOf(run));
   if (!bosses) sortByY(order, enemies);
   for (const i of order) {
@@ -205,11 +205,11 @@ export function createScene(view) {
       const originY = view.originY + HERO.y * (view.k / view.pixelRatio) * (1 - back);
       background = paintBackground({ ...view, k: view.k * back, originX, originY }, run.stage.scene, run.stage.round);
       hurtEdge = paintEdge(view, HURT);
-      treasureEdge = run.treasure ? paintEdge(view, GOLD) : null;
+      treasureEdge = run.special === 'treasure' ? paintEdge(view, GOLD) : null;
       prepareGlows(BURST_COLOR);
       prepareSkills3();
       prepareSkills2(run.stage.monsterIndex);
-      spawnOf(artOf(run.stage, run.treasure));
+      spawnOf(artOf(run.stage, run.special === 'treasure'));
       crestOf(run.stage.round);
     },
     // calm のときは、揺れと全画面の光を出さない
