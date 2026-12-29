@@ -629,9 +629,10 @@ export function outward(run, enemy) {
 }
 
 // 大物だけに掛かる倍率（ひびの分も）は桁で伸び、敵の HP はそれに合わせて重い。
-// モンスターにもこの割合だけ通す。通さないと、星の城から先で 1 体も倒れない。増やすと、回復が続いて挑戦が長引く
+// モンスターにもこの割合だけ通す。通さないと、ステージ 8 と星の城から先で 1 体も倒れない。増やすと、回復が続いて挑戦が長引く
 // 転生 1 回目のうちは、一度も負けずに進めてしまうので小さくする
-const MONSTER_SHARE = { early: 3e-6, earlyLast: REBIRTH_STAGE + 5, late: 0.003 };
+const MONSTER_SHARE = { first: 1, early: 3e-6, earlyLast: REBIRTH_STAGE + 5, late: 0.003 };
+const shareAt = (index) => (index < REBIRTH_STAGE ? MONSTER_SHARE.first : index <= MONSTER_SHARE.earlyLast ? MONSTER_SHARE.early : MONSTER_SHARE.late);
 
 const AMOUNT_MAX = 1e300;
 
@@ -644,7 +645,7 @@ export function damage(run, enemy, amount, dx, dy, extra, hits = 1) {
   let ratio = stats.damage * (1 + run.rage * stats['rage.damage']) * (1 + enemy.cracks * stats['shell.weaken']);
   if (big) ratio *= stats['big.damage'] * bonus(run, enemy.kind, 'damage');
   else {
-    if (run.stageIndex >= REBIRTH_STAGE) ratio *= Math.max(1, stats['big.damage'] * bonus(run, 'boss', 'damage') * (1 + run.cracked * stats['shell.weaken']) * (run.stageIndex <= MONSTER_SHARE.earlyLast ? MONSTER_SHARE.early : MONSTER_SHARE.late));
+    ratio *= Math.max(1, stats['big.damage'] * bonus(run, 'boss', 'damage') * (1 + run.cracked * stats['shell.weaken']) * shareAt(run.stageIndex));
     if (enemy.gold) ratio *= bonus(run, 'gold', 'damage');
   }
   if (run.lastStandTicks > 0) ratio *= stats['lastStand.damage'];
