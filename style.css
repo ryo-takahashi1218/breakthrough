@@ -350,7 +350,7 @@ button {
 #rebirth-dialog { background: #070714; }
 #away-dialog { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; padding: var(--dialog-pad); background: rgb(6 6 18 / 78%); text-align: center; }
 #away-dialog > div { display: flex; flex-direction: column; gap: 8px; width: min(320px, 100%); padding: 20px 16px 16px; border: 2px solid #ffd76a; border-radius: 16px; background: #14172c; box-shadow: 0 0 30px rgb(255 215 106 / 40%); }
-#away-dialog h2 { font-size: 28px; color: #ffd76a; }
+#away-dialog h2 { font-size: 28px; line-height: 1.25; white-space: pre-line; color: #ffd76a; }
 #away-gain-row { display: flex; align-items: center; justify-content: center; gap: 8px; font-size: 30px; font-weight: 900; color: #ffd76a; }
 #away-full { font-size: 12px; color: #9aa2c8; }
 #backup-dialog { position: fixed; inset: 0; z-index: 4; display: flex; align-items: center; justify-content: center; padding: var(--dialog-pad); background: #070714; text-align: center; }

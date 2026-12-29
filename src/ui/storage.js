@@ -5,6 +5,8 @@ const SAVE_KEY = 'breakthrough-save-v4';
 const TIME_KEY = 'breakthrough-saved-at';
 // 決着する前に離れた挑戦で集めた分。保存データとは分けて置き、保存データを書いたら消す
 const REST_KEY = 'breakthrough-rest';
+// お年玉を最後に渡した年
+const GIFT_KEY = 'breakthrough-new-year';
 // 版を戻せるように、古いキーは残す
 const OLD_KEYS = ['breakthrough-save-v3', 'breakthrough-save-v1'];
 
@@ -41,6 +43,23 @@ export function storeSave(save) {
     localStorage.setItem(SAVE_KEY, JSON.stringify(save));
     localStorage.setItem(TIME_KEY, String(Date.now()));
     localStorage.removeItem(REST_KEY);
+  } catch {
+    // 保存の禁止や容量超過でも遊べるようにする
+  }
+}
+
+// 読めないときは、何度も渡さないように、渡した扱いにする
+export function giftYear() {
+  try {
+    return Number(localStorage.getItem(GIFT_KEY));
+  } catch {
+    return new Date().getFullYear();
+  }
+}
+
+export function storeGiftYear(year) {
+  try {
+    localStorage.setItem(GIFT_KEY, String(year));
   } catch {
     // 保存の禁止や容量超過でも遊べるようにする
   }
