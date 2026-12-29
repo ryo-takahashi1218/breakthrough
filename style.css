@@ -212,9 +212,14 @@ button {
 .upgrade-step::before { content: ""; display: inline-block; width: 1px; height: 1px; }
 .upgrade-step i { display: inline-block; font-style: normal; white-space: nowrap; }
 .upgrade:disabled .upgrade-step { color: inherit; }
-/* 狭い画面では、値段の場所を空ける */
-@media (max-width: 359px) { .upgrade-step { display: none; } }
 .upgrade-price { display: flex; align-items: center; gap: 4px; font-size: 15px; font-variant-numeric: tabular-nums; }
+.upgrade-price.long { font-size: 13px; }
+/* 狭い画面では、値段の場所を空ける。それでも段と並ばなければ、次の行に送る */
+@media (max-width: 359px) {
+  .upgrade-step { display: none; }
+  .upgrade-foot { flex-wrap: wrap; row-gap: 0; }
+  .upgrade-price { margin-left: auto; font-size: 14px; }
+}
 .upgrade:enabled .upgrade-price { color: #ffd76a; text-shadow: 0 0 8px rgb(255 215 106 / 80%); }
 .upgrade-price .gem { flex: none; width: 10px; height: 14px; }
 .upgrade:disabled .gem { filter: grayscale(1) brightness(0.6); }
