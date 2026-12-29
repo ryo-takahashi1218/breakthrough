@@ -1,5 +1,5 @@
 import { HERO, TICKS_PER_SECOND } from '../sim/data.js';
-import { FIRST_SKILL, GIANT, TREASURE, applyResult, leapSize, mightOf, specialOf, buyCheapest, canDash, buyMax, buyUpgrade, newSave, rebirth, rebirthInfo } from '../sim/meta.js';
+import { FIRST_SKILL, GIANT, TREASURE, applyResult, featReward, leapSize, mightOf, specialOf, buyCheapest, canDash, buyMax, buyUpgrade, newSave, rebirth, rebirthInfo } from '../sim/meta.js';
 import { quickWin, resultOf } from '../sim/run.js';
 import { createAttempt } from './attempt.js';
 import { weaponLook } from './draw/weapon.js';
@@ -76,6 +76,9 @@ let opened = false;
 let gift = false;
 let newUnit = null;
 let newFeats = [];
+// いま届いた記録のごほうび。駆け抜けて後回しにした記録が混ざるときは、額が合わないので 0
+let prize = 0;
+let prizePurse = 0;
 // 前の挑戦の場所。変わったら、名前を出す
 let lastPlace;
 let hadFirst = false;
@@ -169,7 +172,10 @@ function receive(result) {
   const had = game.save.feats.length;
   earned = applyResult(game.save, result);
   newUnit = reachedUnit(before) ?? newUnit;
-  newFeats = [...newFeats, ...game.save.feats.slice(had)];
+  const fresh = game.save.feats.slice(had);
+  prize = newFeats.length ? 0 : featReward(game.save, fresh.length);
+  prizePurse = game.save.purse ?? 0;
+  newFeats = [...newFeats, ...fresh];
 }
 
 // 演出の途中で閉じられてもかけらを失わないように、決着した tick で保存する
@@ -271,7 +277,7 @@ function finishAttempt() {
   }
   if (dash.count) toast(`${dash.count + (result.won ? 1 : 0)} ステージ突破！`);
   else if (newFeats.length) {
-    toast(featToast(FEATS.filter(({ id }) => newFeats.includes(id))));
+    toast(featToast(FEATS.filter(({ id }) => newFeats.includes(id))), prize < 1 ? '' : `ごほうび ＋${formatNumber(prize, 4, Math.floor, prizePurse)}`);
     newFeats = [];
   } else if (newUnit !== null) {
     toast(unitText(newUnit));
@@ -308,9 +314,10 @@ function reachedUnit(before) {
   return save.unit > top ? save.unit : null;
 }
 
-function toast(text) {
+function toast(text, note = '') {
   const element = byId('bulk-toast');
   element.textContent = text;
+  if (note) element.append(Object.assign(document.createElement('small'), { textContent: note }));
   element.classList.toggle('long', text.length > 10);
   element.style.setProperty('--letters', text.length);
   element.hidden = false;

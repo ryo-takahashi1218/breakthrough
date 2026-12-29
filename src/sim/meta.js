@@ -224,6 +224,9 @@ const consolation = (save, { stage, won, ticks }) => {
 const FEAT_REWARD = { first: 0.05, later: 0.5 };
 const FEAT_MAX = 5;
 
+// save.purse の桁を外してある数
+export const featReward = (save, count) => spent(save) * (save.rebirths ? FEAT_REWARD.later : FEAT_REWARD.first) * Math.min(FEAT_MAX, count);
+
 // 実際に増えたかけらの数（save.purse の桁を外してある）を返す。新しい記録は save.feats の後ろに足す
 export function applyResult(save, result) {
   const { shards, purse = 0 } = save;
@@ -231,7 +234,7 @@ export function applyResult(save, result) {
   save.kills += result.killed ?? 0;
   if (result.topHit > (save.topHit ?? 0)) save.topHit = result.topHit;
   const fresh = collectFeats(save).length;
-  if (fresh > 0) addShards(save, spent(save) * (save.rebirths ? FEAT_REWARD.later : FEAT_REWARD.first) * Math.min(FEAT_MAX, fresh), save.purse);
+  if (fresh > 0) addShards(save, featReward(save, fresh), save.purse);
   return save.shards - Math.round(shards * 10 ** (purse - (save.purse ?? 0)));
 }
 

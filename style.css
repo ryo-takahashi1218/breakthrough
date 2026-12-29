@@ -338,6 +338,7 @@ button {
 #result-screen:not([hidden]) ~ #bulk-toast { translate: 0 -50%; font-size: 28px; white-space: nowrap; }
 #result-screen:not([hidden]) ~ #bulk-toast.long { font-size: max(15px, min(28px, calc((var(--room, 100vw) - 36px) / var(--letters)))); }
 /* 後ろの文字や鉄球と重なっても読めるように、帯を敷く */
+#bulk-toast small { display: block; font-size: 15px; line-height: 18px; color: #7dffb0; }
 #bulk-toast::before { content: ""; position: absolute; inset: -10px 0; z-index: -1; background: linear-gradient(90deg, rgb(10 11 22 / 0%), rgb(26 20 60 / 94%) 18% 82%, rgb(10 11 22 / 0%)); }
 #run-screen:not([hidden]) ~ #bulk-toast { top: 86%; left: 25%; right: 25%; font-size: 26px; white-space: nowrap; }
 #run-screen:not([hidden]) ~ #bulk-toast.long { font-size: min(26px, calc((100vw - 36px) / var(--letters))); }
