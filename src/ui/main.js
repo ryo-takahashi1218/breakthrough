@@ -5,7 +5,7 @@ import { createAttempt } from './attempt.js';
 import { weaponLook } from './draw/weapon.js';
 import { createScene, drawFoe } from './draw/scene.js';
 import { createEnding } from './ending.js';
-import { formatNumber, unitOf, unitText } from './format.js';
+import { formatNumber, leapText, unitOf, unitText } from './format.js';
 import { createHud } from './hud.js';
 import { startLoop } from './loop.js';
 import { createAwake } from './awake.js';
@@ -76,6 +76,8 @@ let opened = false;
 let gift = false;
 let newUnit = null;
 let newFeats = [];
+// この挑戦で最大ダメージが大きく伸びたときの知らせ
+let newTop = '';
 // いま届いた記録のごほうび。駆け抜けて後回しにした記録が混ざるときは、額が合わないので 0
 let prize = 0;
 let prizePurse = 0;
@@ -170,7 +172,9 @@ function startAttempt() {
 function receive(result) {
   const before = unitOf(game.save.shards, game.save.purse);
   const had = game.save.feats.length;
+  const top = game.save.topHit;
   earned = applyResult(game.save, result);
+  newTop = leapText(top, game.save.topHit);
   newUnit = reachedUnit(before) ?? newUnit;
   const fresh = game.save.feats.slice(had);
   prize = newFeats.length ? 0 : featReward(game.save, fresh.length);
@@ -271,10 +275,8 @@ function finishAttempt() {
   const loss = result.won ? null : { stage: result.stage, progress: result.progress, foe };
   const last = lastLoss?.stage === result.stage ? lastLoss : null;
   if (loss) lastLoss = loss;
-  if (autoOn('buy')) {
-    const bought = buyAll();
-    if (bought) toast(bought);
-  }
+  const bought = autoOn('buy') ? buyAll() : null;
+  if (bought) toast(bought);
   if (dash.count) toast(`${dash.count + (result.won ? 1 : 0)} ステージ突破！`);
   else if (newFeats.length) {
     toast(featToast(FEATS.filter(({ id }) => newFeats.includes(id))), prize < 1 ? '' : `ごほうび ＋${formatNumber(prize, 4, Math.floor, prizePurse)}`);
@@ -282,7 +284,7 @@ function finishAttempt() {
   } else if (newUnit !== null) {
     toast(unitText(newUnit));
     newUnit = null;
-  }
+  } else if (newTop && !bought) toast('最大ダメージ更新！', newTop);
   showResult({ ...result, shards: dashShards(), foe, last, opened, gift, hadFirst, treasure: attempt.run.treasure });
   dash = NO_DASH;
   if (autoOn('retry')) countDown(AUTO_RETRY_TICKS);

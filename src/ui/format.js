@@ -25,6 +25,9 @@ function power(value, round, shift) {
   return `${round((value / 10 ** exponent) * 100 + nudgeOf(round)) / 100}e${exponent + shift}`;
 }
 
+// 1 発の最大ダメージ（10 の何乗か）が、前の最高の何倍になったか。10 倍に届かなければ空
+export const leapText = (before, now) => (before > 0 && now - before >= 1 ? `${formatPower(now)}（前の ${formatPower(now - before)} 倍）` : '');
+
 // 10 の何乗かで持っている数
 export function formatPower(exponent, digits = 3) {
   const shift = Math.max(0, Math.floor(exponent) - 12);
