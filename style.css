@@ -275,6 +275,8 @@ button {
   #title-screen::before { display: none; }
   #title-screen::after { background: linear-gradient(90deg, rgb(10 11 22 / 0%) 24%, rgb(10 11 22 / 82%) 40%); }
   #title-screen h1 { font-size: 32px; }
+  /* 続きから遊ぶ人には、題名の下の誘い文句より、押す所が収まるほうが大事 */
+  #title-screen.played .title-en + p { display: none; }
   #settings, #news { width: min(460px, 92%); }
   #title-screen:has(details[open]) :is(.title-en, .title-en + p, #title-crown) { display: none; }
   #version { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(8px, env(safe-area-inset-bottom)); }

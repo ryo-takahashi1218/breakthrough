@@ -423,7 +423,7 @@ function resonate(stats) {
   }
 }
 
-function statsOf(buckets, bonus, resonant, cuts, giant) {
+function statsOf(buckets, bonus, resonant, cuts, special) {
   const stats = {};
   for (const [name, { init, min = -Infinity, max = Infinity }] of Object.entries(STATS)) {
     let add = 0;
@@ -437,11 +437,12 @@ function statsOf(buckets, bonus, resonant, cuts, giant) {
     stats[name] = Math.min(max, Math.max(min, (init + add) * mul));
   }
   stats.damage *= bonus.damage;
-  if (giant) {
+  if (special === 'giant') {
     stats.damage *= GIANT.damage;
     stats['ball.radius'] *= GIANT.size;
   }
   stats.shards *= bonus.shards;
+  if (special === 'treasure') stats.shards *= TREASURE.shards;
   stats.hp *= bonus.hp;
   stats['walk.speed'] *= bonus.walk;
   if (resonant) resonate(stats);
@@ -453,16 +454,16 @@ function statsOf(buckets, bonus, resonant, cuts, giant) {
 }
 
 // shift は、敵の HP から外した桁（stageAt）
-export function weaponStats(levels, rebirths = 0, shift = 0, giant = false) {
+export function weaponStats(levels, rebirths = 0, shift = 0, special = null) {
   const { cuts, tech, ratio } = cutsOf(shift);
   const { base, cond } = collect(levels, cuts);
   const bonus = bonusOf(rebirths);
   const resonant = rebirths > 0;
-  const stats = statsOf([base], bonus, resonant, cuts, giant);
+  const stats = statsOf([base], bonus, resonant, cuts, special);
   const variants = [stats];
   // mask は WHEN_STATE の順のビット
   const variant = (mask) => (variants[mask] ??=
-    statsOf([base, ...WHEN_STATE.filter((_, i) => mask & (1 << i)).map((when) => cond[when] ?? {})], bonus, resonant, cuts, giant));
+    statsOf([base, ...WHEN_STATE.filter((_, i) => mask & (1 << i)).map((when) => cond[when] ?? {})], bonus, resonant, cuts, special));
   const level = (id) => levels[id] ?? 0;
   return {
     stats,

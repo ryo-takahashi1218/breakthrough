@@ -23,6 +23,7 @@ export function createTitle(root) {
       crown.hidden = !save.conquests;
       crown.textContent = `★ 全 ${STAGE_LIMIT} ステージ制覇 ★`;
       progress.hidden = !played;
+      root.classList.toggle('played', played);
       progress.textContent = `ステージ ${save.stage + 1}${save.rebirths ? `・転生 ${save.rebirths} 回` : ''}`;
       const first = newSave();
       preview.show(save.stage, played ? save : { ...first, levels: { ...first.levels, ...SHOWCASE } }, calm);

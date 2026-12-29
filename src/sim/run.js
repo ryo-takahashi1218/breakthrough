@@ -7,7 +7,7 @@ import {
   TICKS_PER_SECOND, REBIRTH_STAGE, stageAt,
 } from './data.js';
 import { LOW_HP } from './stats.js';
-import { TREASURE, weaponStats } from './meta.js';
+import { weaponStats } from './meta.js';
 import { createRng } from './rng.js';
 import {
   boom, clearEnemy, enemySkillState, explodeBlasts, guard, ignite, overflow, revive, skillState, trample, useSkills, whenKilled, wrap,
@@ -71,8 +71,7 @@ function wallWeight(stage, k) {
 // special は、その回だけの特別なこと（specialOf）
 export function createRun(stageIndex, levels, seed, rebirths = 0, special = null) {
   const stage = stageAt(stageIndex);
-  const weapon = weaponStats(levels, rebirths, stage.shift, special === 'giant');
-  if (special === 'treasure') weapon.stats.shards *= TREASURE.shards;
+  const weapon = weaponStats(levels, rebirths, stage.shift, special);
   const rng = createRng(seed);
   const view = viewFor(weapon.reach);
   // 道の先から順に並べる。y は歩き始める前の座標
