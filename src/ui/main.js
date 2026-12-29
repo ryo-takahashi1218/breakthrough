@@ -20,6 +20,7 @@ import { showNews } from './news.js';
 import { createFeats, featToast } from './feats.js';
 import { FEATS } from '../sim/feats.js';
 import { createSettings } from './settings.js';
+import { askToKeep, shouldBackUp } from './keep.js';
 import { keepForOffline } from './offline.js';
 import { createSound } from './sound.js';
 import { eraseSave, loadRest, loadSave, storeRest, storeSave } from './storage.js';
@@ -370,6 +371,7 @@ function showTitle() {
   byId('start-button').hidden = hasProgress;
   byId('continue-button').hidden = !hasProgress;
   byId('erase-button').hidden = !hasProgress;
+  byId('keep-button').hidden = !shouldBackUp(game.save, settings);
   showScreen('title');
   title.show(game.save, settings.isCalm());
 }
@@ -465,7 +467,10 @@ for (const id of ['start-button', 'retry-button']) byId(id).addEventListener('cl
 byId('choose-stage-button').addEventListener('click', () => showResult(null));
 byId('continue-button').addEventListener('click', continueGame);
 byId('erase-button').addEventListener('click', eraseProgress);
-createBackup(() => game.save);
+createBackup(() => game.save, () => {
+  settings.setFlag('backed-up-at', game.save.rebirths);
+  byId('keep-button').hidden = true;
+});
 
 // iOS は viewport の指定を無視して拡大するため、ジェスチャーを打ち消す
 for (const type of ['gesturestart', 'dblclick']) {
@@ -500,6 +505,7 @@ document.addEventListener('visibilitychange', () => {
   } else away.greet(game.save, (Date.now() - leftAt) / 60000);
 });
 window.addEventListener('load', keepForOffline);
+askToKeep();
 const awake = createAwake();
 startLoop(speed, (ticks) => {
   // 「自動でもう一度」を待つ間も消さない

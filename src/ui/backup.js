@@ -22,25 +22,27 @@ export function saveOf(code) {
 const progressOf = ({ stage, rebirths = 0 }) => `${rebirths ? `転生 ${rebirths} 回・` : ''}ステージ ${stage + 1}`;
 
 // 保存データをコードにして控え、別の端末や消えたあとに戻す
-export function createBackup(currentSave) {
+export function createBackup(currentSave, copied) {
   const dialog = byId('backup-dialog');
   const own = byId('backup-own');
   const input = byId('backup-input');
   const note = byId('backup-note');
 
-  byId('backup-button').addEventListener('click', () => {
+  const open = () => {
     const save = currentSave();
     byId('backup-own-section').hidden = save.attempts === 0;
     own.value = codeOf(save);
     input.value = '';
     note.textContent = '';
     dialog.hidden = false;
-  });
+  };
+  for (const id of ['backup-button', 'keep-button']) byId(id).addEventListener('click', open);
   byId('backup-close').addEventListener('click', () => { dialog.hidden = true; });
   byId('backup-copy').addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(own.value);
       note.textContent = 'コピーした。メモなどに貼って残そう';
+      copied();
     } catch {
       own.focus();
       own.setSelectionRange(0, own.value.length);

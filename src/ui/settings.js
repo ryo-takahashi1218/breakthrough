@@ -26,5 +26,5 @@ export function createSettings(root) {
   };
   calmInput.checked = saved.calm === true;
   calmInput.addEventListener('change', () => setFlag('calm', calmInput.checked));
-  return { isCalm: () => systemCalm.matches || calmInput.checked, flag: (key) => saved[key] === true, setFlag };
+  return { isCalm: () => systemCalm.matches || calmInput.checked, flag: (key) => saved[key] === true, value: (key) => saved[key], setFlag };
 }

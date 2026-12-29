@@ -72,7 +72,8 @@ button {
 
 #title-progress { font-size: 14px; font-weight: 800; color: #ffd76a; }
 /* 開いた文字の場所を空ける */
-#title-screen.reading #title-progress { display: none; }
+#title-screen.reading :is(#title-progress, #keep-button) { display: none; }
+#title-screen #keep-button { width: auto; margin: -10px 0; min-height: var(--tap-size); padding: 0 10px; border: 0; background: none; font-size: 12px; text-decoration: underline; color: #ffa8ec; }
 #news-list { max-height: 38vh; padding: 0 12px; overflow-y: auto; border: 1px solid #4f8999; border-radius: 10px; text-align: left; line-height: 1.5; touch-action: pan-y; }
 #news-list section { padding: 8px 0; }
 #news-list h3 { display: flex; justify-content: space-between; font-size: 14px; color: #ffd76a; }

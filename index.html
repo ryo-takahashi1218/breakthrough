@@ -25,6 +25,7 @@
     <button type="button" id="start-button" data-testid="start">はじめる</button>
     <button type="button" id="continue-button" data-testid="continue" hidden>つづきから</button>
     <p id="title-progress" data-testid="title-progress" hidden></p>
+    <button type="button" id="keep-button" data-testid="keep" hidden>Safari は記録を消すことがある。控えを取る</button>
     <details id="settings" data-testid="settings">
       <summary>遊び方と設定</summary>
       <ul>
@@ -157,7 +158,7 @@
         <textarea id="backup-input" data-testid="backup-input" aria-label="戻すコード" rows="2" placeholder="ここにコードを貼る" autocomplete="off" autocapitalize="off" spellcheck="false"></textarea>
         <button type="button" id="backup-restore">この進行に戻す</button>
       </section>
-      <p id="backup-home">「ホーム画面に追加」すると、全画面のアプリとして開ける。記録は別になるので、先にコードをコピーして、アプリの側で貼る</p>
+      <p id="backup-home">iPhone の Safari は、しばらく開かないと記録を消すことがある。コードをメモに残すか、「ホーム画面に追加」してアプリで遊ぼう。アプリの記録は別なので、コードを貼って移す</p>
       <p id="backup-note" data-testid="backup-note" role="status"></p>
       <button type="button" id="backup-close">閉じる</button>
     </div>
