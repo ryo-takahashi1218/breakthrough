@@ -2,6 +2,7 @@ import { FIRST_SKILL, markSeen, nextUpgrades, upgradeCost, visibleUpgrades } fro
 import { UPGRADES } from '../sim/upgrades.js';
 import { formatNumber } from './format.js';
 import { createSample, hasSample } from './skill-sample.js';
+import { setPhrases } from './phrases.js';
 
 export const TABS = ['おすすめ', '鉄球', '技', 'まもり', 'かせぎ', 'その他'];
 const LOCKED_SHOWN = 6;
@@ -71,7 +72,7 @@ export function createUpgradeList({ list, tabs, buy }) {
       + '<span class="upgrade-desc"></span><span class="upgrade-foot"><span class="upgrade-level"></span><em class="upgrade-step"><i></i></em>'
       + '<span class="upgrade-price"><span class="gem"></span><span></span></span></span><span class="upgrade-bar"><i></i></span>';
     card.querySelector('.upgrade-name').textContent = upgrade.name;
-    card.querySelector('.upgrade-desc').textContent = upgrade.desc;
+    setPhrases(card.querySelector('.upgrade-desc'), upgrade.desc);
     card.addEventListener('click', () => buy(upgrade.id, card));
     cards.set(upgrade.id, card);
     return card;
@@ -127,7 +128,7 @@ export function createUpgradeList({ list, tabs, buy }) {
     card.innerHTML = '<div><p class="new-skill-label">新しい技</p><h3></h3><p></p><p class="new-skill-free">1 段目は無料。もう使える！</p></div>';
     if (gift) card.querySelector('.new-skill-label').textContent = '初めて負けたごほうび';
     card.querySelector('h3').textContent = name;
-    card.querySelector('h3 + p').textContent = desc;
+    setPhrases(card.querySelector('h3 + p'), desc);
     if (hasSample(id)) {
       const canvas = document.createElement('canvas');
       canvas.setAttribute('aria-hidden', 'true');
