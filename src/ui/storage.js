@@ -3,6 +3,8 @@ import { isValidSave, newSave, upgradeOldSave } from '../sim/meta.js';
 const SAVE_KEY = 'breakthrough-save-v4';
 // 最後に保存した時刻（ミリ秒）
 const TIME_KEY = 'breakthrough-saved-at';
+// 決着する前に離れた挑戦で集めた分。保存データとは分けて置き、保存データを書いたら消す
+const REST_KEY = 'breakthrough-rest';
 // 版を戻せるように、古いキーは残す
 const OLD_KEYS = ['breakthrough-save-v3', 'breakthrough-save-v1'];
 
@@ -38,14 +40,35 @@ export function storeSave(save) {
   try {
     localStorage.setItem(SAVE_KEY, JSON.stringify(save));
     localStorage.setItem(TIME_KEY, String(Date.now()));
+    localStorage.removeItem(REST_KEY);
   } catch {
     // 保存の禁止や容量超過でも遊べるようにする
   }
 }
 
+export function storeRest({ attempts, rebirths }, { shards, purse, killed, topHit }) {
+  try {
+    localStorage.setItem(REST_KEY, JSON.stringify({ attempts, rebirths, shards, purse, killed, topHit }));
+  } catch {
+    // 保存の禁止や容量超過でも遊べるようにする
+  }
+}
+
+// 別のタブで先へ進んだときなど、save の続きでないものは使わない。無ければ null
+export function loadRest(save) {
+  try {
+    const rest = JSON.parse(localStorage.getItem(REST_KEY));
+    const usable = rest && ['shards', 'purse', 'killed', 'topHit'].every((name) => Number.isFinite(rest[name]) && rest[name] >= 0)
+      && rest.attempts === save.attempts && rest.rebirths === save.rebirths;
+    return usable ? rest : null;
+  } catch {
+    return null;
+  }
+}
+
 export function eraseSave() {
   try {
-    for (const key of [SAVE_KEY, TIME_KEY, ...OLD_KEYS]) localStorage.removeItem(key);
+    for (const key of [SAVE_KEY, TIME_KEY, REST_KEY, ...OLD_KEYS]) localStorage.removeItem(key);
   } catch {
     // 保存の禁止でも最初からにできる
   }

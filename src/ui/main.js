@@ -22,7 +22,7 @@ import { FEATS } from '../sim/feats.js';
 import { createSettings } from './settings.js';
 import { keepForOffline } from './offline.js';
 import { createSound } from './sound.js';
-import { eraseSave, loadSave, storeSave } from './storage.js';
+import { eraseSave, loadRest, loadSave, storeRest, storeSave } from './storage.js';
 import { createView } from './view.js';
 
 const MAX_SEED = 2 ** 32;
@@ -485,12 +485,19 @@ new ResizeObserver(() => {
   if (game.screen === 'title') title.refit(settings.isCalm());
 }).observe(title.canvas);
 showTitle();
-away.greet(game.save);
+away.greet(game.save, undefined, loadRest(game.save));
+// 決着する前に閉じられても、そこまでに集めた分を失わないようにする
+function keepRest() {
+  if (game.screen === 'run' && !attempt.run.ended && attempt.run.shards > 0) storeRest(game.save, resultOf(attempt.run));
+}
+window.addEventListener('pagehide', keepRest);
 // 閉じずに別のアプリへ移っていた間も数える。離れるときに保存すると、別のタブで進めた保存データを消すので、時刻だけ覚える
 let leftAt = Date.now();
 document.addEventListener('visibilitychange', () => {
-  if (document.hidden) leftAt = Date.now();
-  else away.greet(game.save, (Date.now() - leftAt) / 60000);
+  if (document.hidden) {
+    leftAt = Date.now();
+    keepRest();
+  } else away.greet(game.save, (Date.now() - leftAt) / 60000);
 });
 window.addEventListener('load', keepForOffline);
 const awake = createAwake();

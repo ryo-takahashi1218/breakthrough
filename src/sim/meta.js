@@ -248,6 +248,15 @@ export function welcomeBack(save, minutes) {
   return save.shards - shards * 10 ** (purse - (save.purse ?? 0));
 }
 
+// 決着する前に閉じた挑戦で集めた分を足し、増えたかけらの数（save.purse の桁を外してある）を返す。挑戦の回数には数えない
+export function addRest(save, { shards: amount, purse: scale, killed, topHit }) {
+  const { shards, purse = 0 } = save;
+  addShards(save, amount, scale);
+  save.kills += killed;
+  if (topHit > (save.topHit ?? 0)) save.topHit = topHit;
+  return save.shards - Math.round(shards * 10 ** (purse - (save.purse ?? 0)));
+}
+
 function settle(save, result) {
   // 一番先のステージで続けて負けた回数。無い保存データは 0 から数える
   if (result.stage === save.stage) save.losses = result.won ? 0 : (save.losses ?? 0) + 1;
