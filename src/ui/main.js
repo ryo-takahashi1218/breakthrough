@@ -157,7 +157,7 @@ function startAttempt() {
   const { place } = attempt.run.stage;
   if (special) {
     toast(special === 'giant' ? `巨大鉄球！ 威力 ${GIANT.damage} 倍` : `お宝ラッシュ！ かけら ${TREASURE.shards} 倍`);
-    sound.play('star');
+    sound.play(special === 'giant' ? 'boom' : 'star');
   } else if (place && place !== lastPlace && !dash.count) toast(place);
   lastPlace = place;
   fitScreen();

@@ -18,6 +18,7 @@ export function createAttempt({ stageIndex, levels, rebirths, seed, shardTarget,
   warmDiscs(look);
   warmKin(rebirths);
   let endingTicks = 0;
+  let struck = false;
   // かけらの飛び先は画面の位置なので、引いた世界の座標に直す
   function aimShards(target) {
     const s = scaleOf(run);
@@ -30,6 +31,10 @@ export function createAttempt({ stageIndex, levels, rebirths, seed, shardTarget,
     updateEffects(effects, run, 1);
     playEvents(effects, run, events, look);
     sound?.events(events);
+    if (effects.finale.blow && !struck) {
+      struck = true;
+      sound?.play('blow');
+    }
   }
 
   return {

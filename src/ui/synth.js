@@ -32,6 +32,7 @@ export const SOUNDS = {
   boss: [tone({ from: 73, to: 69, seconds: 0.9, fade: 3, shape: 0.7, level: 0.6 }), tone({ from: 110, to: 104, seconds: 0.9, fade: 3, shape: 0.5, level: 0.4 })],
   win: melody([3, 7, 10, 15, 15], 0.11),
   lose: melody([3, 0, -4, -9], 0.16, { level: 0.4 }),
+  blow: [tone({ from: 95, to: 30, seconds: 0.8, fade: 4 }), hiss({ seconds: 0.6, soft: 0.75, level: 0.9, fade: 5 }), tone({ from: note(22), to: note(27), seconds: 0.3, fade: 6, shape: 0.3, level: 0.35 })],
   buy: melody([10, 17], 0.06, { seconds: 0.16 }),
   rebirth: melody([-9, -2, 3, 7, 10, 15, 19, 22], 0.09, { seconds: 0.7, fade: 5, level: 0.35 }),
 };
