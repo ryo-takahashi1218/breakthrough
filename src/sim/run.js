@@ -732,6 +732,13 @@ function lose(run, enemy, dealt, single, dx, dy, extra, hits) {
   if (killed) kill(run, enemy, event);
 }
 
+// 最大の HP の part 倍だけ削る。モンスターの HP が桁で重くなっても、同じように効く
+export function cut(run, enemy, part, dx, dy) {
+  if (!enemy.alive || !hittable(run, enemy)) return;
+  const amount = Math.min(enemy.hp, enemy.maxHp * part);
+  lose(run, enemy, amount, amount, dx, dy, BY_BLAST, 1);
+}
+
 // 大物が割れた勢いで、取り囲んだモンスターの HP を決まった割合だけ削り、外へ飛ばす。
 // 先のステージのモンスターは、ふつうの攻撃では桁が足りず倒れない。割合なら、どの深さでも 3 回割れると倒れる。
 // 飛ぶ距離は「吹っ飛ばし」で伸びる。
@@ -745,11 +752,8 @@ function blast(run) {
     if (distance > BLAST.range / run.view.scale) continue;
     enemy.vx = dx * speed;
     enemy.vy = dy * speed;
-    if (hittable(run, enemy)) {
-      const cut = Math.min(enemy.hp, enemy.maxHp * BLAST.cut);
-      lose(run, enemy, cut, cut, dx, dy, BY_BLAST, 1);
-      if (!enemy.alive) continue;
-    }
+    cut(run, enemy, BLAST.cut, dx, dy);
+    if (!enemy.alive) continue;
     // 一部だけ、ほかの敵にぶつかる弾にする（ぶつかり連鎖）。増やすと、早く進みすぎて倒す数も減る
     nth += 1;
     if (nth % BLAST.bulletEvery === 0) {

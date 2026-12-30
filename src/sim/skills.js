@@ -1,5 +1,5 @@
 import { HERO } from './data.js';
-import { area, around, damage, lengthOf, nearest, outward, ring, share, steady } from './run.js';
+import { area, around, cut, damage, lengthOf, nearest, outward, ring, share, steady } from './run.js';
 
 // 止められてから、うずと霜が始まるまでの tick と、霜の間隔
 const VORTEX_DELAY = 30;
@@ -54,10 +54,18 @@ export function clearEnemy(enemy) {
 
 const reachOfView = ({ view }) => lengthOf(view.w, view.h);
 
+// 威力がこの値の爆発は、モンスターの HP をすべて削る。威力だけでは、先のステージで桁が足りない
+const BOOM_FULL = 600;
+
 // 見える範囲の敵すべてに当てる
 export function boom(run, ratio, by) {
   run.events.push({ type: 'boom', x: run.hero.x, y: run.hero.y, r: reachOfView(run) });
   ring(run, reachOfView(run), steady(run, ratio), by);
+  for (const enemy of run.enemies) {
+    if (!enemy.alive || enemy.kind !== 'monster') continue;
+    const { dx, dy } = outward(run, enemy);
+    cut(run, enemy, ratio / BOOM_FULL, dx, dy);
+  }
 }
 
 export function useSkills(run) {
