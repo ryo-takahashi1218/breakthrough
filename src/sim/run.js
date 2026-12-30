@@ -364,7 +364,7 @@ export function step(run) {
 const MAX_TOUCHING = MAX_BITERS * 2;
 const CROWD_GAP = 4;
 // 吹き飛ぶ距離と、届く範囲（画面の px）
-const BLAST = { base: 20, perKnockback: 0.25, range: 170, bulletEvery: 250 };
+const BLAST = { base: 20, perKnockback: 0.25, range: 170, bulletEvery: 250, cut: 0.34 };
 const square = (x) => x * x;
 export const lengthOf = (x, y) => Math.sqrt(x * x + y * y);
 const touches = (enemy, hero) => lengthOf(enemy.x - hero.x, enemy.y - hero.y) <= enemy.r + HERO.r + TOUCH_SLACK;
@@ -640,6 +640,7 @@ function hit(run, enemy, dx, dy, rush, ball, passes) {
 
 const BY_BOLT = { by: 'critPower' };
 const BY_BUMP = { by: 'bump' };
+const BY_BLAST = {};
 const BY_BURST = { by: 'burst' };
 const BY_HANE = { by: 'hane' };
 const away = { distance: 0, dx: 0, dy: 0 };
@@ -655,12 +656,6 @@ export function outward(run, enemy) {
   return away;
 }
 
-// 大物だけに掛かる倍率（ひびの分も）は桁で伸び、敵の HP はそれに合わせて重い。
-// モンスターにもこの割合だけ通す。通さないと、ステージ 8 と星の城から先で 1 体も倒れない。増やすと、回復が続いて挑戦が長引く
-// 転生 1 回目のうちは、一度も負けずに進めてしまうので小さくする
-const MONSTER_SHARE = { first: 1, early: 6e-6, earlyLast: REBIRTH_STAGE + 5, late: 0.003 };
-const shareAt = (index) => (index < REBIRTH_STAGE ? MONSTER_SHARE.first : index <= MONSTER_SHARE.earlyLast ? MONSTER_SHARE.early : MONSTER_SHARE.late);
-
 const AMOUNT_MAX = 1e300;
 
 // hit の出来事は 1 tick・1 体に 1 つ。2 回目からは hits に足す
@@ -672,7 +667,8 @@ export function damage(run, enemy, amount, dx, dy, extra, hits = 1) {
   let ratio = stats.damage * (1 + run.rage * stats['rage.damage']) * (1 + enemy.cracks * stats['shell.weaken']);
   if (big) ratio *= stats['big.damage'] * bonus(run, enemy.kind, 'damage');
   else {
-    ratio *= Math.max(1, stats['big.damage'] * bonus(run, 'boss', 'damage') * (1 + run.cracked * stats['shell.weaken']) * shareAt(run.stageIndex));
+    // 星の城より前は、大物への倍率をモンスターにも通す。通さないと、ステージ 7・8 でほとんど倒れない
+    if (run.stageIndex < REBIRTH_STAGE) ratio *= Math.max(1, stats['big.damage'] * bonus(run, 'boss', 'damage') * (1 + run.cracked * stats['shell.weaken']));
     if (enemy.gold) ratio *= bonus(run, 'gold', 'damage');
   }
   if (run.lastStandTicks > 0) ratio *= stats['lastStand.damage'];
@@ -685,6 +681,13 @@ export function damage(run, enemy, amount, dx, dy, extra, hits = 1) {
   const single = Math.max(1, Math.round(raw / hits));
   if (single > run.topHit) run.topHit = single;
   run.dealt[extra.by ?? 'ball'] += dealt;
+  lose(run, enemy, dealt, single, dx, dy, extra, hits);
+  if (big && stats['shell.weaken'] > 0) crack(run, enemy);
+}
+
+// HP を減らし、その割合のかけらを払い、出来事を残す
+function lose(run, enemy, dealt, single, dx, dy, extra, hits) {
+  const before = enemy.hp;
   let left = before - dealt;
   if (left < enemy.maxHp * 1e-12) left = 0;
   enemy.hp = left;
@@ -711,11 +714,12 @@ export function damage(run, enemy, amount, dx, dy, extra, hits = 1) {
     if (extra.crit) event.crit = true;
     if (extra.by && !event.by) event.by = extra.by;
   }
-  if (big && stats['shell.weaken'] > 0) crack(run, enemy);
   if (killed) kill(run, enemy, event);
 }
 
-// 大物が割れた勢いで、取り囲んだモンスターを外へ飛ばす。飛ぶ距離は「吹っ飛ばし」で伸びる。
+// 大物が割れた勢いで、取り囲んだモンスターの HP を決まった割合だけ削り、外へ飛ばす。
+// 先のステージのモンスターは、ふつうの攻撃では桁が足りず倒れない。割合なら、どの深さでも 3 回割れると倒れる。
+// 飛ぶ距離は「吹っ飛ばし」で伸びる。
 // 鉄球が当たるたびに飛ばすと、近づけなくなって噛まれない
 function blast(run) {
   let nth = run.tick % BLAST.bulletEvery;
@@ -726,6 +730,11 @@ function blast(run) {
     if (distance > BLAST.range / run.view.scale) continue;
     enemy.vx = dx * speed;
     enemy.vy = dy * speed;
+    if (hittable(run, enemy)) {
+      const cut = Math.min(enemy.hp, enemy.maxHp * BLAST.cut);
+      lose(run, enemy, cut, cut, dx, dy, BY_BLAST, 1);
+      if (!enemy.alive) continue;
+    }
     // 一部だけ、ほかの敵にぶつかる弾にする（ぶつかり連鎖）。増やすと、早く進みすぎて倒す数も減る
     nth += 1;
     if (nth % BLAST.bulletEvery === 0) {
