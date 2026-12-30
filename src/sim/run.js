@@ -1,12 +1,12 @@
 import {
-  SHARDS_MAX,  FIELD, HERO, ENEMY_CAP, MONSTER_CAP, MONSTER_RADIUS, BOSS_RADIUS, WALL_RADIUS, MAX_BITERS, KNOCKBACK_DECAY,
-  RUSH_DOUBLE_TICKS, FATIGUE_START_TICKS, FATIGUE_RATIO, KNOCKBACK_POWER_RATIO,
+  SHARDS_MAX, FIELD, HERO, ENEMY_CAP, MONSTER_CAP, MONSTER_RADIUS, BOSS_RADIUS, WALL_RADIUS, MAX_BITERS, KNOCKBACK_DECAY,
+  RUSH_DOUBLE_TICKS, FATIGUE_START_TICKS, FATIGUE_RATIO, FATIGUE_WAIT, KNOCKBACK_POWER_RATIO,
   MONSTER_KNOCKBACK_CAP, WEAPON, BURSTS_PER_TICK, BUMP_CELL, BUMP_MIN_SPEED, BUMP_CARRY, BUMP_CANDIDATES,
   BURST_MONSTER_RANGE, CHARGE_BLOW_IMPACT_TICK, WALK_SPEED, MONSTER_SPEED, HIT_MARGIN, DESPAWN_MARGIN, VIEW_REACH,
   VIEW_EXPONENT, VIEW_MIN_SCALE, DASH_MARGIN, DEPTH_GROWTH, WALL_SHARD_RATIO, WALL_BITE_RATIO, STAGE_CURVE,
   TICKS_PER_SECOND, REBIRTH_STAGE, stageAt,
 } from './data.js';
-import { LOW_HP } from './stats.js';
+import { LOW_HP, STATS } from './stats.js';
 import { weaponStats } from './meta.js';
 import { createRng } from './rng.js';
 import {
@@ -133,6 +133,7 @@ export function createRun(stageIndex, levels, seed, rebirths = 0, special = null
     topHit: 0,
     killed: 0,
     golds: 0,
+    tired: 0,
     // この挑戦で、大物に入った一番多いひびの数
     cracked: 0,
     // 主人公に触れているモンスターの数
@@ -384,6 +385,11 @@ const square = (x) => x * x;
 export const lengthOf = (x, y) => Math.sqrt(x * x + y * y);
 const touches = (enemy, hero) => lengthOf(enemy.x - hero.x, enemy.y - hero.y) <= enemy.r + HERO.r + TOUCH_SLACK;
 
+// 先のステージの負けは、噛まれた数でなく疲れで決まる。守りを育てた分だけ、始まりを遅らせる。
+// 疲れの量を減らすと、回復が上回って 1 回が何分も続く
+const fatigueStart = ({ stage, stats }) => (FATIGUE_START_TICKS + stats.armor * FATIGUE_WAIT.armor
+  + (stats['rush.start'] - STATS['rush.start'].init) * FATIGUE_WAIT.calm) * stage.hurry;
+
 function bite(run, rush) {
   const { hero, stage, stats, enemies } = run;
   const interval = Math.round(stats['bite.interval']);
@@ -415,7 +421,11 @@ function bite(run, rush) {
   }
   if (bites > 0) anger(run, bites);
   hurt *= 1 - stats.armor;
-  if (run.tick >= FATIGUE_START_TICKS * stage.hurry && run.tick % TICKS_PER_SECOND === 0) hurt += hero.maxHp * FATIGUE_RATIO;
+  // 1 秒の区切りを疲れ始めに合わせる。挑戦の始めに合わせると、1 秒より短い遅れが消える
+  if (run.tick >= fatigueStart(run)) {
+    if (run.tired % TICKS_PER_SECOND === 0) hurt += hero.maxHp * FATIGUE_RATIO;
+    run.tired += 1;
+  }
   if (hurt === 0) return;
   const damage = Math.min(hero.hp, toCents(hurt));
   hero.hp = toCents(hero.hp - damage);

@@ -44,6 +44,8 @@ export const RUSH_DOUBLE_TICKS = 10 * TICKS_PER_SECOND;
 // 敵が届かないまま続く挑戦も終わらせる
 export const FATIGUE_START_TICKS = 90 * TICKS_PER_SECOND;
 export const FATIGUE_RATIO = 0.2;
+// 守りで疲れ始めが遅れる tick。armor は守り 1（100%）あたり、calm は rush.start が延びた分に掛ける
+export const FATIGUE_WAIT = { armor: 600, calm: 0.3 };
 
 // 転生したあとは、技どうしが共鳴して、すべての技の強さが 1 つの和に近づく。どの技を伸ばしても和が上がり、全部の技が強くなる。強化どうしの掛け算の伸び方が技ごとに違い、
 // 放っておくと 1〜2 種だけが何万倍も強くなって、残りが飾りになるため。重みは、同じ値のときに入るダメージの比。ボットで遊ばせて測った
