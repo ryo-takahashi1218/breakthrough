@@ -364,7 +364,7 @@ export function step(run) {
 const MAX_TOUCHING = MAX_BITERS * 2;
 const CROWD_GAP = 4;
 // 吹き飛ぶ距離と、届く範囲（画面の px）
-const BLAST = { base: 20, perKnockback: 0.25, range: 170 };
+const BLAST = { base: 20, perKnockback: 0.25, range: 170, bulletEvery: 250 };
 const square = (x) => x * x;
 export const lengthOf = (x, y) => Math.sqrt(x * x + y * y);
 const touches = (enemy, hero) => lengthOf(enemy.x - hero.x, enemy.y - hero.y) <= enemy.r + HERO.r + TOUCH_SLACK;
@@ -630,9 +630,11 @@ function hit(run, enemy, dx, dy, rush, ball, passes) {
   if (!enemy.alive || enemy.kind !== 'monster') return;
   const weight = Math.min(MONSTER_KNOCKBACK_CAP, (KNOCKBACK_POWER_RATIO * stats.power * stats.damage) / enemy.maxHp);
   const push = (stats.knockback * weight * (1 - KNOCKBACK_DECAY)) / rush;
+  // 弾になって飛んでいる間は、弱い当たりで止めない
+  if (enemy.flying && push < lengthOf(enemy.vx, enemy.vy)) return;
   enemy.vx = dx * push;
   enemy.vy = dy * push;
-  enemy.flying = true;
+  enemy.flying = push > BUMP_MIN_SPEED;
   enemy.chain = 0;
 }
 
@@ -656,7 +658,7 @@ export function outward(run, enemy) {
 // 大物だけに掛かる倍率（ひびの分も）は桁で伸び、敵の HP はそれに合わせて重い。
 // モンスターにもこの割合だけ通す。通さないと、ステージ 8 と星の城から先で 1 体も倒れない。増やすと、回復が続いて挑戦が長引く
 // 転生 1 回目のうちは、一度も負けずに進めてしまうので小さくする
-const MONSTER_SHARE = { first: 1, early: 3e-6, earlyLast: REBIRTH_STAGE + 5, late: 0.003 };
+const MONSTER_SHARE = { first: 1, early: 6e-6, earlyLast: REBIRTH_STAGE + 5, late: 0.003 };
 const shareAt = (index) => (index < REBIRTH_STAGE ? MONSTER_SHARE.first : index <= MONSTER_SHARE.earlyLast ? MONSTER_SHARE.early : MONSTER_SHARE.late);
 
 const AMOUNT_MAX = 1e300;
@@ -716,6 +718,7 @@ export function damage(run, enemy, amount, dx, dy, extra, hits = 1) {
 // 大物が割れた勢いで、取り囲んだモンスターを外へ飛ばす。飛ぶ距離は「吹っ飛ばし」で伸びる。
 // 鉄球が当たるたびに飛ばすと、近づけなくなって噛まれない
 function blast(run) {
+  let nth = run.tick % BLAST.bulletEvery;
   const speed = ((BLAST.base + BLAST.perKnockback * run.stats.knockback) / run.view.scale) * (1 - KNOCKBACK_DECAY);
   for (const enemy of run.enemies) {
     if (!enemy.alive || enemy.kind !== 'monster') continue;
@@ -723,6 +726,12 @@ function blast(run) {
     if (distance > BLAST.range / run.view.scale) continue;
     enemy.vx = dx * speed;
     enemy.vy = dy * speed;
+    // 一部だけ、ほかの敵にぶつかる弾にする（ぶつかり連鎖）。増やすと、早く進みすぎて倒す数も減る
+    nth += 1;
+    if (nth % BLAST.bulletEvery === 0) {
+      enemy.flying = true;
+      enemy.chain = 0;
+    }
   }
 }
 
