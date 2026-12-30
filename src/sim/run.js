@@ -197,12 +197,27 @@ function put(run, enemy, x, y) {
   run.aliveCount += 1;
 }
 
+// かべ 1 つ（重さ 1）のかけら
+function wallWorth(run, weight) {
+  const { stage, stats } = run;
+  return stats.shards * stage.shardCut * bonus(run, 'wall', 'shards') * (stage.shardsPerKill * WALL_SHARD_RATIO * weight * stats['shards.wall']
+    * (1 + (stats['shards.boss'] - 1) * WEAPON.wallTreasureShare));
+}
+
+// 金の敵 1 体は、かべ何個分か（gold.value を掛ける前）。増やすと、負けた回の稼ぎがほとんど金の敵になる
+const GOLD_SHARE = 4e-8;
+// ボスは、少なくともかべ何個分か。4 にすると早く進みすぎる
+const BOSS_WALLS = 2;
+
 function spawnMonster(run, x, y, size = 1) {
   const { stage, stats, rng, enemies } = run;
   const scale = depthScale(run);
   const hp = Math.max(1, Math.round(stage.hp * scale * size));
   const gold = stats['gold.chance'] > 0 && rng() < stats['gold.chance'];
-  const worth = Math.min(SHARDS_MAX, stage.shardsPerKill * stats.shards * stage.shardCut * scale * size * (gold ? stats['gold.value'] * bonus(run, 'gold', 'shards') : 1));
+  let worth = stage.shardsPerKill * stats.shards * stage.shardCut * scale * size;
+  // かべへの倍率は桁で伸びる。金の敵にも通さないと、先のステージで稼ぎの 0% になる
+  if (gold) worth = Math.max(worth, wallWorth(run, size) * GOLD_SHARE) * stats['gold.value'] * bonus(run, 'gold', 'shards');
+  worth = Math.min(SHARDS_MAX, worth);
   run.total += 1;
   const slot = run.monsterCount < MONSTER_CAP ? freeSlot(run) : null;
   if (slot) {
@@ -280,10 +295,9 @@ function appear(run) {
     enemy.r = boss ? BOSS_RADIUS : WALL_RADIUS;
     enemy.hp = enemy.maxHp = boss ? stage.bossHp : Math.round(stage.wallHp * item.weight);
     // かべは前のステージほど壊し切れるので、ボスと同じ割合にすると前のステージのほうが稼げる
-    enemy.worth = Math.min(SHARDS_MAX, stats.shards * stage.shardCut * bonus(run, item.kind, 'shards') * (boss
-      ? stage.bossShards * stats['shards.boss']
-      : stage.shardsPerKill * WALL_SHARD_RATIO * item.weight * stats['shards.wall']
-        * (1 + (stats['shards.boss'] - 1) * WEAPON.wallTreasureShare)));
+    enemy.worth = Math.min(SHARDS_MAX, boss
+      ? Math.max(stats.shards * stage.shardCut * bonus(run, 'boss', 'shards') * stage.bossShards * stats['shards.boss'], wallWorth(run, BOSS_WALLS))
+      : wallWorth(run, item.weight));
     enemy.units = boss ? BOSS_UNITS : WALL_SHARD_RATIO;
     run.bigs.push(enemy);
     run.total += 1;
