@@ -122,6 +122,7 @@ button {
 .meter i { position: absolute; inset: 0; background: var(--fill); transform-origin: left; }
 .meter b { position: absolute; inset: 0; padding: 0 8px; font-size: 11px; line-height: 14px; text-align: left; text-shadow: 0 0 3px #0a0a18, 0 0 3px #0a0a18; }
 #hud-hp { --fill: linear-gradient(#9dffc6, #2fd685); }
+#hud-hp i.tired { background: linear-gradient(#ffe08a, #ff9a2e); }
 #hud-hp i.low { background: linear-gradient(#ff8d9b, #ff2f4a); }
 /* ボスが見えてからは左右に並べ、かべを抜けたらボスだけにする。高さを変えると画面が動くので、1 段に収める */
 #hud-way { display: flex; flex: 1 0 100%; gap: 6px; }

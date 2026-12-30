@@ -43,7 +43,7 @@ export const UPGRADES = [
   row('mach', '音ごえ', '鉄球', '回る速さが一気に 2 倍になる', 1, 20000000000000000, 1, { stage: 16 }, [{ stat: 'ball.spin', mul: 2 }]),
   row('starIron', '隕鉄', '鉄球', '威力が一気に 5 倍になる', 1, 6800000000000000000, 1, { stage: 19 }, [{ stat: 'power', mul: 5 }]),
   row('hp', '体力', 'まもり', '体力の最大が増える', N, 40, 1.8, { stage: 0 }, [{ stat: 'hp', mul: 1.18 }]),
-  row('armor', 'よろい', 'まもり', 'ダメージが減り、長く戦える', 10, 60, 2, { stage: 0 }, [{ stat: 'armor', add: 0.04 }]),
+  row('armor', 'よろい', 'まもり', '守りが固くなり、長く戦える', 10, 60, 2, { stage: 0 }, [{ stat: 'armor', add: 0.04 }]),
   row('heal', '倒すと回復', 'まもり', '敵を倒すたびに体力が戻る', N, 420, 1.8, { stage: 1 }, [{ stat: 'heal.kill', first: 0.3, mul: 1.2 }]),
   row('knockback', '吹っ飛ばし', 'まもり', '敵を飛ばし、大物には痛い一撃', N, 2500, 1.8, { stage: 2 }, [{ stat: 'knockback', mul: 1.12 }, { stat: 'big.damage', mul: 1.1 }]),
   row('thickSkin', 'ねばり', 'まもり', '体力が少ないと威力が上がる', 5, 340000, 2.4, { stage: 4 }, [{ stat: 'damage', mul: 1.4, when: 'lowHp' }]),
