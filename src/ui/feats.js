@@ -37,6 +37,37 @@ function ratio(now, need) {
   return need >= 1e4 ? Math.log10(Math.max(1, now)) / Math.log10(need) : now / need;
 }
 
+// 遊ぶだけで少しずつたまる組。ステージや転生は、ほかの所に出ている
+const STEADY = {
+  kills: (need) => `${formatNumber(need)} 体倒す`,
+  golds: (need) => `金の敵 ${formatNumber(need)} 体`,
+  kinds: (need) => `強化 ${need} 種`,
+  level: (need) => `強化 ${formatNumber(need)} 段`,
+};
+const NEAR = 0.5;
+
+// 半分より先まで来ている目標のうち、一番近いもの。無ければ null
+function nearestGoal(save) {
+  const have = new Set(save.feats);
+  let best = null;
+  for (const kind of Object.keys(STEADY)) {
+    const feat = FEATS.find((one) => one.kind === kind && !have.has(one.id));
+    const rate = feat ? Math.min(1, featNow(save, kind) / feat.need) : 0;
+    if (rate >= (best?.rate ?? NEAR)) best = { feat, rate };
+  }
+  return best;
+}
+
+function nearRow({ feat, rate }) {
+  const row = make('span', 'feat-near', STEADY[feat.kind](feat.need));
+  const bar = make('span', 'feat-bar');
+  const fill = make('i', '');
+  fill.style.transform = `scaleX(${rate})`;
+  bar.append(fill);
+  row.append(bar);
+  return row;
+}
+
 function goalRow(save, feat) {
   const row = make('li', 'feat-goal');
   const now = featNow(save, feat.kind);
@@ -92,7 +123,8 @@ export function createFeats(root) {
   return {
     show(save) {
       current = save;
-      root.textContent = `記録 ${save.feats.length}/${FEATS.length}`;
+      const near = nearestGoal(save);
+      root.replaceChildren(make('span', '', `記録 ${save.feats.length}/${FEATS.length}`), ...(near ? [nearRow(near)] : []));
     },
   };
 }
