@@ -93,6 +93,29 @@ function gild(art) {
   }));
 }
 
+// 金のモンスターの姿。明るさを残して色だけを金に替えるので、縁まで金になり、群れの中でも見分けられる
+const goldArt = new WeakMap();
+export function goldOf(art) {
+  let gold = goldArt.get(art);
+  if (gold) return gold;
+  const { width, height } = art.monster.image;
+  gold = { ...art, monster: { ...art.monster, image: paint(width, height, (ctx) => {
+    const copy = () => ctx.drawImage(art.monster.image, -width / 2, -height / 2);
+    copy();
+    ctx.fillStyle = GOLD;
+    ctx.globalCompositeOperation = 'color';
+    ctx.fillRect(-width / 2, -height / 2, width, height);
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.globalAlpha = 0.3;
+    ctx.fillRect(-width / 2, -height / 2, width, height);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'destination-in';
+    copy();
+  }) } };
+  goldArt.set(art, gold);
+  return gold;
+}
+
 // 前の並びがほぼそのまま使えるので、挿入ソートが速い
 function sortByY(order, enemies) {
   for (let i = 1; i < order.length; i += 1) {
@@ -138,19 +161,20 @@ function drawMonsters(ctx, base, fx, run, order, bosses) {
     const seen = fx.enemyViews[i];
     if (!enemy.alive || seen.swept || (enemy.kind === 'boss') !== bosses) continue;
     const { kind } = enemy;
+    const look = enemy.gold && kind === 'monster' ? goldOf(art) : art;
     const size = kind === 'monster' ? 1 : 0.35;
     const hit = seen.flash > (kind === 'monster' ? 0 : HIT_FLASH_TICKS - 3);
     const wall = kind === 'wall';
     if (enemy.fromShell && kind === 'monster') {
       placeAt(ctx, base, 0, 0);
       ctx.globalAlpha = 1;
-      drawShellSpawn(ctx, spawnOf(art), { x: enemy.x, y: enemy.y, age: fx.wallTicks - seen.born, clock: fx.clock, scale: SPAWN_SCALE * boost });
+      drawShellSpawn(ctx, spawnOf(look), { x: enemy.x, y: enemy.y, age: fx.wallTicks - seen.born, clock: fx.clock, scale: SPAWN_SCALE * boost });
       continue;
     }
     const scale = wall ? WALL_SCALE : (bosses ? bossScale(run, boost) : boost) * (enemy.stack > 1 ? 1 + Math.min(0.6, Math.log10(enemy.stack) * 0.3) : 1);
     placeAt(ctx, base, enemy.x, enemy.y + (wall ? WALL_DROP : bosses ? -bossLift(enemy, scale) : 0));
     if (kind === 'boss') drawCrest(ctx, run.stage.round, scale, fx.clock);
-    drawMonster(ctx, art, kind, {
+    drawMonster(ctx, look, kind, {
       scale,
       hit,
       squash: (seen.flash / HIT_FLASH_TICKS) * SQUASH * size,
@@ -209,7 +233,9 @@ export function createScene(view) {
       prepareGlows(BURST_COLOR);
       prepareSkills3();
       prepareSkills2(run.stage.monsterIndex);
-      spawnOf(artOf(run.stage, run.special === 'treasure'));
+      const art = artOf(run.stage, run.special === 'treasure');
+      spawnOf(art);
+      if (run.stats['gold.chance'] > 0) spawnOf(goldOf(art));
       crestOf(run.stage.round);
     },
     // calm のときは、揺れと全画面の光を出さない
