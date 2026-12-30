@@ -168,6 +168,8 @@ button {
 #result-head { display: flex; justify-content: center; align-items: center; gap: 10px; }
 #result-foe { flex: none; width: 56px; height: 52px; }
 #result-gain { font-size: 12px; font-weight: 900; line-height: 14px; color: #7dffb0; }
+#result-kills { font-size: 12px; font-weight: 800; line-height: 14px; white-space: nowrap; }
+#result-kills b { color: #ffd76a; }
 /* 前回の位置。中央は、文字を隠さないように空ける */
 #result-progress-mark { position: absolute; z-index: 1; top: 0; bottom: 0; width: 4px; margin-left: -2px; background: linear-gradient(#ffffff 4px, transparent 4px calc(100% - 4px), #ffffff calc(100% - 4px)); }
 #result-progress b { font-size: 13px; line-height: 18px; text-align: center; white-space: pre; }

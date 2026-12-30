@@ -39,7 +39,7 @@ const AUTO = { dash: 1, buy: 2, retry: 3, rebirth: 6 };
 const AUTO_REBIRTH_TICKS = 5.5 * TICKS_PER_SECOND;
 // これより速く越えたら、一瞬で越えたとみなす
 const LEAP_TICKS = TICKS_PER_SECOND;
-const NO_DASH = { count: 0, shards: 0, purse: 0 };
+const NO_DASH = { count: 0, shards: 0, purse: 0, killed: 0, golds: 0 };
 const params = new URLSearchParams(location.search);
 const fixedSeed = params.has('seed') ? Number(params.get('seed')) : null;
 const speed = Math.max(1, Math.floor(Number(params.get('speed'))) || 1);
@@ -223,8 +223,8 @@ const dashing = () => autoOn('dash') && chosen === null && canDash(game.save, re
 // 駆け抜けて集めたかけらと、今回のかけら。桁を外す数は途中で増えることがある
 const dashShards = () => dash.shards * 10 ** (dash.purse - (game.save.purse ?? 0)) + earned;
 
-function passStage() {
-  dash = { count: dash.count + 1, shards: dashShards(), purse: game.save.purse ?? 0 };
+function passStage({ killed, golds }) {
+  dash = { count: dash.count + 1, shards: dashShards(), purse: game.save.purse ?? 0, killed: dash.killed + killed, golds: dash.golds + golds };
   buyCheapest(game.save);
 }
 
@@ -236,13 +236,13 @@ function leap() {
     const result = quickWin(save.stage, save.levels, newSeed(), save.rebirths, LEAP_TICKS);
     if (!result) return;
     receive(result);
-    passStage();
+    passStage(result);
   }
 }
 
 function dashOn() {
   const from = attempt.run.stageIndex + 1;
-  passStage();
+  passStage(attempt.run);
   leap();
   storeSave(game.save);
   const to = game.save.stage;
@@ -300,7 +300,7 @@ function finishAttempt() {
     newUnit = null;
   } else if (attempt.run.special === 'march' && result.killed >= MANY_KILLS && !bought) toast(`${formatNumber(result.killed)} 体なぎ払った！`, '大行進');
   else if (newTop && !bought) toast('最大ダメージ更新！', newTop);
-  showResult({ ...result, shards: dashShards(), foe, last, opened, gift, hadFirst, special: attempt.run.special });
+  showResult({ ...result, shards: dashShards(), killed: dash.killed + result.killed, golds: dash.golds + result.golds, foe, last, opened, gift, hadFirst, special: attempt.run.special });
   dash = NO_DASH;
   if (autoOn('retry')) countDown(AUTO_RETRY_TICKS);
 }

@@ -132,6 +132,7 @@ export function createRun(stageIndex, levels, seed, rebirths = 0, special = null
     dealt: Object.fromEntries(SOURCES.map((id) => [id, 0])),
     topHit: 0,
     killed: 0,
+    golds: 0,
     // この挑戦で、大物に入った一番多いひびの数
     cracked: 0,
     // 主人公に触れているモンスターの数
@@ -532,7 +533,7 @@ export function quickWin(stageIndex, levels, seed, rebirths, ticks) {
 
 export function resultOf(run) {
   return {
-    stage: run.stageIndex, won: run.won, shards: run.shards, purse: run.stage.purse, killed: run.killed, total: run.total, ticks: run.tick,
+    stage: run.stageIndex, won: run.won, shards: run.shards, purse: run.stage.purse, killed: run.killed, golds: run.golds, total: run.total, ticks: run.tick,
     dealt: run.dealt,
     // 一番大きいダメージが、10 の何乗か。桁を外す数がステージで違うので、この形で比べる
     topHit: Math.log10(Math.max(1, Math.min(Number.MAX_VALUE, run.topHit))) + run.stage.shift,
@@ -788,6 +789,7 @@ function kill(run, enemy, event) {
   const boss = enemy.kind === 'boss';
   remove(run, enemy);
   run.killed += enemy.stack;
+  if (enemy.gold) run.golds += 1;
   if (stats['blow.damage'] > 0) run.charge = Math.min(1, run.charge + enemy.stack / stats['blow.kills']);
   if (enemy.gold) event.gold = true;
   if (enemy.kind !== 'monster') run.blast = true;

@@ -160,7 +160,22 @@ function showSkills(dealt) {
   }));
 }
 
+// 倒した数は、たくさん倒したときだけ
+const MANY_KILLS = 100;
+
+function showKills({ killed, golds }) {
+  const line = byId('result-kills');
+  line.hidden = !(killed >= MANY_KILLS);
+  if (line.hidden) return;
+  line.replaceChildren(`${formatNumber(killed)} 体倒した`);
+  if (!golds) return;
+  const gold = document.createElement('b');
+  gold.textContent = `　金の敵 ${formatNumber(golds)} 体`;
+  line.append(gold);
+}
+
 function showOutcome(result) {
+  showKills(result);
   const { won, stage, progress, foe } = result;
   showSkills(result.dealt);
   const { name } = stageAt(stage);
@@ -203,6 +218,7 @@ export function fillResult(result, save, stage, refunded, calm) {
   byId('result-foe').hidden = !result?.foe;
   if (result === null) {
     byId('result-gain').hidden = true;
+    byId('result-kills').hidden = true;
     byId('result-skills').hidden = true;
     byId('result-title').textContent = save.cleared && !save.rebirths ? 'ステージを選ぼう' : '強化を選ぼう';
     setGuide(refunded ? '強化が新しくなりました。使ったかけらは返してあります' : canBuyAny(save) ? '光っている強化をタップ' : READY_GUIDE);
