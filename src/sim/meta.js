@@ -42,6 +42,7 @@ export function markSeen(save, ids) {
 function fillSeen(save) {
   if (!Array.isArray(save.feats)) save.feats = [];
   if (!isCount(save.kills)) save.kills = 0;
+  for (const name of ['golds', 'crowd']) if (save[name] !== undefined && !isCount(save[name])) delete save[name];
   save.seen ??= visibleUpgrades(save).map((u) => u.id);
   return save;
 }
@@ -231,7 +232,7 @@ export const featReward = (save, count) => spent(save) * (save.rebirths ? FEAT_R
 export function applyResult(save, result) {
   const { shards, purse = 0 } = save;
   settle(save, result);
-  save.kills += result.killed ?? 0;
+  countKills(save, result);
   if (result.topHit > (save.topHit ?? 0)) save.topHit = result.topHit;
   const fresh = collectFeats(save).length;
   if (fresh > 0) addShards(save, featReward(save, fresh), save.purse);
@@ -252,12 +253,19 @@ export function welcomeBack(save, minutes) {
 }
 
 // 決着する前に閉じた挑戦で集めた分を足し、増えたかけらの数（save.purse の桁を外してある）を返す。挑戦の回数には数えない
-export function addRest(save, { shards: amount, purse: scale, killed, topHit }) {
+export function addRest(save, { shards: amount, purse: scale, killed, golds, topHit }) {
   const { shards, purse = 0 } = save;
   addShards(save, amount, scale);
-  save.kills += killed;
+  countKills(save, { killed, golds });
   if (topHit > (save.topHit ?? 0)) save.topHit = topHit;
   return save.shards - Math.round(shards * 10 ** (purse - (save.purse ?? 0)));
+}
+
+// 倒した数、金の敵の数、1 回の挑戦で一番多く倒した数。前の版の保存データには、あとの 2 つが無い
+function countKills(save, { killed = 0, golds = 0 }) {
+  save.kills += killed;
+  save.golds = (save.golds ?? 0) + golds;
+  save.crowd = Math.max(save.crowd ?? 0, killed);
 }
 
 function settle(save, result) {
@@ -355,6 +363,8 @@ export function rebirth(save) {
   if (save.unit !== undefined) next.unit = save.unit;
   if (save.topHit !== undefined) next.topHit = save.topHit;
   if (save.conquests !== undefined) next.conquests = save.conquests;
+  if (save.golds !== undefined) next.golds = save.golds;
+  if (save.crowd !== undefined) next.crowd = save.crowd;
   grantFeatured(next.levels, next.best);
   return next;
 }

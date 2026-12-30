@@ -7,6 +7,8 @@ import { createGallery } from './gallery.js';
 const TEXTS = {
   stage: (need) => (placeAtStage(need) ? `「${placeAtStage(need)}」に着く` : `ステージ ${need} に着く`),
   kills: (need) => `${formatNumber(need)} 体倒す`,
+  golds: (need) => `金の敵を ${formatNumber(need)} 体倒す`,
+  crowd: (need) => `1 回で ${formatNumber(need)} 体倒す`,
   rebirths: (need) => `${need} 回転生する`,
   kinds: (need) => `強化を ${need} 種そろえる`,
   level: (need) => `どれかの強化を ${formatNumber(need)} 段にする`,
@@ -56,6 +58,8 @@ function statRows(save) {
     ['挑戦', `${formatNumber(save.attempts)} 回`],
     ['転生', `${save.rebirths} 回`],
   ];
+  if (save.golds) rows.splice(3, 0, ['金の敵', `${formatNumber(save.golds)} 体`]);
+  if (save.crowd) rows.splice(3, 0, ['1 回で倒した最多', `${formatNumber(save.crowd)} 体`]);
   if (save.conquests) rows.push(['全ステージ制覇', `${formatNumber(save.conquests)} 回`]);
   return rows.map(([name, value]) => {
     const row = make('li', '');

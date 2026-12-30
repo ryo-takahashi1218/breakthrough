@@ -6,6 +6,9 @@ const owned = (save) => Object.values(save.levels).filter((level) => level > 0);
 const KINDS = {
   stage: { now: (save) => Math.max(save.best, save.stage) + 1, needs: [3, 5, 8, 9, 10, 15, 20, 25, 30, 35, 40, 45, 50, 60, 70, 75, 80, 90, 100, 110, 120, 130, 145, 160, 175, 200, 225, 250, 275, 300, 325, 350, 375, 400, 450, 500] },
   kills: { now: (save) => save.kills, needs: [100, 1e3, 1e4, 3e4, 1e5, 2e5, 5e5, 1e6, 2e6, 1e7] },
+  // 最初の転生までに届くと、ごほうびで早く進みすぎる
+  golds: { now: (save) => save.golds ?? 0, needs: [1e3, 1e4, 3e4, 1e5, 3e5, 1e6, 3e6] },
+  crowd: { now: (save) => save.crowd ?? 0, needs: [1000, 2000, 3000, 5000, 8000] },
   rebirths: { now: (save) => save.rebirths, needs: [1, 3, 5, 7, 10, 13, 15, 20, 25, 27, 30, 36, 40, 50, 58, 65, 75, 90] },
   kinds: { now: (save) => owned(save).length, needs: [10, 50, 100, 150, 200] },
   level: { now: (save) => Math.max(0, ...owned(save)), needs: [25, 50, 100, 200, 300, 400, 500, 600, 700, 800, 1000, 1200, 1500, 2000, 2500] },

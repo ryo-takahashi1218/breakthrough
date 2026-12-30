@@ -65,9 +65,9 @@ export function storeGiftYear(year) {
   }
 }
 
-export function storeRest({ attempts, rebirths }, { shards, purse, killed, topHit }) {
+export function storeRest({ attempts, rebirths }, { shards, purse, killed, golds, topHit }) {
   try {
-    localStorage.setItem(REST_KEY, JSON.stringify({ attempts, rebirths, shards, purse, killed, topHit }));
+    localStorage.setItem(REST_KEY, JSON.stringify({ attempts, rebirths, shards, purse, killed, golds, topHit }));
   } catch {
     // 保存の禁止や容量超過でも遊べるようにする
   }
@@ -79,7 +79,7 @@ export function loadRest(save) {
     const rest = JSON.parse(localStorage.getItem(REST_KEY));
     const usable = rest && ['shards', 'purse', 'killed', 'topHit'].every((name) => Number.isFinite(rest[name]) && rest[name] >= 0)
       && rest.attempts === save.attempts && rest.rebirths === save.rebirths;
-    return usable ? rest : null;
+    return usable ? { ...rest, golds: Number.isFinite(rest.golds) && rest.golds > 0 ? rest.golds : 0 } : null;
   } catch {
     return null;
   }
