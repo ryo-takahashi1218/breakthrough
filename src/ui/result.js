@@ -63,6 +63,12 @@ function setGuide(text) {
   }));
 }
 
+// この画面を開いたときの、強化の段の合計。増えていれば、ここで買った
+let levelsAtOpen = 0;
+const levelsIn = (save) => Object.values(save.levels).reduce((sum, level) => sum + level, 0);
+// 選ぶ画面で、買えるものも買ったものも無く、次の転生ができる
+const onlyRebirth = (save) => save.rebirths > 0 && rebirthInfo(save).ready && !canBuyAny(save) && levelsIn(save) === levelsAtOpen;
+
 // 案内は、強化を 1 つも買っていない状態で来た画面にだけ出し、買ったら再挑戦の文に変える
 function updateResultGuide(save) {
   const guide = byId('result-guide');
@@ -77,8 +83,9 @@ function updateResultGuide(save) {
   const choosing = byId('result-screen').dataset.outcome === 'choose';
   // クリア後に選ぶ画面は、買った段があるのが普通なので、「強くなった！」にしない
   const revisit = choosing && save.cleared && !save.rebirths;
-  const bought = !revisit && !guide.hidden && !isFirstShopping(save);
+  const bought = !revisit && !guide.hidden && levelsIn(save) > levelsAtOpen;
   byId('retry-button').classList.toggle('pulse', bought);
+  if (choosing && onlyRebirth(save)) setGuide(`「転生する」と、攻撃もかけらも さらに ${POWER_PER_REBIRTH} 倍！`);
   if (revisit) setGuide(canBuyAny(save) ? '光っている強化をタップ' : `ステージを選んで「${retryWord}」`);
   if (guide.hidden || (choosing && !bought)) return;
   const next = retryWord === '次へ' ? '「次へ」で次に挑戦' : `「${retryWord}」で再挑戦`;
@@ -91,7 +98,7 @@ function showRebirth(save) {
   const button = byId('rebirth-button');
   button.hidden = !info.ready;
   byId('retry-button').classList.toggle('beside', info.ready);
-  button.classList.toggle('pulse', info.ready && !save.rebirths);
+  button.classList.toggle('pulse', info.ready && (!save.rebirths || (shown === null && onlyRebirth(save))));
   const times = formatNumber(POWER_PER_REBIRTH ** save.rebirths);
   const parts = [];
   if (save.rebirths) parts.push(`転生 ${save.rebirths} 回・攻撃とかけら ${times} 倍`);
@@ -210,6 +217,7 @@ export function showStage(save, stage, reset = false) {
 // result が null なら、挑戦の前に強化を選ぶ画面にする
 export function fillResult(result, save, stage, refunded, calm) {
   shown = result;
+  levelsAtOpen = levelsIn(save);
   const screen = byId('result-screen');
   screen.dataset.outcome = result === null ? 'choose' : result.won ? 'won' : 'lost';
   byId('result-progress').hidden = result === null;
@@ -220,7 +228,7 @@ export function fillResult(result, save, stage, refunded, calm) {
     byId('result-gain').hidden = true;
     byId('result-kills').hidden = true;
     byId('result-skills').hidden = true;
-    byId('result-title').textContent = save.cleared && !save.rebirths ? 'ステージを選ぼう' : '強化を選ぼう';
+    byId('result-title').textContent = save.cleared && !save.rebirths ? 'ステージを選ぼう' : onlyRebirth(save) ? '転生できる！' : '強化を選ぼう';
     setGuide(refunded ? '強化が新しくなりました。使ったかけらは返してあります' : canBuyAny(save) ? '光っている強化をタップ' : READY_GUIDE);
   } else {
     showOutcome(result);
