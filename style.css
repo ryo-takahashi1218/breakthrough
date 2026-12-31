@@ -61,7 +61,8 @@ button {
 #title-screen::after { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(rgb(10 11 22 / 0%) 26%, rgb(10 11 22 / 82%) 44%); }
 #title-screen.reading::after { background: rgb(10 11 22 / 88%); }
 #title-screen h1 { font-size: min(44px, 11vw); white-space: nowrap; color: var(--line); }
-#title-screen .title-en { font-size: 14px; letter-spacing: 0.3em; }
+#title-screen .title-en { font-size: 14px; line-height: 17px; letter-spacing: 0.3em; }
+#title-screen .title-en.new-year { letter-spacing: 0.1em; font-weight: 900; color: #ffd76a; }
 #title-crown { font-size: 16px; font-weight: 900; color: #ffd76a; text-shadow: 0 0 12px rgb(255 215 106 / 60%); }
 #title-screen button { width: min(260px, 80%); }
 #settings, #news { width: min(340px, 92%); font-size: 14px; }

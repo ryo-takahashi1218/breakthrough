@@ -1,4 +1,5 @@
 import { STAGE_LIMIT, newSave } from '../sim/meta.js';
+import { newYearOf } from './away.js';
 import { createPreview } from './preview.js';
 
 const SCALE = 1;
@@ -13,12 +14,23 @@ export function createTitle(root) {
   const preview = createPreview(canvas, SCALE, placeOf);
   const crown = root.querySelector('#title-crown');
   const progress = root.querySelector('#title-progress');
+  const english = root.querySelector('#title-en');
+  const name = english.textContent;
   const folds = [...root.querySelectorAll('details')];
   // 開いた文字が長いので、読めるように絵を暗くする
   for (const fold of folds) fold.addEventListener('toggle', () => root.classList.toggle('reading', folds.some(({ open }) => open)));
 
+  // 1 月 1〜7 日は、英字の名前の代わりに新年のあいさつを出す
+  const season = () => {
+    const year = newYearOf(new Date());
+    english.textContent = year ? `${year} あけましておめでとう！` : name;
+    english.classList.toggle('new-year', year > 0);
+  };
+
   return {
+    season,
     show(save, calm) {
+      season();
       const played = save.attempts > 0 || save.rebirths > 0;
       crown.hidden = !save.conquests;
       crown.textContent = `★ 全 ${STAGE_LIMIT} ステージ制覇 ★`;

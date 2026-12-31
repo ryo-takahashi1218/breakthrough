@@ -528,7 +528,10 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) {
     leftAt = Date.now();
     keepRest();
-  } else away.greet(game.save, (Date.now() - leftAt) / 60000);
+  } else {
+    title.season();
+    away.greet(game.save, (Date.now() - leftAt) / 60000);
+  }
 });
 window.addEventListener('load', keepForOffline);
 askToKeep();
