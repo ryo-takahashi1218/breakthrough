@@ -8,7 +8,7 @@ const TEXTS = {
   stage: (need) => (placeAtStage(need) ? `「${placeAtStage(need)}」に着く` : `ステージ ${need} に着く`),
   kills: (need) => `${formatNumber(need)} 体倒す`,
   golds: (need) => `金の敵を ${formatNumber(need)} 体倒す`,
-  crowd: (need) => `1 回で ${formatNumber(need)} 体倒す`,
+  crowd: (need) => `1 ステージで ${formatNumber(need)} 体倒す`,
   rebirths: (need) => `${need} 回転生する`,
   kinds: (need) => `強化を ${need} 種そろえる`,
   level: (need) => `どれかの強化を ${formatNumber(need)} 段にする`,
@@ -90,7 +90,7 @@ function statRows(save) {
     ['転生', `${save.rebirths} 回`],
   ];
   if (save.golds) rows.splice(3, 0, ['金の敵', `${formatNumber(save.golds)} 体`]);
-  if (save.crowd) rows.splice(3, 0, ['1 回で倒した最多', `${formatNumber(save.crowd)} 体`]);
+  if (save.crowd) rows.splice(3, 0, ['1 ステージで倒した最多', `${formatNumber(save.crowd)} 体`]);
   if (save.conquests) rows.push(['全ステージ制覇', `${formatNumber(save.conquests)} 回`]);
   return rows.map(([name, value]) => {
     const row = make('li', '');
@@ -113,7 +113,10 @@ export function createFeats(root) {
     const rest = FEATS.filter(({ id, kind }) => !have.has(id) && (kind !== 'conquests' || current.best + 1 >= NEAR_LAST));
     list('feats-stats', statRows(current));
     // 組ごとに、次の 1 つだけを目標として見せる
-    list('feats-next', rest.filter((feat, i) => rest.findIndex(({ kind }) => kind === feat.kind) === i).map((feat) => goalRow(current, feat)));
+    const next = rest.filter((feat, i) => rest.findIndex(({ kind }) => kind === feat.kind) === i);
+    // 近いものから並べる
+    const near = new Map(next.map((feat) => [feat, ratio(featNow(current, feat.kind), feat.need)]));
+    list('feats-next', next.sort((a, b) => near.get(b) - near.get(a)).map((feat) => goalRow(current, feat)));
     list('feats-done', FEATS.filter(({ id }) => have.has(id)).map((feat) => make('li', '', `✓ ${textOf(feat)}`)));
     gallery.show(current);
     dialog.hidden = false;
